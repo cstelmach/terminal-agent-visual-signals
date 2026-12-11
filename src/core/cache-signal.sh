@@ -11,7 +11,7 @@
 # one key=value per line:
 #   v=1, session, expires (unix seconds; 0 once the cache is not warm), ttl (1h|5m), tokens,
 #   keep (1: a keep-alive promises to keep the cache warm), keep_text (its item's text),
-#   rest (1: a specex checkpoint waits for its carry), written
+#   rest (1: the session rests at a workflow checkpoint that waits for the person), written
 #
 # Public functions (no other TAVS module needed; Bash 3.2, builtins only):
 #   tavs_cache_load        - read the current session's file into _TAVS_CACHE_* (1 = none)
@@ -76,7 +76,7 @@ tavs_cache_load() {
 #   _TAVS_CACHE_TOKEN  ❄️ cold; the keep-alive's text while it promises; else 🔋25m, 🪫15m, 🪫3m
 #   _TAVS_CACHE_STAGE  yellow (30 to 21 minutes), orange (20 to 11), red (10 or fewer), or empty:
 #                      only a 1-hour cache of at least TAVS_CACHE_TINT_MIN_TOKENS tokens, with no
-#                      keep-alive promise and no waiting specex checkpoint, tints
+#                      keep-alive promise and no rest at a checkpoint, tints
 #   _TAVS_CACHE_WAIT   seconds until the minutes change (or cold), at most TAVS_CACHE_TICK
 tavs_cache_eval() {
     local now="$1" left minutes next tick min_tokens

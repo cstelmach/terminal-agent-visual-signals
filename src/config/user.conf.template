@@ -362,8 +362,8 @@
 # Prompt Cache Tint (Claude Code with claude-statusband's signal file)
 #   A session of at least TAVS_CACHE_TINT_MIN_TOKENS tokens tints yellow at 30 minutes left on
 #   its prompt cache, orange at 20, red at 10 (over a permission prompt only red); cold returns
-#   the state's own colour. No tint while a keep-alive keeps the cache warm or a specex
-#   checkpoint waits. The {CACHE} title token works with the tint turned off.
+#   the state's own colour. No tint while a keep-alive keeps the cache warm or the session
+#   rests at a workflow checkpoint. The {CACHE} title token works with the tint turned off.
 # ENABLE_CACHE_TINT="true"
 # TAVS_CACHE_TINT_MIN_TOKENS=150000
 # TAVS_CACHE_SIGNAL_DIR=""          # empty = ~/.cache/claude-statusband/signal

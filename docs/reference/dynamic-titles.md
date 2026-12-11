@@ -265,8 +265,9 @@ instead of turning into the plain folder name; at cold it shows `❄️` until t
 The same file drives the **cache tint**: the background of a session of at least
 `TAVS_CACHE_TINT_MIN_TOKENS` tokens (150000) turns yellow at 30 minutes left, orange at 20 and red
 at 10, and returns to its state's own colour at cold. Over a permission prompt only red paints.
-There is no tint while a keep-alive promises to keep the cache warm or a specex checkpoint waits
-for its carry. `ENABLE_CACHE_TINT="false"` turns it off; the title token stays.
+There is no tint while a keep-alive promises to keep the cache warm or the session rests at a
+workflow checkpoint that waits for the person. `ENABLE_CACHE_TINT="false"` turns it off; the
+title token stays.
 
 ### Data Availability
 

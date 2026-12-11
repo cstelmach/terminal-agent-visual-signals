@@ -73,6 +73,7 @@ unified_timer_worker() {
     local start_seconds=$SECONDS
     local current_stage=0
     local last_applied_stage=-1
+    local last_fade_token=""
     local initial_state=complete
     if [[ "${2:-}" == idle ]]; then
         start_seconds=$((SECONDS - UNIFIED_STAGE_DURATIONS[0]))
@@ -133,15 +134,20 @@ unified_timer_worker() {
         # Completion Check
         if [[ $current_stage -ge ${#UNIFIED_STAGE_COLORS[@]} ]]; then
             write_session_state "reset" "$my_pid"
-            # A warm prompt cache keeps the worker on as its clock (cache phase, below)
+            # A session with a prompt cache signal keeps the worker on as its clock (cache phase,
+            # below): while warm until cold, or, cold already, for its last paint (❄️ in the title).
             if type tavs_cache_load &>/dev/null && tavs_cache_load; then
-                tavs_cache_eval "$(date +%s)"
-                if [[ "$_TAVS_CACHE_COLD" != 1 ]]; then
-                    _tavs_cache_phase "$tty_device" reset
-                    return 0
-                fi
+                _tavs_cache_phase "$tty_device" reset
+                return 0
             fi
             continue
+        fi
+
+        # The prompt cache's minutes in the title follow the clock during the fade too (L.6).
+        local fade_token=""
+        if type tavs_cache_load &>/dev/null && tavs_cache_load; then
+            tavs_cache_eval "$(date +%s)"
+            fade_token="$_TAVS_CACHE_TOKEN"
         fi
 
         # State Transition
@@ -187,7 +193,21 @@ unified_timer_worker() {
             local render_result=0
             _tavs_render_flush || render_result=$?
             [[ "$render_result" == 3 ]] && return 0
-            [[ "$render_result" == 0 ]] && last_applied_stage=$current_stage
+            if [[ "$render_result" == 0 ]]; then
+                last_applied_stage=$current_stage last_fade_token="$fade_token"
+            fi
+        elif [[ "$fade_token" != "$last_fade_token" && $last_applied_stage -ge 0 \
+                && "$ENABLE_TITLE_PREFIX" == "true" ]] && type compose_title &>/dev/null; then
+            # A title-only render when the cache's minutes change within a stage
+            local fade_state="complete" fade_title fade_result=0
+            [[ $current_stage -gt 0 ]] && fade_state="idle_${current_stage}"
+            _TAVS_CONTEXT_LOADED=""
+            fade_title=$(compose_title "$fade_state" "$SHORT_CWD")
+            _tavs_render_begin
+            _tavs_render_queue title "$fade_title"
+            _tavs_render_flush || fade_result=$?
+            [[ "$fade_result" == 3 ]] && return 0
+            [[ "$fade_result" == 0 ]] && last_fade_token="$fade_token"
         fi
     done
 }
@@ -222,27 +242,55 @@ _tavs_cache_background() {
     esac
 }
 
+# One managed batch with the base state's own background, after a stage was painted (or its paint
+# failed, "?"): the worker's exits other than cold and stale leave no tint behind.
+_tavs_cache_restore() {
+    local base="$1" last_stage="$2" bg
+    [[ -n "$last_stage" ]] && should_send_bg_color || return 0
+    bg=$(_tavs_cache_background "" "$base")
+    [[ -n "$bg" ]] || return 0
+    _tavs_render_begin
+    send_osc_bg "$bg"
+    _tavs_render_flush || true
+}
+
 # Paints until the cache is cold. $1: the TTY; $2: the base state, reset (after the idle stages,
 # or at a session's start) or permission (a prompt or a question waits), under which only the red
-# stage paints. It also ends on a stale render, a gone signal file, a TTY no longer writable, five
-# quiet minutes whose context check is stale, or TAVS_CACHE_MAX_RUNTIME (8 hours).
+# stage paints, and none when the permission state paints no colour (ENABLE_PERMISSION). Titles
+# follow set_tavs_title's guards (a locked title, a user's title under full respect, stay) and are
+# composed only when the cache's token changes. It also ends on a stale render, a gone signal file
+# or TAVS_CACHE_MAX_RUNTIME (8 hours; both repaint the base first), a TTY no longer writable, a
+# stale context check every five minutes, and 20 failed renders in a row. At cold it ends after
+# its last paint, or after 3 failed tries at it.
 _tavs_cache_phase() {
     local tty_device="$1" base="$2"
-    local started=$SECONDS checked=$SECONDS result stage bg title base_title max_runtime
-    local last_stage="" last_title=""
+    local started=$SECONDS checked=$SECONDS result stage bg title base_title max_runtime fails=0
+    local last_stage="" last_title="" last_token="" titles=1
     trap '[[ -n "${_TAVS_CACHE_SLEEP_PID:-}" ]] && kill "$_TAVS_CACHE_SLEEP_PID" 2>/dev/null; exit 0' TERM INT
     max_runtime=$(_tavs_cache_setting "${TAVS_CACHE_MAX_RUNTIME:-}" 28800)
     base_title=$(get_base_title 2>/dev/null) || base_title=""
     [[ -n "$base_title" ]] || base_title=$(get_short_cwd)
+    if [[ "$ENABLE_TITLE_PREFIX" != "true" || "${TAVS_TITLE_MODE:-skip-processing}" == off ]] \
+        || ! type compose_title &>/dev/null; then
+        titles=0
+    elif type load_title_state &>/dev/null; then
+        load_title_state 2>/dev/null || true
+        [[ "${TITLE_LOCKED:-}" == "true" ]] && titles=0
+        [[ "${TAVS_RESPECT_USER_TITLE:-prefix}" == full && -n "${TITLE_USER_BASE:-}" ]] && titles=0
+    fi
     while true; do
         [[ -w "$tty_device" ]] || return 0
-        tavs_cache_load || return 0
+        if ! tavs_cache_load; then
+            _tavs_cache_restore "$base" "$last_stage"
+            return 0
+        fi
         tavs_cache_eval "$(date +%s)"
         stage="$_TAVS_CACHE_STAGE"
-        [[ "$base" == permission && "$stage" != red ]] && stage=""
-        title=""
-        if [[ "$ENABLE_TITLE_PREFIX" == "true" && "${TAVS_TITLE_MODE:-skip-processing}" != off ]] \
-            && type compose_title &>/dev/null; then
+        if [[ "$base" == permission ]] && [[ "$stage" != red || "$ENABLE_PERMISSION" != "true" ]]; then
+            stage=""
+        fi
+        title="$last_title"
+        if [[ "$titles" == 1 ]] && [[ "$_TAVS_CACHE_TOKEN" != "$last_token" || -z "$last_title" ]]; then
             _TAVS_CONTEXT_LOADED=""
             title=$(_TAVS_CACHE_PINNED=1 compose_title "$base" "$base_title")
         fi
@@ -253,19 +301,29 @@ _tavs_cache_phase() {
                 bg=$(_tavs_cache_background "$stage" "$base")
                 [[ -n "$bg" ]] && send_osc_bg "$bg"
             fi
-            [[ -n "$title" && "$title" != "$last_title" ]] && _tavs_render_queue title "$title"
+            [[ -n "$title" && "$title" != "$last_title" ]] && _tavs_render_queue title "$title" 1
             _tavs_render_flush || result=$?
             [[ "$result" == 3 ]] && return 0
             if [[ "$result" == 0 ]]; then
-                last_stage="$stage" last_title="$title" checked=$SECONDS
+                last_stage="$stage" last_title="$title" last_token="$_TAVS_CACHE_TOKEN" checked=$SECONDS fails=0
+            else
+                # The helper may have published the batch's background as intent without painting
+                # it (a lock, a mute), so the next batch sends the background and title again.
+                last_stage="?" last_title="" last_token="" fails=$(( fails + 1 ))
             fi
-        elif (( SECONDS - checked >= 300 )); then
-            _tavs_managed_check_context || result=$?
-            [[ "$result" == 3 ]] && return 0
-            result=0 checked=$SECONDS
         fi
-        [[ "$_TAVS_CACHE_COLD" == 1 && "$result" == 0 ]] && return 0
-        (( SECONDS - started >= max_runtime )) && return 0
+        if (( SECONDS - checked >= 300 )); then
+            local check=0
+            _tavs_managed_check_context || check=$?
+            [[ "$check" == 3 ]] && return 0
+            checked=$SECONDS
+        fi
+        [[ "$_TAVS_CACHE_COLD" == 1 ]] && (( result == 0 || fails >= 3 )) && return 0
+        (( fails >= 20 )) && return 0
+        if (( SECONDS - started >= max_runtime )); then
+            _tavs_cache_restore "$base" "$last_stage"
+            return 0
+        fi
         _tavs_cache_sleep "$_TAVS_CACHE_WAIT"
         if type _tavs_check_mute_state &>/dev/null; then
             _tavs_check_mute_state || true
@@ -285,13 +343,15 @@ _tavs_cache_worker() {
 # session's prompt cache is warm. The hook's own render is flushed first, and the state table
 # records the worker, so the next hook's kill_idle_timer ends it.
 _tavs_cache_start() {
-    local base="$1" pid
+    local base="$1" pid flushed=0
     type tavs_cache_load &>/dev/null && tavs_cache_load || return 0
     tavs_cache_eval "$(date +%s)"
     [[ "$_TAVS_CACHE_COLD" == 1 ]] && return 0
-    _tavs_render_flush || true
+    # A hook already stale (a newer hook owns the terminal) starts nothing and records nothing.
+    _tavs_render_flush || flushed=$?
+    [[ "$flushed" == 3 ]] && return 0
     ( _tavs_cache_worker "$TTY_DEVICE" "$base" ) </dev/null >/dev/null 2>&1 &
     pid=$!
     disown "$pid" 2>/dev/null || true
-    write_session_state "$base" "$pid"
+    write_session_state "$base" "$pid" || kill "$pid" 2>/dev/null || true
 }

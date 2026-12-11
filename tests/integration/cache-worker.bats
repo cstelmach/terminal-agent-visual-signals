@@ -33,6 +33,15 @@ case "$1" in
         while IFS= read -r -d '' value; do fields+=("$value"); done
         [[ "${#fields[@]}" == 23 ]] || exit 1
         [[ -f "$TAVS_RUNTIME_DIR/fixture-stale" ]] && exit 3
+        printf '%s|%s\n' "${fields[0]}" "${fields[19]}" >> "$TAVS_RUNTIME_DIR/attempts"
+        [[ -f "$TAVS_RUNTIME_DIR/fixture-fail" ]] && exit 1
+        # fail-once: this render fails, and the file it names (if any) becomes the signal file
+        if [[ -f "$TAVS_RUNTIME_DIR/fixture-fail-once" ]]; then
+            next=$(cat "$TAVS_RUNTIME_DIR/fixture-fail-once")
+            rm -f "$TAVS_RUNTIME_DIR/fixture-fail-once"
+            [[ -n "$next" ]] && mv "$next" "$TAVS_CACHE_SIGNAL_DIR/$TAVS_SESSION_ID.env"
+            exit 1
+        fi
         printf '%s|%s\n' "${fields[0]}" "${fields[19]}" >> "$TAVS_RUNTIME_DIR/renders"
         printf 'rendered\n' ;;
     --managed-forced-reset) printf 'forced-reset\n' >> "$TAVS_RUNTIME_DIR/renders" ;;
@@ -50,10 +59,10 @@ teardown() {
     [[ -n "$pid" ]] && kill "$pid" 2>/dev/null || true
 }
 
-# _signal <seconds left> [tokens] [keep] [keep_text]
+# _signal <seconds left> [tokens] [keep] [keep_text] [rest]
 _signal() {
-    printf 'v=1\nsession=%s\nexpires=%s\nttl=1h\ntokens=%s\nkeep=%s\nkeep_text=%s\nrest=0\nwritten=1\n' \
-        "$SESSION" "$(( $(date +%s) + $1 ))" "${2:-200000}" "${3:-0}" "${4:-}" > "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"
+    printf 'v=1\nsession=%s\nexpires=%s\nttl=1h\ntokens=%s\nkeep=%s\nkeep_text=%s\nrest=%s\nwritten=1\n' \
+        "$SESSION" "$(( $(date +%s) + $1 ))" "${2:-200000}" "${3:-0}" "${4:-}" "${5:-0}" > "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"
 }
 
 # The worker's pid from the session state table (the 5th field of this TTY's row), if any.
@@ -64,7 +73,9 @@ _timer_pid() {
 }
 
 # A script that loads TAVS as a hook does and runs one action: idle (the idle worker), permission
-# or reset (the hook's cache start), or kill (a later hook's kill_idle_timer).
+# or reset (the hook's cache start), permission-pending (the hook's own render still queued when the
+# cache starts), lock (lock_tavs_title), or kill (a later hook's kill_idle_timer). FIXTURE_STAGE sets
+# the one idle stage's seconds, FIXTURE_PERMISSION overrides ENABLE_PERMISSION.
 _write_script() {
     cat > "$1" <<'SCRIPT'
 #!/bin/bash
@@ -88,10 +99,15 @@ source "$CORE_DIR/context-data.sh"
 _tavs_mute_gate_init
 TAVS_TITLE_MODE=full ENABLE_TITLE_PREFIX=true TAVS_IDENTITY_MODE=off
 TAVS_TITLE_FORMAT='{FACE} {CACHE} {BASE}'
-UNIFIED_CHECK_INTERVAL=0.2 UNIFIED_STAGE_DURATIONS=(1) UNIFIED_STAGE_COLORS=(reset) TAVS_CACHE_TICK=1
+UNIFIED_CHECK_INTERVAL=0.2 UNIFIED_STAGE_DURATIONS=(${FIXTURE_STAGE:-1}) UNIFIED_STAGE_COLORS=(reset) TAVS_CACHE_TICK=1
+[[ -n "${FIXTURE_PERMISSION:-}" ]] && ENABLE_PERMISSION="$FIXTURE_PERMISSION"
 case "$4" in
     idle) _tavs_organizer_begin complete; unified_timer_worker "$TTY_DEVICE" ;;
     permission|reset) _tavs_organizer_begin "$4"; record_state "$4"; _tavs_cache_start "$4" ;;
+    permission-pending)
+        _tavs_organizer_begin permission; record_state permission
+        _tavs_render_begin; _tavs_render_queue title "hook"; _tavs_cache_start permission ;;
+    lock) lock_tavs_title ;;
     kill) kill_idle_timer ;;
 esac
 printf '%s|%s|%s\n' "$COLOR_CACHE_YELLOW" "$COLOR_CACHE_RED" "$COLOR_PERMISSION" > "$TAVS_RUNTIME_DIR/colors"
@@ -99,16 +115,17 @@ SCRIPT
     chmod +x "$1"
 }
 
-# Runs an action; for idle, in the background as $_WORKER_PID.
+# Runs an action under /bin/bash (3.2 on macOS, as Claude Code's hooks run TAVS); for idle, in the
+# background as $_WORKER_PID.
 _run() {
     TTY_FILE="${TTY_FILE:-$(mktemp "$TEST_HOME/tty.XXXXXX")}"
     local script="$TEST_HOME/hook.sh"
     _write_script "$script"
     if [[ "$1" == idle ]]; then
-        bash "$script" "$TEST_HOME" "$TTY_FILE" "$REPO_ROOT/src/core" idle 2>/dev/null &
+        /bin/bash "$script" "$TEST_HOME" "$TTY_FILE" "$REPO_ROOT/src/core" idle 2>/dev/null &
         _WORKER_PID=$!
     else
-        bash "$script" "$TEST_HOME" "$TTY_FILE" "$REPO_ROOT/src/core" "$1" 2>/dev/null
+        /bin/bash "$script" "$TEST_HOME" "$TTY_FILE" "$REPO_ROOT/src/core" "$1" 2>/dev/null
     fi
 }
 
@@ -122,6 +139,9 @@ _until() {
     done
 }
 _gone() { ! kill -0 "$1" 2>/dev/null; }
+# A pattern absent from a file or text. A function, because Bats does not fail a test on a negated
+# command (`! grep`) that is not its last line.
+_absent() { ! grep -q -- "$1" "${2:-/dev/stdin}"; }
 _rendered() { [[ -f "$RUNTIME_DIR/renders" ]] && grep -q -- "$1" "$RUNTIME_DIR/renders"; }
 
 @test "after the idle stages a warm cache keeps the worker on: red, then cold with ❄️, then it ends" {
@@ -134,7 +154,7 @@ _rendered() { [[ -f "$RUNTIME_DIR/renders" ]] && grep -q -- "$1" "$RUNTIME_DIR/r
     echo "$renders"
     grep -q "^$red|.*🪫1m" <<< "$renders"
     grep -q '^reset|.*❄️' <<< "$renders"
-    ! grep -q 'forced-reset' <<< "$renders"
+    _absent 'forced-reset' <<< "$renders"
     [[ "$(grep -n '🪫1m' <<< "$renders" | head -1 | cut -d: -f1)" -lt "$(grep -n '❄️' <<< "$renders" | head -1 | cut -d: -f1)" ]]
 }
 
@@ -183,5 +203,79 @@ _rendered() { [[ -f "$RUNTIME_DIR/renders" ]] && grep -q -- "$1" "$RUNTIME_DIR/r
     [ -z "$(_timer_pid)" ]
     rm -f "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"
     _run reset
+    [ -z "$(_timer_pid)" ]
+}
+
+@test "the worker ends at cold even while every render fails (review 10b)" {
+    touch "$RUNTIME_DIR/fixture-fail"
+    _signal 2
+    _run reset
+    local pid
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]] && kill -0 "$pid"
+    _until 120 _gone "$pid"
+}
+
+@test "a failed render is followed by the base background once the tint no longer applies (review 10b)" {
+    # The red render fails and, at that moment, rest=1 arrives: the tint no longer applies.
+    _signal 120 200000 0 "" 1
+    mv "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env" "$TEST_HOME/rest.env"
+    printf '%s' "$TEST_HOME/rest.env" > "$RUNTIME_DIR/fixture-fail-once"
+    _signal 120
+    _run reset
+    local pid
+    pid=$(_timer_pid)
+    IFS='|' read -r yellow red permission < "$RUNTIME_DIR/colors"
+    _until 50 grep -q "^$red|" "$RUNTIME_DIR/attempts"
+    _until 50 _rendered '^reset|'
+    _run kill
+    _until 30 _gone "$pid"
+}
+
+@test "during the idle fade {CACHE} follows the minutes, and a cache cold at the fade's end shows ❄️ (review 10b)" {
+    _signal 62
+    FIXTURE_STAGE=5 _run idle
+    _until 60 _rendered '^|.*🪫1m'
+    _run kill
+
+    rm -f "$RUNTIME_DIR/renders"
+    _signal 0
+    FIXTURE_STAGE=1 _run idle
+    _until 150 _gone "$_WORKER_PID"
+    cat "$RUNTIME_DIR/renders"
+    grep -q '❄️' "$RUNTIME_DIR/renders"
+    _absent 'forced-reset' "$RUNTIME_DIR/renders"
+}
+
+@test "with ENABLE_PERMISSION=false the permission prompt gets no tint (review 10b)" {
+    _signal 120
+    FIXTURE_PERMISSION=false _run permission
+    local pid
+    pid=$(_timer_pid)
+    _until 50 _rendered '🪫2m'
+    IFS='|' read -r yellow red permission < "$RUNTIME_DIR/colors"
+    _absent "^$red|" "$RUNTIME_DIR/renders"
+    _run kill
+    _until 30 _gone "$pid"
+}
+
+@test "a locked title is left alone by the worker (review 10b)" {
+    _run lock
+    _signal 120
+    _run reset
+    local pid
+    pid=$(_timer_pid)
+    IFS='|' read -r yellow red permission < "$RUNTIME_DIR/colors"
+    _until 50 _rendered "^$red|"
+    sleep 1.5
+    _absent '🪫' "$RUNTIME_DIR/renders"
+    _run kill
+    _until 30 _gone "$pid"
+}
+
+@test "a hook already stale when the cache would start starts no worker (review 10b)" {
+    touch "$RUNTIME_DIR/fixture-stale"
+    _signal 1200
+    _run permission-pending
     [ -z "$(_timer_pid)" ]
 }

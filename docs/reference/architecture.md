@@ -505,7 +505,9 @@ Background process for graduated idle states:
 - Cycles through 6 idle stages
 - Respects skip signals from new activity
 - After the stages, stays on as the prompt cache's clock while the session's cache is warm (the
-  cache phase, below); otherwise the forced reset at `MAX_TIMER_RUNTIME` (450 s) ends it as before
+  cache phase, below); without a signal file the forced reset at `MAX_TIMER_RUNTIME` (450 s) ends it
+  as before
+- While the stages run, renders the title again when `{CACHE}` changes
 
 ### cache-signal.sh (Prompt Cache Signal)
 
@@ -529,7 +531,7 @@ and `❄️`. Every hook ends it through `kill_idle_timer`.
 The tint applies to a 1-hour cache of at least `TAVS_CACHE_TINT_MIN_TOKENS` (150000) tokens:
 yellow at 30 minutes left, orange at 20, red at 10. Over a permission prompt only red paints;
 otherwise the prompt keeps its own red. There is no tint while a keep-alive promises to keep the
-cache warm (`keep=1`) or a specex checkpoint waits for its carry (`rest=1`). A hook's own state
+cache warm (`keep=1`) or the session rests at a workflow checkpoint (`rest=1`). A hook's own state
 colour replaces the tint until the next cache phase begins.
 
 ## Agent Adapters
@@ -645,9 +647,9 @@ Core trigger.sh called with "complete"
 idle-worker transitions through 6 idle stages
        │
        ▼
-Prompt cache warm? (signal file of the session)
+Prompt cache signal file for the session?
   yes: cache phase: {CACHE} and the tint follow the minutes; at cold ❄️, the
-       default background, the worker ends
+       default background, the worker ends (a cold cache: that last paint only)
   no:  forced reset at 450 s (plain folder title), the worker ends
 
 PermissionRequest (permission):

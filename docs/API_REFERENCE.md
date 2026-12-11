@@ -19,7 +19,7 @@ out of the compare); any other writer must keep this format. One `key=value` per
 | `tokens` | the context's tokens | the tint's size gate |
 | `keep` | `1` while a keep-alive promises to keep the cache warm | no tint; `keep_text` is the token |
 | `keep_text` | the keep-alive's own short text | refused with a control character; 64 chars |
-| `rest` | `1` while a specex checkpoint waits for its carry | no tint |
+| `rest` | `1` while the session rests at a workflow checkpoint that waits for the person | no tint |
 | `written` | epoch milliseconds | not read |
 
 The session id must match `^[A-Za-z0-9][A-Za-z0-9-]{0,63}$` before a path is built. A symlink is
@@ -42,15 +42,23 @@ counts as missing. The functions need Bash 3.2 and builtins only:
 
 The idle worker's cache phase (`idle-worker-background.sh`) paints through the managed render
 path as a synthetic producer (`TAVS_ORGANIZER_SYNTHETIC=1`): `_tavs_render_begin`, the stage's
-background, the title, `_tavs_render_flush`. It repaints only when the stage or the title
-changes, and checks its delivery context every five quiet minutes. Status 3 (stale: a newer hook
-owns the terminal) ends it at once; another failure retries at the next tick. `_tavs_cache_start
-<permission|reset>` starts the phase from the permission hook and at a session's start, after the
-hook's own render is flushed, and records the worker in the session state, so the next hook's
-`kill_idle_timer` ends it. The phase also ends at cold (after painting the base state's own
-background and `❄️`), when the signal file goes away, when the TTY stops being writable, and
-after `TAVS_CACHE_MAX_RUNTIME` (28800 seconds). Its sleeps are interruptible, so an ended worker
-leaves no `sleep` behind.
+background, the title, `_tavs_render_flush`. It repaints only when the stage or the token
+changes (the title is composed only then), and checks its delivery context every five minutes.
+Titles follow `set_tavs_title`'s guards: a locked title, or a user's title under
+`TAVS_RESPECT_USER_TITLE=full`, is left alone. Under the permission base only red paints, and
+nothing when `ENABLE_PERMISSION` is off. Status 3 (stale: a newer hook owns the terminal) ends it
+at once. Another failure retries at the next tick and sends the background again, because the
+helper may have published it as intent without painting it.
+
+`_tavs_cache_start <permission|reset>` starts the phase from the permission hook and at a
+session's start, after the hook's own render is flushed (a stale flush starts nothing), and
+records the worker in the session state, so the next hook's `kill_idle_timer` ends it. During
+the idle fade the worker renders the title again when `{CACHE}` changes, and after the fade any
+session with a signal file enters the phase, a cold one only for its last paint. The phase ends
+at cold after painting the base state's own background and `❄️` (or after three failed tries at
+it), after 20 failed renders in a row, when the TTY stops being writable, and, after one paint of
+the base background, when the signal file goes away or after `TAVS_CACHE_MAX_RUNTIME` (28800
+seconds). Its sleeps are interruptible, so an ended worker leaves no `sleep` behind.
 
 ## Private managed-output failure diagnostics
 
