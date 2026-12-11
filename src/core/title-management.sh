@@ -414,6 +414,13 @@ compose_title() {
         title="${title//\{CACHE\}/$cache_token}"
     fi
 
+    # Resolve {CHECKPOINT} — a workflow checkpoint's situation, or an open question dialog (cache-signal.sh)
+    if [[ "$title" == *"{CHECKPOINT}"* ]]; then
+        local checkpoint_token=""
+        type tavs_checkpoint_token &>/dev/null && checkpoint_token=$(tavs_checkpoint_token)
+        title="${title//\{CHECKPOINT\}/$checkpoint_token}"
+    fi
+
     title="${title//\{BASE\}/$base_title}"
 
     # Context & metadata tokens — only resolve when format contains them

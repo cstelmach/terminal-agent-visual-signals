@@ -230,18 +230,32 @@ case "$STATE" in
         ;;
 
     permission)
+        # A question dialog (AskUserQuestion; the hook's argument "question") is permission's question
+        # variant: its own colour and the dialog's icon in {CHECKPOINT}. The notification that follows
+        # a prompt ("notify") keeps the variant the open prompt has.
+        _tavs_permission_base=permission
+        if [[ "${2:-}" == question ]]; then
+            _tavs_permission_base=question
+        elif [[ "${2:-}" == notify ]] && read_session_state && [[ "$SESSION_STATE" == question ]]; then
+            _tavs_permission_base=question
+        fi
         kill_idle_timer
         if [[ "$ENABLE_PERMISSION" == "true" ]]; then
-            should_send_bg_color && send_osc_bg "$COLOR_PERMISSION"
+            _tavs_permission_bg="$COLOR_PERMISSION"
+            if [[ "$_tavs_permission_base" == question ]]; then
+                _tavs_permission_bg="${COLOR_PERMISSION_QUESTION:-$COLOR_PERMISSION}"
+                _TAVS_DIALOG=1
+            fi
+            should_send_bg_color && send_osc_bg "$_tavs_permission_bg"
             _apply_palette_if_enabled
             # Use new title system with user override detection
             should_send_title "permission" && set_tavs_title "permission"
             set_state_background_image "permission"
         fi
         send_bell_if_enabled "$STATE"
-        record_state "$STATE"
+        record_state "$_tavs_permission_base"
         # The prompt cache keeps counting while the prompt hides the status line
-        _tavs_cache_start permission
+        _tavs_cache_start "$_tavs_permission_base"
         ;;
 
     complete)

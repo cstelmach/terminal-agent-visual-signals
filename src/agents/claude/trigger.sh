@@ -19,7 +19,7 @@ case "${1:-}" in
 esac
 _tavs_args=("$1")
 case "$1:${2:-}" in
-    processing:new-prompt|reset:session-end) _tavs_args+=("$2") ;;
+    processing:new-prompt|reset:session-end|permission:question|permission:notify) _tavs_args+=("$2") ;;
 esac
 
 unset _TAVS_HOOK_PAYLOAD

@@ -10,16 +10,27 @@ setup() {
     REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
     export TAVS_CACHE_SIGNAL_DIR="$BATS_TEST_TMPDIR/signal"
     export TAVS_SESSION_ID="0a1b2c3d-0000-4000-8000-000000000001"
-    unset TAVS_CACHE_TINT_MIN_TOKENS TAVS_CACHE_TICK
+    unset TAVS_CACHE_TINT_MIN_TOKENS TAVS_CACHE_TICK ENABLE_CHECKPOINT_TINT _TAVS_DIALOG
+    export TAVS_CHECKPOINT_ICON_FINAL="🏁" TAVS_CHECKPOINT_ICON_DIALOG="💬"
     mkdir -p "$TAVS_CACHE_SIGNAL_DIR"
     NOW=1796997600
 }
 
-# _signal <seconds left> [ttl] [tokens] [keep] [keep_text] [rest] [session] [v]
+# _signal <seconds left> [ttl] [tokens] [keep] [keep_text] [rest] [session] [v] [checkpoint]
 _signal() {
-    printf 'v=%s\nsession=%s\nexpires=%s\nttl=%s\ntokens=%s\nkeep=%s\nkeep_text=%s\nrest=%s\nwritten=1\n' \
-        "${8:-1}" "${7:-$TAVS_SESSION_ID}" "$((NOW + $1))" "${2:-1h}" "${3:-200000}" "${4:-0}" "${5:-}" "${6:-0}" \
+    printf 'v=%s\nsession=%s\nexpires=%s\nttl=%s\ntokens=%s\nkeep=%s\nkeep_text=%s\nrest=%s\ncheckpoint=%s\nwritten=1\n' \
+        "${8:-1}" "${7:-$TAVS_SESSION_ID}" "$((NOW + $1))" "${2:-1h}" "${3:-200000}" "${4:-0}" "${5:-}" "${6:-0}" "${9:-}" \
         > "$TAVS_CACHE_SIGNAL_DIR/$TAVS_SESSION_ID.env"
+}
+
+# _situation <seconds left> <checkpoint>: a large session's 1-hour cache with that checkpoint field
+_situation() { _signal "$1" 1h 200000 0 "" 0 "" 1 "$2"; }
+
+# checkpoint token|checkpoint tint|cache stage|cold at NOW
+_eval_checkpoint() {
+    /bin/bash -c 'source "$1"; tavs_cache_load || { echo none; exit 0; }; tavs_cache_eval "$2"
+        printf "%s|%s|%s|%s\n" "$_TAVS_CHECKPOINT_TOKEN" "$_TAVS_CHECKPOINT_TINT" "$_TAVS_CACHE_STAGE" "$_TAVS_CACHE_COLD"' \
+        _ "$REPO_ROOT/src/core/cache-signal.sh" "$NOW"
 }
 
 # token|stage|wait|cold at NOW, or "none" when no usable file is loaded
@@ -85,4 +96,40 @@ _eval() {
         _ "$REPO_ROOT/src/core/cache-signal.sh"
     [ "$status" -eq 0 ]
     [ "$output" = yellow ]
+}
+
+@test "the checkpoint field: {CHECKPOINT}'s icon, the situation's tint, and no cache stage in any situation (M.8)" {
+    local pair situation expected
+    for pair in "waiting 🔖|waiting||0" "questions ❔|questions||0" "auto ⏩|auto||0" "final 🏁|||0" \
+                "- ||red|0" "later ||red|0"; do
+        situation="${pair%% *}" expected="${pair#* }"
+        [[ "$situation" == - ]] && situation=""
+        _situation 300 "$situation"
+        run _eval_checkpoint
+        [ "$output" = "$expected" ] || { echo "$situation: got '$output', want '$expected'"; return 1; }
+    done
+}
+
+@test "a cold cache keeps the situation; with the checkpoint tint switched off only its icon stays (M.8)" {
+    _situation 0 waiting
+    run _eval_checkpoint; [ "$output" = "🔖|waiting||1" ]
+    ENABLE_CHECKPOINT_TINT=false run _eval_checkpoint; [ "$output" = "🔖|||1" ]
+}
+
+@test "{CHECKPOINT} shows the dialog's icon while a question dialog is open, else the situation's (M.8)" {
+    _situation 600 waiting
+    run /bin/bash -c 'source "$1"; tavs_checkpoint_token' _ "$REPO_ROOT/src/core/cache-signal.sh"
+    [ "$output" = "🔖" ]
+    _TAVS_DIALOG=1 run /bin/bash -c 'source "$1"; tavs_checkpoint_token' _ "$REPO_ROOT/src/core/cache-signal.sh"
+    [ "$output" = "💬" ]
+    rm -f "$TAVS_CACHE_SIGNAL_DIR/$TAVS_SESSION_ID.env"
+    run /bin/bash -c 'source "$1"; tavs_checkpoint_token' _ "$REPO_ROOT/src/core/cache-signal.sh"
+    [ "$output" = "" ]
+}
+
+@test "each tinted situation has its colour key; final has none (M.8)" {
+    run /bin/bash -c 'source "$1"; COLOR_CHECKPOINT_WAITING=w COLOR_CHECKPOINT_QUESTIONS=q COLOR_CHECKPOINT_AUTO=a
+        printf "%s|%s|%s|%s" "$(tavs_checkpoint_color waiting)" "$(tavs_checkpoint_color questions)" \
+            "$(tavs_checkpoint_color auto)" "$(tavs_checkpoint_color final)"' _ "$REPO_ROOT/src/core/cache-signal.sh"
+    [ "$output" = "w|q|a|" ]
 }

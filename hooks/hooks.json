@@ -27,7 +27,18 @@
     ],
     "PermissionRequest": [
       {
-        "matcher": "*",
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh permission question",
+            "async": true,
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "^(?!AskUserQuestion$).*",
         "hooks": [
           {
             "type": "command",
@@ -69,7 +80,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh permission",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh permission notify",
             "async": true,
             "timeout": 5
           }
