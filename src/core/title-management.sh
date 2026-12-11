@@ -407,6 +407,13 @@ compose_title() {
     fi
     title="${title//\{SESSION_ID\}/$session_id_display}"
 
+    # Resolve {CACHE} — the prompt cache's minutes (cache-signal.sh); empty without a signal file
+    if [[ "$title" == *"{CACHE}"* ]]; then
+        local cache_token=""
+        type tavs_cache_token &>/dev/null && cache_token=$(tavs_cache_token)
+        title="${title//\{CACHE\}/$cache_token}"
+    fi
+
     title="${title//\{BASE\}/$base_title}"
 
     # Context & metadata tokens — only resolve when format contains them

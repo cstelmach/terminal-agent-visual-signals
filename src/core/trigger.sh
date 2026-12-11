@@ -49,6 +49,7 @@ source "$CORE_DIR/session-state.sh"
 source "$CORE_DIR/terminal-osc-sequences.sh"
 source "$CORE_DIR/spinner.sh"
 source "$CORE_DIR/palette-mode-helpers.sh"
+source "$CORE_DIR/cache-signal.sh"        # Prompt cache signal: {CACHE} and the cache tint
 source "$CORE_DIR/idle-worker-background.sh"
 source "$CORE_DIR/terminal-detection.sh"
 source "$CORE_DIR/backgrounds.sh"
@@ -239,6 +240,8 @@ case "$STATE" in
         fi
         send_bell_if_enabled "$STATE"
         record_state "$STATE"
+        # The prompt cache keeps counting while the prompt hides the status line
+        _tavs_cache_start permission
         ;;
 
     complete)
@@ -339,6 +342,8 @@ case "$STATE" in
         # Clear stale title state, then set composed title (includes session icon)
         clear_title_state 2>/dev/null || true
         should_send_title "reset" && set_tavs_title "reset"
+        # A resumed session's warm prompt cache gets its clock (not at a session's end)
+        [[ "${2:-}" != "session-end" ]] && _tavs_cache_start reset
         ;;
 
     # ===========================================================================

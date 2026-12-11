@@ -186,7 +186,8 @@ selection. Agent-prefixed variables (Levels 1-2) are resolved by
 
 ## Context Tokens
 
-Eighteen tokens display context window data, session metadata, and identity in titles.
+Nineteen tokens display context window data, session metadata, identity and the prompt cache in
+titles.
 
 ### Context Display Tokens
 
@@ -228,6 +229,46 @@ In dual mode, `compose_title()` dynamically injects guillemets around `{SESSION_
 contains `{SESSION_ICON}` but not `{DIR_ICON}` (to avoid double-injection). Guillemet
 cleanup handles empty tokens: `«|🦊»` → `«🦊»`, `«🇩🇪|»` → `«🇩🇪»`, `«|»` → empty.
 
+### Prompt Cache Token
+
+`{CACHE}` shows how long Claude Code's prompt cache stays warm. Its source is a small signal
+file that the claude-statusband status line writes for each session whenever one of its fields
+changes: `~/.cache/claude-statusband/signal/<session id>.env` (`TAVS_CACHE_SIGNAL_DIR` names
+another folder). TAVS finds the file by the hook's session id. Any status line can write it; the
+format is in the [API reference](../API_REFERENCE.md#prompt-cache-signal).
+
+| Cache | `{CACHE}` | Example |
+|-------|-----------|---------|
+| 1-hour cache, more than 20 minutes left | `🔋` + minutes | `🔋55m` |
+| 20 minutes or fewer, or a 5-minute cache | `🪫` + minutes | `🪫15m` |
+| A keep-alive promises to keep it warm | the keep-alive's own text | `🫖2` |
+| Cold (expired) | `❄️` | `❄️` |
+| No usable signal file | empty | |
+
+Minutes are rounded up, as the status line counts them. A hook composes the title from the file
+as it is at that moment. Between hooks the idle worker's cache phase keeps the token current: it
+repaints when the minute changes and ends once the cache is cold (see the
+[architecture](architecture.md#cache-signalsh-prompt-cache-signal)). That clock also runs while a
+permission prompt or a question is open, when Claude Code runs no status line at all.
+
+The token is empty without claude-statusband, for agents other than Claude Code, and for a file
+TAVS refuses: a symlink, another session's file, an unknown version, or a field that fails its
+check. Add it where it should show, for example after the face:
+
+```bash
+TAVS_TITLE_FORMAT="{DIR_ICON} {FACE} {CACHE} {AGENTS} «{CONTEXT_FOOD}{CONTEXT_PCT}» {SESSION_ID} {BASE}"
+```
+
+While the cache is warm, the title keeps its face and `{CACHE}` after the idle stages end,
+instead of turning into the plain folder name; at cold it shows `❄️` until the next hook.
+
+The same file drives the **cache tint**: the background of a session of at least
+`TAVS_CACHE_TINT_MIN_TOKENS` tokens (150000) turns yellow at 30 minutes left, orange at 20 and red
+at 10, and returns to its state's own colour at cold. Over a permission prompt only red paints.
+There is no tint while a keep-alive promises to keep the cache warm or the session rests at a
+workflow checkpoint that waits for the person. `ENABLE_CACHE_TINT="false"` turns it off; the
+title token stays.
+
 ### Data Availability
 
 | Token | With Bridge | Without Bridge | Without Either |
@@ -235,8 +276,10 @@ cleanup handles empty tokens: `«|🦊»` → `«🦊»`, `«🇩🇪|»` → `�
 | Context tokens | Real-time % from StatusLine | Estimated from transcript | Defaults to 0% |
 | `{MODEL}`, `{COST}`, `{DURATION}`, `{LINES}` | Real-time from StatusLine | Empty | Empty |
 | `{MODE}` | Always available | Always available | Always available |
+| `{CACHE}` | From claude-statusband's signal file | Same | Empty without that file |
 
 `{MODE}` comes from the hook payload directly, not the bridge — it's always available.
+`{CACHE}` needs neither the bridge nor the transcript, only claude-statusband's signal file.
 
 When tokens resolve to empty, guillemet-aware cleanup (`«|` → `«`, `|»` → `»`,
 `«»` → empty) and space collapse (`sed 's/  */ /g'`) keep titles clean regardless of

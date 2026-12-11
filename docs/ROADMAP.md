@@ -1,7 +1,16 @@
 # Organizer and reversible focus roadmap
 
-Last Updated: 2026-10-15 (Europe/Vienna)
-Version: 1.52
+Last Updated: 2026-12-11 (Europe/Vienna)
+Version: 1.53
+
+The prompt cache signal is source-built on branch `feat/cache-signal`: the `{CACHE}` title token
+and a three-stage tint for large Claude Code sessions, read from claude-statusband's signal file
+per session. The idle worker gains a cache phase after its stages, which also starts from the
+permission hook and at a session's start, so the clock keeps counting while a dialog hides the
+status line. Sixteen new Bats tests pass, the worker's under `/bin/bash` 3.2. Two reviews'
+findings are fixed (failed renders, the fade's title, title locks, a stale start); sync and the
+live walk through the stages are pending. Planned next: workflow checkpoints in the title and
+tint, on the same worker.
 
 Linux ordinary signaling now carries scoped schema-2 identity through the existing helper path.
 Native schema-1 records and keys keep their semantics. Focused format/dispatch checks pass;
