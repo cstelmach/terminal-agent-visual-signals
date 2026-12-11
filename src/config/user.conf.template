@@ -150,6 +150,8 @@
 #   {SESSION_ID}   First 8 chars of Claude session ID (abc123de)
 #   {CACHE}        Prompt cache minutes left (🔋55m, 🪫15m), ❄️ once cold; empty without
 #                  claude-statusband's signal file
+#   {CHECKPOINT}   A workflow checkpoint waiting for you (🔖, ❔ with questions, ⏩ automation
+#                  carries it on, the final one's icon) or an open question dialog's icon
 #   {BASE}         Base title (your tab name or fallback)
 # TAVS_TITLE_FORMAT="{FACE} {STATUS_ICON} {AGENTS} {SESSION_ICON} {BASE}"
 
@@ -368,6 +370,18 @@
 # TAVS_CACHE_TINT_MIN_TOKENS=150000
 # TAVS_CACHE_SIGNAL_DIR=""          # empty = ~/.cache/claude-statusband/signal
 
+# Workflow Checkpoint Tint (the same signal file's checkpoint field)
+#   A checkpoint that waits for you, one with open questions, and an automatic carry each tint
+#   the terminal in their own colour (CHECKPOINT_WAITING, _QUESTIONS, _AUTO) until you act; the
+#   final checkpoint shows only its icon. A question dialog gets PERMISSION_QUESTION instead of
+#   the permission colour. Turning the tint off keeps the {CHECKPOINT} icons.
+# ENABLE_CHECKPOINT_TINT="true"
+# TAVS_CHECKPOINT_ICON_WAITING="🔖"
+# TAVS_CHECKPOINT_ICON_QUESTIONS="❔"
+# TAVS_CHECKPOINT_ICON_AUTO="⏩"
+# TAVS_CHECKPOINT_ICON_FINAL="🌟"
+# TAVS_CHECKPOINT_ICON_DIALOG="💬"
+
 # Idle Timer Configuration
 # ENABLE_STAGE_INDICATORS="true"
 # STAGE_DURATIONS=(60 30 30 30 30 30 30)
@@ -410,6 +424,10 @@
 # DEFAULT_DARK_CACHE_YELLOW="#434300"   # Prompt cache: 30 minutes left
 # DEFAULT_DARK_CACHE_ORANGE="#633002"   # Prompt cache: 20 minutes left
 # DEFAULT_DARK_CACHE_RED="#64283E"      # Prompt cache: 10 minutes left
+# DEFAULT_DARK_CHECKPOINT_WAITING="#1D4266"    # A checkpoint waits for you
+# DEFAULT_DARK_CHECKPOINT_QUESTIONS="#1E4B2A"  # ... with open questions
+# DEFAULT_DARK_CHECKPOINT_AUTO="#00475D"       # Automation carries it on
+# DEFAULT_DARK_PERMISSION_QUESTION="#004C3B"   # A question dialog is open
 
 # Light Mode
 # DEFAULT_LIGHT_BASE="#eff1f5"
@@ -421,6 +439,10 @@
 # DEFAULT_LIGHT_CACHE_YELLOW="#E0E3AD"
 # DEFAULT_LIGHT_CACHE_ORANGE="#FFD3B2"
 # DEFAULT_LIGHT_CACHE_RED="#FFCBDC"
+# DEFAULT_LIGHT_CHECKPOINT_WAITING="#BEE2FF"
+# DEFAULT_LIGHT_CHECKPOINT_QUESTIONS="#C0EBC7"
+# DEFAULT_LIGHT_CHECKPOINT_AUTO="#AFE8FF"
+# DEFAULT_LIGHT_PERMISSION_QUESTION="#B2EDD9"
 
 # ── Claude Code ──────────────────────────────────────────────────────────────
 

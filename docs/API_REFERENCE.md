@@ -1,7 +1,7 @@
 # Recovery and managed output API
 
 Last Updated: 2026-12-11 (Europe/Vienna)
-Version: 1.90
+Version: 1.91
 
 ## Prompt cache signal
 
@@ -20,6 +20,7 @@ out of the compare); any other writer must keep this format. One `key=value` per
 | `keep` | `1` while a keep-alive promises to keep the cache warm | no tint; `keep_text` is the token |
 | `keep_text` | the keep-alive's own short text | refused with a control character; 64 chars |
 | `rest` | `1` while the session rests at a workflow checkpoint that waits for the person | no tint |
+| `checkpoint` | that checkpoint's situation: `waiting`, `questions`, `auto`, `final`, or empty | see below |
 | `written` | epoch milliseconds | not read |
 
 The session id must match `^[A-Za-z0-9][A-Za-z0-9-]{0,63}$` before a path is built. A symlink is
@@ -32,7 +33,9 @@ counts as missing. The functions need Bash 3.2 and builtins only:
   `_TAVS_CACHE_TOKEN`, `_TAVS_CACHE_STAGE` (`yellow` 30 to 21 minutes, `orange` 20 to 11, `red`
   10 or fewer, else empty) and `_TAVS_CACHE_WAIT` (seconds until the minute changes, at most
   `TAVS_CACHE_TICK`, 15). Only a 1-hour cache of at least `TAVS_CACHE_TINT_MIN_TOKENS` (150000)
-  with `ENABLE_CACHE_TINT="true"`, no `keep` and no `rest` gets a stage.
+  with `ENABLE_CACHE_TINT="true"`, no `keep`, no `rest` and no `checkpoint` gets a stage. It also
+  sets `_TAVS_CHECKPOINT_TOKEN` (the situation's icon) and `_TAVS_CHECKPOINT_TINT` (`waiting`,
+  `questions` or `auto` while `ENABLE_CHECKPOINT_TINT="true"`, else empty), warm or cold.
 - `tavs_cache_token`: the `{CACHE}` text now; `compose_title` calls it only when the format
   contains `{CACHE}`. The cache phase pins its own evaluation (`_TAVS_CACHE_PINNED=1`), so a
   paint's title and tint come from one moment.
@@ -59,6 +62,48 @@ at cold after painting the base state's own background and `❄️` (or after th
 it), after 20 failed renders in a row, when the TTY stops being writable, and, after one paint of
 the base background, when the signal file goes away or after `TAVS_CACHE_MAX_RUNTIME` (28800
 seconds). Its sleeps are interruptible, so an ended worker leaves no `sleep` behind.
+
+### Workflow checkpoints
+
+The `checkpoint` field names the situation of a workflow checkpoint that stops for the person (a
+spec loop's phase checkpoint, for example). The status line writes it only while no turn runs:
+
+| Value | Meaning | Tint | `{CHECKPOINT}` |
+|-------|---------|------|----------------|
+| `waiting` | a checkpoint waits for the person | `COLOR_CHECKPOINT_WAITING` | `TAVS_CHECKPOINT_ICON_WAITING` (`🔖`) |
+| `questions` | it waits with open questions | `COLOR_CHECKPOINT_QUESTIONS` | `TAVS_CHECKPOINT_ICON_QUESTIONS` (`❔`) |
+| `auto` | automation counts down or waits to carry it on | `COLOR_CHECKPOINT_AUTO` | `TAVS_CHECKPOINT_ICON_AUTO` (`⏩`) |
+| `final` | the work is complete | none | `TAVS_CHECKPOINT_ICON_FINAL` (`🌟`) |
+
+Any other value is no situation. Functions (`cache-signal.sh`):
+
+- `tavs_checkpoint_token`: the `{CHECKPOINT}` text now; the dialog's icon
+  (`TAVS_CHECKPOINT_ICON_DIALOG`, `💬`) while `_TAVS_DIALOG=1`, else the situation's icon, else empty.
+  `compose_title` calls it only when the format contains `{CHECKPOINT}`.
+- `tavs_checkpoint_color <waiting|questions|auto>`: the situation's colour of the resolved mode
+  (keys `DEFAULT_{DARK,LIGHT,MUTED_DARK,MUTED_LIGHT}_CHECKPOINT_{WAITING,QUESTIONS,AUTO}` and
+  their agent-prefixed overrides).
+
+A tinted situation replaces the complete, idle and reset backgrounds: the idle worker checks the
+signal at its start and at each tick and, while a tinted situation holds, becomes the cache phase
+over `reset`. There the situation's colour paints instead of any cache stage, warm or cold, and
+the phase stays on past cold while the situation holds; when it ends, the base background returns
+(and a cold cache then ends the phase). `TAVS_CACHE_MAX_RUNTIME` ends the phase without repainting
+while a situation is painted, so the tint stays until the next hook. `_tavs_cache_start reset` at
+a session's start also starts the phase for a cold cache when a tinted situation holds. Under the
+permission bases no situation paints: hooks fire there only while a turn runs. `final` has no
+tint; the idle fade runs as usual and every title carries its icon.
+
+### The question dialog
+
+`trigger.sh permission question` (the `PermissionRequest` hook for `AskUserQuestion`; every other
+tool's request is `trigger.sh permission`) paints permission's question variant:
+`COLOR_PERMISSION_QUESTION` (keys `DEFAULT_*_PERMISSION_QUESTION`), the permission title and face,
+and the dialog's icon in `{CHECKPOINT}`. It records the state `question` (priority 100, as
+permission). `trigger.sh permission notify` (the `permission_prompt` notification that follows a
+prompt) keeps `question` when the recorded state is `question`, else paints permission. The cache
+phase over the `question` base paints only the cache's red, as over permission, and titles with
+the dialog's icon.
 
 ## Private managed-output failure diagnostics
 

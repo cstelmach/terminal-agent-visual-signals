@@ -269,6 +269,30 @@ There is no tint while a keep-alive promises to keep the cache warm or the sessi
 workflow checkpoint that waits for the person. `ENABLE_CACHE_TINT="false"` turns it off; the
 title token stays.
 
+### Checkpoint Token
+
+`{CHECKPOINT}` shows where a workflow stops for the person, from the same signal file's
+`checkpoint` field (written only while no turn runs), and the question dialog's state:
+
+| Situation | `{CHECKPOINT}` | Tint |
+|-----------|----------------|------|
+| A checkpoint waits for the person | `🔖` (`TAVS_CHECKPOINT_ICON_WAITING`) | `CHECKPOINT_WAITING` |
+| It waits with open questions | `❔` (`TAVS_CHECKPOINT_ICON_QUESTIONS`) | `CHECKPOINT_QUESTIONS` |
+| Automation carries it on (a countdown) | `⏩` (`TAVS_CHECKPOINT_ICON_AUTO`) | `CHECKPOINT_AUTO` |
+| The work is complete | `🌟` (`TAVS_CHECKPOINT_ICON_FINAL`) | none |
+| A question dialog (AskUserQuestion) is open | `💬` (`TAVS_CHECKPOINT_ICON_DIALOG`) | `PERMISSION_QUESTION` |
+| None of these | empty | |
+
+A situation's tint replaces the complete, idle and reset colours and stays until the person acts:
+the next prompt, or the situation's end in the file. Every state of a running turn wins over it.
+The cache tint does not paint while a situation holds. The question dialog is permission's
+variant: the permission title and face with its own colour and icon. `ENABLE_CHECKPOINT_TINT="false"`
+keeps the icons and drops the situations' tints. Add the token beside `{CACHE}`, for example:
+
+```bash
+TAVS_TITLE_FORMAT="{DIR_ICON} {FACE} {CACHE} {CHECKPOINT} {AGENTS} «{CONTEXT_FOOD}{CONTEXT_PCT}» {SESSION_ID} {BASE}"
+```
+
 ### Data Availability
 
 | Token | With Bridge | Without Bridge | Without Either |
@@ -277,6 +301,7 @@ title token stays.
 | `{MODEL}`, `{COST}`, `{DURATION}`, `{LINES}` | Real-time from StatusLine | Empty | Empty |
 | `{MODE}` | Always available | Always available | Always available |
 | `{CACHE}` | From claude-statusband's signal file | Same | Empty without that file |
+| `{CHECKPOINT}` | From the signal file, and the dialog's hook | Same | Empty without either |
 
 `{MODE}` comes from the hook payload directly, not the bridge — it's always available.
 `{CACHE}` needs neither the bridge nor the transcript, only claude-statusband's signal file.
