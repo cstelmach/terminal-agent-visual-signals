@@ -133,6 +133,14 @@ unified_timer_worker() {
         # Completion Check
         if [[ $current_stage -ge ${#UNIFIED_STAGE_COLORS[@]} ]]; then
             write_session_state "reset" "$my_pid"
+            # A warm prompt cache keeps the worker on as its clock (cache phase, below)
+            if type tavs_cache_load &>/dev/null && tavs_cache_load; then
+                tavs_cache_eval "$(date +%s)"
+                if [[ "$_TAVS_CACHE_COLD" != 1 ]]; then
+                    _tavs_cache_phase "$tty_device" reset
+                    return 0
+                fi
+            fi
             continue
         fi
 
@@ -182,4 +190,108 @@ unified_timer_worker() {
             [[ "$render_result" == 0 ]] && last_applied_stage=$current_stage
         fi
     done
+}
+
+# ==============================================================================
+# CACHE PHASE
+# ==============================================================================
+# Between hooks the worker is the prompt cache's clock (cache-signal.sh): it paints the cache
+# tint's stages and keeps {CACHE} in the title current until the cache is cold, then paints its
+# state's own background with ❄️ in the title and ends. Claude Code runs no status line while a
+# permission prompt or a question is open, so this clock keeps counting there too. A worker can
+# paint only until the next hook (the managed helper refuses an older delivery as stale), and
+# every hook ends it through kill_idle_timer; it lives between hooks only.
+
+# Sleeps interruptibly, so a worker ended by kill_idle_timer leaves no sleep behind.
+_tavs_cache_sleep() {
+    sleep "$1" &
+    _TAVS_CACHE_SLEEP_PID=$!
+    wait "$_TAVS_CACHE_SLEEP_PID" 2>/dev/null
+    _TAVS_CACHE_SLEEP_PID=""
+}
+
+# The background for a stage over a base state: the stage's colour, else the state's own.
+_tavs_cache_background() {
+    if [[ -n "$1" ]]; then
+        tavs_cache_color "$1"
+        return 0
+    fi
+    case "$2" in
+        permission) [[ "$ENABLE_PERMISSION" == "true" ]] && printf '%s' "$COLOR_PERMISSION" ;;
+        *) printf 'reset' ;;
+    esac
+}
+
+# Paints until the cache is cold. $1: the TTY; $2: the base state, reset (after the idle stages,
+# or at a session's start) or permission (a prompt or a question waits), under which only the red
+# stage paints. It also ends on a stale render, a gone signal file, a TTY no longer writable, five
+# quiet minutes whose context check is stale, or TAVS_CACHE_MAX_RUNTIME (8 hours).
+_tavs_cache_phase() {
+    local tty_device="$1" base="$2"
+    local started=$SECONDS checked=$SECONDS result stage bg title base_title max_runtime
+    local last_stage="" last_title=""
+    trap '[[ -n "${_TAVS_CACHE_SLEEP_PID:-}" ]] && kill "$_TAVS_CACHE_SLEEP_PID" 2>/dev/null; exit 0' TERM INT
+    max_runtime=$(_tavs_cache_setting "${TAVS_CACHE_MAX_RUNTIME:-}" 28800)
+    base_title=$(get_base_title 2>/dev/null) || base_title=""
+    [[ -n "$base_title" ]] || base_title=$(get_short_cwd)
+    while true; do
+        [[ -w "$tty_device" ]] || return 0
+        tavs_cache_load || return 0
+        tavs_cache_eval "$(date +%s)"
+        stage="$_TAVS_CACHE_STAGE"
+        [[ "$base" == permission && "$stage" != red ]] && stage=""
+        title=""
+        if [[ "$ENABLE_TITLE_PREFIX" == "true" && "${TAVS_TITLE_MODE:-skip-processing}" != off ]] \
+            && type compose_title &>/dev/null; then
+            _TAVS_CONTEXT_LOADED=""
+            title=$(_TAVS_CACHE_PINNED=1 compose_title "$base" "$base_title")
+        fi
+        result=0
+        if [[ "$stage" != "$last_stage" || "$title" != "$last_title" ]]; then
+            _tavs_render_begin
+            if [[ "$stage" != "$last_stage" ]] && should_send_bg_color; then
+                bg=$(_tavs_cache_background "$stage" "$base")
+                [[ -n "$bg" ]] && send_osc_bg "$bg"
+            fi
+            [[ -n "$title" && "$title" != "$last_title" ]] && _tavs_render_queue title "$title"
+            _tavs_render_flush || result=$?
+            [[ "$result" == 3 ]] && return 0
+            if [[ "$result" == 0 ]]; then
+                last_stage="$stage" last_title="$title" checked=$SECONDS
+            fi
+        elif (( SECONDS - checked >= 300 )); then
+            _tavs_managed_check_context || result=$?
+            [[ "$result" == 3 ]] && return 0
+            result=0 checked=$SECONDS
+        fi
+        [[ "$_TAVS_CACHE_COLD" == 1 && "$result" == 0 ]] && return 0
+        (( SECONDS - started >= max_runtime )) && return 0
+        _tavs_cache_sleep "$_TAVS_CACHE_WAIT"
+        if type _tavs_check_mute_state &>/dev/null; then
+            _tavs_check_mute_state || true
+        fi
+    done
+}
+
+# The worker a hook starts: the hook's delivery context, synthetic renders, the cache phase.
+_tavs_cache_worker() {
+    export TAVS_ORGANIZER_SYNTHETIC=1
+    TTY_DEVICE="$1"
+    TTY_SAFE="${TTY_DEVICE//\//_}"
+    _tavs_cache_phase "$1" "$2"
+}
+
+# Called by the permission hook and at a session's start (reset): starts the cache phase when the
+# session's prompt cache is warm. The hook's own render is flushed first, and the state table
+# records the worker, so the next hook's kill_idle_timer ends it.
+_tavs_cache_start() {
+    local base="$1" pid
+    type tavs_cache_load &>/dev/null && tavs_cache_load || return 0
+    tavs_cache_eval "$(date +%s)"
+    [[ "$_TAVS_CACHE_COLD" == 1 ]] && return 0
+    _tavs_render_flush || true
+    ( _tavs_cache_worker "$TTY_DEVICE" "$base" ) </dev/null >/dev/null 2>&1 &
+    pid=$!
+    disown "$pid" 2>/dev/null || true
+    write_session_state "$base" "$pid"
 }
