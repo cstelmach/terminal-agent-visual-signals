@@ -1,7 +1,7 @@
 # Architecture
 
-Last Updated: 2026-10-15 (Europe/Vienna)
-Version: 1.21
+Last Updated: 2026-12-11 (Europe/Vienna)
+Version: 1.22
 
 ## Lock definition transactions
 
@@ -362,6 +362,7 @@ Main dispatcher that handles state transitions:
 - Sources configuration modules
 - Executes appropriate OSC sequences
 - Manages idle timer lifecycle
+- Starts the prompt cache phase from the permission hook and at a session's start
 - Coordinates subagent counter and auto-return for tool errors
 
 ### theme-config-loader.sh (Configuration)
@@ -503,6 +504,33 @@ Background process for graduated idle states:
 - Spawns after completion
 - Cycles through 6 idle stages
 - Respects skip signals from new activity
+- After the stages, stays on as the prompt cache's clock while the session's cache is warm (the
+  cache phase, below); otherwise the forced reset at `MAX_TIMER_RUNTIME` (450 s) ends it as before
+
+### cache-signal.sh (Prompt Cache Signal)
+
+Reads the session's prompt cache signal file, which the claude-statusband status line writes
+when a field changes, and derives the `{CACHE}` title token and the cache tint's stage from it
+(file format and functions: [API reference](../API_REFERENCE.md#prompt-cache-signal)):
+- `tavs_cache_load()` / `tavs_cache_eval()` - Read the file by the hook's session id; minutes
+  left, cold, token, stage
+- `tavs_cache_token()` - `{CACHE}` for `compose_title()`: `🔋55m`, `🪫15m`, `❄️`, or a
+  keep-alive's own text; empty without a usable file
+- `tavs_cache_color()` - The tint's colour of a stage in the resolved mode
+
+**The cache phase.** Claude Code runs no status line while a permission prompt or a question is
+open, and a TAVS background process can paint only until the next hook (the managed helper
+refuses an older delivery as stale). So the prompt cache's clock between hooks is the idle
+worker: after its stages (base `reset`), or started directly by the permission hook (base
+`permission`) and at a session's start (base `reset`), it repaints the title and the tint when
+the minute or the stage changes, and ends at cold after painting the base state's own background
+and `❄️`. Every hook ends it through `kill_idle_timer`.
+
+The tint applies to a 1-hour cache of at least `TAVS_CACHE_TINT_MIN_TOKENS` (150000) tokens:
+yellow at 30 minutes left, orange at 20, red at 10. Over a permission prompt only red paints;
+otherwise the prompt keeps its own red. There is no tint while a keep-alive promises to keep the
+cache warm (`keep=1`) or a specex checkpoint waits for its carry (`rest=1`). A hook's own state
+colour replaces the tint until the next cache phase begins.
 
 ## Agent Adapters
 
@@ -615,6 +643,17 @@ Core trigger.sh called with "complete"
        │
        ▼
 idle-worker transitions through 6 idle stages
+       │
+       ▼
+Prompt cache warm? (signal file of the session)
+  yes: cache phase: {CACHE} and the tint follow the minutes; at cold ❄️, the
+       default background, the worker ends
+  no:  forced reset at 450 s (plain folder title), the worker ends
+
+PermissionRequest (permission):
+  1. Red background and permission title
+  2. Cache warm: the cache phase starts with base permission (only red tints,
+     the title's {CACHE} keeps counting while the prompt hides the status line)
 
 Session Start (reset):
   1. Assign session icon (deterministic animal per session_id via round-robin)

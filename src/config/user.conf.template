@@ -148,6 +148,8 @@
 #   {SESSION_ICON} Session animal emoji per tab (🦊) — deterministic per session_id
 #   {DIR_ICON}     Directory flag emoji (🇩🇪) — deterministic per cwd (dual mode only)
 #   {SESSION_ID}   First 8 chars of Claude session ID (abc123de)
+#   {CACHE}        Prompt cache minutes left (🔋55m, 🪫15m), ❄️ once cold; empty without
+#                  claude-statusband's signal file
 #   {BASE}         Base title (your tab name or fallback)
 # TAVS_TITLE_FORMAT="{FACE} {STATUS_ICON} {AGENTS} {SESSION_ICON} {BASE}"
 
@@ -357,6 +359,15 @@
 # ENABLE_IDLE="true"
 # ENABLE_COMPACTING="true"
 
+# Prompt Cache Tint (Claude Code with claude-statusband's signal file)
+#   A session of at least TAVS_CACHE_TINT_MIN_TOKENS tokens tints yellow at 30 minutes left on
+#   its prompt cache, orange at 20, red at 10 (over a permission prompt only red); cold returns
+#   the state's own colour. No tint while a keep-alive keeps the cache warm or a specex
+#   checkpoint waits. The {CACHE} title token works with the tint turned off.
+# ENABLE_CACHE_TINT="true"
+# TAVS_CACHE_TINT_MIN_TOKENS=150000
+# TAVS_CACHE_SIGNAL_DIR=""          # empty = ~/.cache/claude-statusband/signal
+
 # Idle Timer Configuration
 # ENABLE_STAGE_INDICATORS="true"
 # STAGE_DURATIONS=(60 30 30 30 30 30 30)
@@ -396,6 +407,9 @@
 # DEFAULT_DARK_COMPLETE="#374539"
 # DEFAULT_DARK_IDLE="#3d3850"
 # DEFAULT_DARK_COMPACTING="#334545"
+# DEFAULT_DARK_CACHE_YELLOW="#434300"   # Prompt cache: 30 minutes left
+# DEFAULT_DARK_CACHE_ORANGE="#633002"   # Prompt cache: 20 minutes left
+# DEFAULT_DARK_CACHE_RED="#64283E"      # Prompt cache: 10 minutes left
 
 # Light Mode
 # DEFAULT_LIGHT_BASE="#eff1f5"
@@ -404,6 +418,9 @@
 # DEFAULT_LIGHT_COMPLETE="#e5f0e5"
 # DEFAULT_LIGHT_IDLE="#ebe5f5"
 # DEFAULT_LIGHT_COMPACTING="#e0f0f0"
+# DEFAULT_LIGHT_CACHE_YELLOW="#E0E3AD"
+# DEFAULT_LIGHT_CACHE_ORANGE="#FFD3B2"
+# DEFAULT_LIGHT_CACHE_RED="#FFCBDC"
 
 # ── Claude Code ──────────────────────────────────────────────────────────────
 
