@@ -124,9 +124,11 @@ unified_timer_worker() {
         get_unified_stage $elapsed
         current_stage=$RESULT_STAGE
 
-        # One read of the signal per tick: a workflow checkpoint's tinted situation replaces the
-        # fade (the cache phase keeps it until the person acts); otherwise the cache's minutes and
-        # the checkpoint's icon follow in the fade's titles (L.6).
+        # Each tick reads the signal: a workflow checkpoint's tinted situation replaces the fade
+        # (the cache phase keeps it until the person acts); otherwise a change of the cache's
+        # minutes or the checkpoint's icon recomposes the fade's title, which reads it again. No
+        # takeover before the first tick: at Stop the file can still hold the situation from
+        # before the turn, until the status line writes the turn's end.
         local fade_token=""
         if type tavs_cache_load &>/dev/null && tavs_cache_load; then
             tavs_cache_eval "$(date +%s)"
@@ -376,6 +378,8 @@ _tavs_cache_start() {
     tavs_cache_eval "$(date +%s)"
     [[ "$_TAVS_CACHE_COLD" == 1 && ( "$base" != reset || "$_TAVS_CHECKPOINT_HOLDS" != 1 ) ]] && return 0
     # A hook already stale (a newer hook owns the terminal) starts nothing and records nothing.
+    # With nothing queued (the idle hook) the flush cannot tell; the worker then ends on its
+    # first render, which the helper refuses as stale.
     _tavs_render_flush || flushed=$?
     [[ "$flushed" == 3 ]] && return 0
     ( _tavs_cache_worker "$TTY_DEVICE" "$base" ) </dev/null >/dev/null 2>&1 &

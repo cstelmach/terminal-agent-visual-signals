@@ -518,8 +518,8 @@ when a field changes, and derives the `{CACHE}` title token and the cache tint's
 (file format and functions: [API reference](../API_REFERENCE.md#prompt-cache-signal)):
 - `tavs_cache_load()` / `tavs_cache_eval()` - Read the file by the hook's session id; minutes
   left, cold, token, stage
-- `tavs_cache_token()` - `{CACHE}` for `compose_title()`: `🔋55m`, `🪫15m`, `❄️`, or a
-  keep-alive's own text; empty without a usable file
+- `tavs_signal_tokens()` - `{CACHE}` (`🔋55m`, `🪫15m`, `❄️`, or a keep-alive's own text) and
+  `{CHECKPOINT}` for `compose_title()`, from one read of the file; empty without a usable file
 - `tavs_cache_color()` - The tint's colour of a stage in the resolved mode
 - `tavs_checkpoint_token()` / `tavs_checkpoint_color()` - `{CHECKPOINT}` (a workflow checkpoint's
   icon, or the question dialog's) and a situation's tint colour

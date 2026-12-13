@@ -284,7 +284,8 @@ dialog's state:
 | A question dialog (AskUserQuestion) is open | `💬` (`TAVS_CHECKPOINT_ICON_DIALOG`) | `PERMISSION_QUESTION` |
 | None of these | empty | |
 
-A situation's tint replaces the complete, idle and reset colours and stays until the person acts:
+A situation's tint replaces the complete, idle and reset colours (after a turn, at the idle
+worker's first check, about 15 seconds) and stays until the person acts:
 the next prompt, or the situation's end in the file. Every state of a running turn wins over it.
 The cache tint does not paint while a situation holds. The question dialog is permission's
 variant: the permission title and face with its own colour and icon. `ENABLE_CHECKPOINT_TINT="false"`

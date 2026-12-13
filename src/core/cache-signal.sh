@@ -19,7 +19,6 @@
 # Public functions (no other TAVS module needed; Bash 3.2, builtins only):
 #   tavs_cache_load        - read the current session's file into _TAVS_CACHE_* (1 = none)
 #   tavs_cache_eval <now>  - token, stage, minutes, coldness and next wake for unix time <now>
-#   tavs_cache_token       - the {CACHE} text for this moment (empty without a usable file)
 #   tavs_cache_color <stage> - the background colour of a stage (yellow, orange, red)
 #   tavs_signal_tokens <title state> - both title tokens from one read of the file, into
 #                            _TAVS_TOKEN_CACHE and _TAVS_TOKEN_CHECKPOINT (no subshell)
@@ -140,18 +139,6 @@ tavs_cache_eval() {
     (( next < _TAVS_CACHE_WAIT )) && _TAVS_CACHE_WAIT="$next"
     (( _TAVS_CACHE_WAIT < 1 )) && _TAVS_CACHE_WAIT=1
     return 0
-}
-
-# The {CACHE} text now. The cache phase pins its own evaluation (_TAVS_CACHE_PINNED=1) so that
-# the title and the tint of one paint come from the same moment.
-tavs_cache_token() {
-    if [[ "${_TAVS_CACHE_PINNED:-0}" == 1 ]]; then
-        printf '%s' "${_TAVS_CACHE_TOKEN:-}"
-        return 0
-    fi
-    tavs_cache_load || return 0
-    tavs_cache_eval "$(date +%s)"
-    printf '%s' "$_TAVS_CACHE_TOKEN"
 }
 
 tavs_cache_color() {

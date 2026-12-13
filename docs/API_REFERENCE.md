@@ -36,9 +36,6 @@ counts as missing. The functions need Bash 3.2 and builtins only:
   with `ENABLE_CACHE_TINT="true"`, no `keep`, no `rest` and no `checkpoint` gets a stage. It also
   sets `_TAVS_CHECKPOINT_TOKEN` (the situation's icon) and `_TAVS_CHECKPOINT_TINT` (`waiting`,
   `questions` or `auto` while `ENABLE_CHECKPOINT_TINT="true"`, else empty), warm or cold.
-- `tavs_cache_token`: the `{CACHE}` text now; `compose_title` calls it only when the format
-  contains `{CACHE}`. The cache phase pins its own evaluation (`_TAVS_CACHE_PINNED=1`), so a
-  paint's title and tint come from one moment.
 - `tavs_cache_color <stage>`: `COLOR_CACHE_YELLOW`, `_ORANGE` or `_RED` of the resolved mode
   (dark, light, muted dark, muted light; keys `DEFAULT_{DARK,LIGHT,MUTED_DARK,MUTED_LIGHT}_CACHE_*`
   and their agent-prefixed overrides).
@@ -78,8 +75,9 @@ spec loop's phase checkpoint, for example). The status line writes it only while
 Any other value is no situation. Functions (`cache-signal.sh`):
 
 - `tavs_signal_tokens <title state>`: both title tokens from one read of the file (or the cache
-  phase's pinned evaluation), into `_TAVS_TOKEN_CACHE` and `_TAVS_TOKEN_CHECKPOINT`, without a
-  subshell; `compose_title` calls it once when the format contains `{CACHE}` or `{CHECKPOINT}`.
+  phase's pinned evaluation, `_TAVS_CACHE_PINNED=1`, so a paint's title and tint come from one
+  moment), into `_TAVS_TOKEN_CACHE` and `_TAVS_TOKEN_CHECKPOINT`, without a subshell;
+  `compose_title` calls it once when the format contains `{CACHE}` or `{CHECKPOINT}`.
 - `tavs_checkpoint_token <title state>`: the `{CHECKPOINT}` text: the dialog's icon
   (`TAVS_CHECKPOINT_ICON_DIALOG`, `💬`) while `_TAVS_DIALOG=1`; the situation's icon only in the
   titles of `complete`, `idle_*` and `reset` (not the session-end title), because the status line
@@ -89,8 +87,10 @@ Any other value is no situation. Functions (`cache-signal.sh`):
   their agent-prefixed overrides).
 
 A tinted situation replaces the complete, idle and reset backgrounds: the idle worker checks the
-signal at each tick and, while a tinted situation holds, becomes the cache phase over `reset`; the
-`idle` hook hands over to the cache phase at once, without an idle frame. There the situation's
+signal at each tick and, while a tinted situation holds, becomes the cache phase over `reset`, so
+after a turn the complete colour stands until its first check (`IDLE_CHECK_INTERVAL`, 15 s), by
+which time the status line has written the turn's end; the `idle` hook hands over to the cache
+phase at once, without an idle frame. There the situation's
 colour paints instead of any cache stage, warm or cold, and the phase stays on past cold while a
 situation holds (tinted or not, so its icon follows); when it ends, the base background returns
 (and a cold cache then ends the phase). `TAVS_CACHE_MAX_RUNTIME` ends the phase without repainting
