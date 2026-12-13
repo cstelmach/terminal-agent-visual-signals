@@ -407,11 +407,14 @@ compose_title() {
     fi
     title="${title//\{SESSION_ID\}/$session_id_display}"
 
-    # Resolve {CACHE} — the prompt cache's minutes (cache-signal.sh); empty without a signal file
-    if [[ "$title" == *"{CACHE}"* ]]; then
-        local cache_token=""
-        type tavs_cache_token &>/dev/null && cache_token=$(tavs_cache_token)
-        title="${title//\{CACHE\}/$cache_token}"
+    # Resolve {CACHE} — the prompt cache's minutes — and {CHECKPOINT} — a workflow checkpoint's
+    # situation while no turn runs, or an open question dialog — from one read of the signal file
+    # (cache-signal.sh); both empty without one
+    if [[ "$title" == *"{CACHE}"* || "$title" == *"{CHECKPOINT}"* ]]; then
+        _TAVS_TOKEN_CACHE="" _TAVS_TOKEN_CHECKPOINT=""
+        type tavs_signal_tokens &>/dev/null && tavs_signal_tokens "$state"
+        title="${title//\{CACHE\}/$_TAVS_TOKEN_CACHE}"
+        title="${title//\{CHECKPOINT\}/$_TAVS_TOKEN_CHECKPOINT}"
     fi
 
     title="${title//\{BASE\}/$base_title}"

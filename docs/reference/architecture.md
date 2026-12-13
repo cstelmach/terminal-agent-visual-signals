@@ -1,7 +1,7 @@
 # Architecture
 
 Last Updated: 2026-12-11 (Europe/Vienna)
-Version: 1.22
+Version: 1.23
 
 ## Lock definition transactions
 
@@ -507,7 +507,9 @@ Background process for graduated idle states:
 - After the stages, stays on as the prompt cache's clock while the session's cache is warm (the
   cache phase, below); without a signal file the forced reset at `MAX_TIMER_RUNTIME` (450 s) ends it
   as before
-- While the stages run, renders the title again when `{CACHE}` changes
+- While the stages run, renders the title again when `{CACHE}` or `{CHECKPOINT}` changes
+- At its start and at each tick, hands over to the cache phase while a workflow checkpoint's tinted
+  situation holds (below), so that tint replaces the fade
 
 ### cache-signal.sh (Prompt Cache Signal)
 
@@ -516,9 +518,11 @@ when a field changes, and derives the `{CACHE}` title token and the cache tint's
 (file format and functions: [API reference](../API_REFERENCE.md#prompt-cache-signal)):
 - `tavs_cache_load()` / `tavs_cache_eval()` - Read the file by the hook's session id; minutes
   left, cold, token, stage
-- `tavs_cache_token()` - `{CACHE}` for `compose_title()`: `🔋55m`, `🪫15m`, `❄️`, or a
-  keep-alive's own text; empty without a usable file
+- `tavs_signal_tokens()` - `{CACHE}` (`🔋55m`, `🪫15m`, `❄️`, or a keep-alive's own text) and
+  `{CHECKPOINT}` for `compose_title()`, from one read of the file; empty without a usable file
 - `tavs_cache_color()` - The tint's colour of a stage in the resolved mode
+- `tavs_checkpoint_token()` / `tavs_checkpoint_color()` - `{CHECKPOINT}` (a workflow checkpoint's
+  icon, or the question dialog's) and a situation's tint colour
 
 **The cache phase.** Claude Code runs no status line while a permission prompt or a question is
 open, and a TAVS background process can paint only until the next hook (the managed helper
@@ -531,8 +535,17 @@ and `❄️`. Every hook ends it through `kill_idle_timer`.
 The tint applies to a 1-hour cache of at least `TAVS_CACHE_TINT_MIN_TOKENS` (150000) tokens:
 yellow at 30 minutes left, orange at 20, red at 10. Over a permission prompt only red paints;
 otherwise the prompt keeps its own red. There is no tint while a keep-alive promises to keep the
-cache warm (`keep=1`) or the session rests at a workflow checkpoint (`rest=1`). A hook's own state
-colour replaces the tint until the next cache phase begins.
+cache warm (`keep=1`), the session rests at a workflow checkpoint (`rest=1`), or a checkpoint
+situation is named (`checkpoint`). A hook's own state colour replaces the tint until the next
+cache phase begins.
+
+**Workflow checkpoints.** The signal's `checkpoint` field (`waiting`, `questions`, `auto`,
+`final`) names where a workflow stops for the person. While a tinted one holds, the cache phase
+over `reset` paints its colour instead of any stage, stays on past cold, and returns the base
+background when it ends; the runtime cap leaves it painted until the next hook. `final` has only
+its icon. The question dialog is permission's variant (`trigger.sh permission question`, state
+`question`): its own colour, the permission title and face, the dialog's icon in `{CHECKPOINT}`;
+the notification that follows (`permission notify`) keeps it.
 
 ## Agent Adapters
 
@@ -652,9 +665,13 @@ Prompt cache signal file for the session?
        default background, the worker ends (a cold cache: that last paint only)
   no:  forced reset at 450 s (plain folder title), the worker ends
 
-PermissionRequest (permission):
-  1. Red background and permission title
-  2. Cache warm: the cache phase starts with base permission (only red tints,
+A workflow checkpoint's tinted situation in the signal file (at the worker's start or a tick):
+  the cache phase takes over: the situation's colour and {CHECKPOINT} until the next hook,
+  past cold too; the base background returns when the situation ends
+
+PermissionRequest (permission; AskUserQuestion: permission question):
+  1. Red background and permission title (the question dialog: its own colour and icon)
+  2. Cache warm: the cache phase starts with base permission or question (only red tints,
      the title's {CACHE} keeps counting while the prompt hides the status line)
 
 Session Start (reset):

@@ -3,7 +3,8 @@
 # TAVS - Terminal Agent Visual Signals — Prompt Cache Signal
 # ==============================================================================
 # Reads a session's prompt cache signal, a small file claude-statusband writes whenever one of
-# its fields changes, and derives the {CACHE} title token and the cache tint's stage from it.
+# its fields changes, and derives the {CACHE} title token and the cache tint's stage from it, and
+# the {CHECKPOINT} token and tint of a workflow checkpoint that waits for the person.
 # The idle worker's cache phase (idle-worker-background.sh) repaints from it between hooks,
 # because Claude Code runs no status line while a permission prompt or a question is open.
 #
@@ -11,16 +12,25 @@
 # one key=value per line:
 #   v=1, session, expires (unix seconds; 0 once the cache is not warm), ttl (1h|5m), tokens,
 #   keep (1: a keep-alive promises to keep the cache warm), keep_text (its item's text),
-#   rest (1: the session rests at a workflow checkpoint that waits for the person), written
+#   rest (1: the session rests at a workflow checkpoint that waits for the person),
+#   checkpoint (the situation of that checkpoint: waiting, questions (open questions wait for the
+#   person), auto (automation carries it on), final (the work is complete), or empty), written
 #
 # Public functions (no other TAVS module needed; Bash 3.2, builtins only):
 #   tavs_cache_load        - read the current session's file into _TAVS_CACHE_* (1 = none)
 #   tavs_cache_eval <now>  - token, stage, minutes, coldness and next wake for unix time <now>
-#   tavs_cache_token       - the {CACHE} text for this moment (empty without a usable file)
 #   tavs_cache_color <stage> - the background colour of a stage (yellow, orange, red)
+#   tavs_signal_tokens <title state> - both title tokens from one read of the file, into
+#                            _TAVS_TOKEN_CACHE and _TAVS_TOKEN_CHECKPOINT (no subshell)
+#   tavs_checkpoint_token <title state> - the {CHECKPOINT} text: the dialog's icon while a question
+#                            dialog is open (_TAVS_DIALOG=1); the situation's icon only in the
+#                            titles of complete, idle and reset (no turn runs); else empty
+#   tavs_checkpoint_color <situation> - the background colour of waiting, questions or auto
 #
 # Settings: TAVS_CACHE_SIGNAL_DIR, ENABLE_CACHE_TINT ("true"), TAVS_CACHE_TINT_MIN_TOKENS
-# (150000), TAVS_CACHE_TICK (15, seconds between the cache phase's checks at most).
+# (150000), TAVS_CACHE_TICK (15, seconds between the cache phase's checks at most),
+# ENABLE_CHECKPOINT_TINT ("true"), TAVS_CHECKPOINT_ICON_WAITING (🔖), _QUESTIONS (❔), _AUTO (⏩),
+# _FINAL and _DIALOG.
 # ==============================================================================
 
 # Session ids as claude-statusband accepts them; no path is built from any other.
@@ -36,6 +46,15 @@ _tavs_cache_text_safe() {
     return 0
 }
 
+# A positive whole number from a setting, else the default, into _TAVS_CACHE_NUM (no subshell).
+_tavs_cache_number() {
+    if [[ "$1" =~ $_TAVS_CACHE_NUMBER_RE ]] && (( 10#$1 > 0 )); then
+        _TAVS_CACHE_NUM=$((10#$1))
+    else
+        _TAVS_CACHE_NUM="$2"
+    fi
+}
+
 # A positive whole number from a setting, else the default.
 _tavs_cache_setting() {
     local value="$1"
@@ -48,7 +67,7 @@ _tavs_cache_setting() {
 
 tavs_cache_load() {
     _TAVS_CACHE_EXPIRES="" _TAVS_CACHE_TTL="" _TAVS_CACHE_TOKENS=0
-    _TAVS_CACHE_KEEP=0 _TAVS_CACHE_KEEP_TEXT="" _TAVS_CACHE_REST=0
+    _TAVS_CACHE_KEEP=0 _TAVS_CACHE_KEEP_TEXT="" _TAVS_CACHE_REST=0 _TAVS_CACHE_CHECKPOINT=""
     local sid="${TAVS_SESSION_ID:-}"
     [[ "$sid" =~ $_TAVS_CACHE_SESSION_RE ]] || return 1
     local file="${TAVS_CACHE_SIGNAL_DIR:-$HOME/.cache/claude-statusband/signal}/$sid.env"
@@ -65,6 +84,7 @@ tavs_cache_load() {
             keep) [[ "$value" == 1 ]] && _TAVS_CACHE_KEEP=1 ;;
             keep_text) _tavs_cache_text_safe "$value" && _TAVS_CACHE_KEEP_TEXT="${value:0:64}" ;;
             rest) [[ "$value" == 1 ]] && _TAVS_CACHE_REST=1 ;;
+            checkpoint) case "$value" in waiting|questions|auto|final) _TAVS_CACHE_CHECKPOINT="$value" ;; esac ;;
         esac
     done < "$file"
     [[ "$version" == 1 && "$session" == "$sid" && -n "$_TAVS_CACHE_EXPIRES" && -n "$_TAVS_CACHE_TTL" ]]
@@ -76,13 +96,23 @@ tavs_cache_load() {
 #   _TAVS_CACHE_TOKEN  ❄️ cold; the keep-alive's text while it promises; else 🔋25m, 🪫15m, 🪫3m
 #   _TAVS_CACHE_STAGE  yellow (30 to 21 minutes), orange (20 to 11), red (10 or fewer), or empty:
 #                      only a 1-hour cache of at least TAVS_CACHE_TINT_MIN_TOKENS tokens, with no
-#                      keep-alive promise and no rest at a checkpoint, tints
+#                      keep-alive promise, no rest and no situation at a checkpoint, tints
 #   _TAVS_CACHE_WAIT   seconds until the minutes change (or cold), at most TAVS_CACHE_TICK
+#   _TAVS_CHECKPOINT_TOKEN  the situation's icon for {CHECKPOINT}, or empty
+#   _TAVS_CHECKPOINT_TINT   waiting, questions or auto while that situation's tint applies, or empty
+#   _TAVS_CHECKPOINT_HOLDS  1 while waiting, questions or auto holds (tinted or not), else 0
 tavs_cache_eval() {
     local now="$1" left minutes next tick min_tokens
-    tick=$(_tavs_cache_setting "${TAVS_CACHE_TICK:-}" 15)
-    min_tokens=$(_tavs_cache_setting "${TAVS_CACHE_TINT_MIN_TOKENS:-}" 150000)
+    _tavs_cache_number "${TAVS_CACHE_TICK:-}" 15; tick="$_TAVS_CACHE_NUM"
+    _tavs_cache_number "${TAVS_CACHE_TINT_MIN_TOKENS:-}" 150000; min_tokens="$_TAVS_CACHE_NUM"
     _TAVS_CACHE_COLD=0 _TAVS_CACHE_MIN=0 _TAVS_CACHE_STAGE="" _TAVS_CACHE_WAIT="$tick"
+    _tavs_checkpoint_icon "$_TAVS_CACHE_CHECKPOINT"
+    _TAVS_CHECKPOINT_TOKEN="$_TAVS_CHECKPOINT_ICON" _TAVS_CHECKPOINT_TINT="" _TAVS_CHECKPOINT_HOLDS=0
+    case "$_TAVS_CACHE_CHECKPOINT" in
+        waiting|questions|auto)
+            _TAVS_CHECKPOINT_HOLDS=1
+            [[ "${ENABLE_CHECKPOINT_TINT:-true}" == "true" ]] && _TAVS_CHECKPOINT_TINT="$_TAVS_CACHE_CHECKPOINT" ;;
+    esac
     left=$(( _TAVS_CACHE_EXPIRES - now ))
     if (( left <= 0 )); then
         _TAVS_CACHE_COLD=1 _TAVS_CACHE_TOKEN="❄️"
@@ -98,7 +128,8 @@ tavs_cache_eval() {
         _TAVS_CACHE_TOKEN="🔋${minutes}m"
     fi
     if [[ "${ENABLE_CACHE_TINT:-true}" == "true" && "$_TAVS_CACHE_TTL" == 1h \
-          && "$_TAVS_CACHE_KEEP" != 1 && "$_TAVS_CACHE_REST" != 1 ]] && (( _TAVS_CACHE_TOKENS >= min_tokens )); then
+          && "$_TAVS_CACHE_KEEP" != 1 && "$_TAVS_CACHE_REST" != 1 && -z "$_TAVS_CACHE_CHECKPOINT" ]] \
+          && (( _TAVS_CACHE_TOKENS >= min_tokens )); then
         if (( minutes <= 10 )); then _TAVS_CACHE_STAGE=red
         elif (( minutes <= 20 )); then _TAVS_CACHE_STAGE=orange
         elif (( minutes <= 30 )); then _TAVS_CACHE_STAGE=yellow
@@ -110,22 +141,63 @@ tavs_cache_eval() {
     return 0
 }
 
-# The {CACHE} text now. The cache phase pins its own evaluation (_TAVS_CACHE_PINNED=1) so that
-# the title and the tint of one paint come from the same moment.
-tavs_cache_token() {
-    if [[ "${_TAVS_CACHE_PINNED:-0}" == 1 ]]; then
-        printf '%s' "${_TAVS_CACHE_TOKEN:-}"
-        return 0
-    fi
-    tavs_cache_load || return 0
-    tavs_cache_eval "$(date +%s)"
-    printf '%s' "$_TAVS_CACHE_TOKEN"
-}
-
 tavs_cache_color() {
     case "$1" in
         yellow) printf '%s' "${COLOR_CACHE_YELLOW:-}" ;;
         orange) printf '%s' "${COLOR_CACHE_ORANGE:-}" ;;
         red)    printf '%s' "${COLOR_CACHE_RED:-}" ;;
+    esac
+}
+
+# Sets _TAVS_CHECKPOINT_ICON to a situation's icon (settings with defaults), without a subshell.
+_tavs_checkpoint_icon() {
+    case "$1" in
+        waiting)   _TAVS_CHECKPOINT_ICON="${TAVS_CHECKPOINT_ICON_WAITING-🔖}" ;;
+        questions) _TAVS_CHECKPOINT_ICON="${TAVS_CHECKPOINT_ICON_QUESTIONS-❔}" ;;
+        auto)      _TAVS_CHECKPOINT_ICON="${TAVS_CHECKPOINT_ICON_AUTO-⏩}" ;;
+        final)     _TAVS_CHECKPOINT_ICON="${TAVS_CHECKPOINT_ICON_FINAL-🌟}" ;;
+        dialog)    _TAVS_CHECKPOINT_ICON="${TAVS_CHECKPOINT_ICON_DIALOG-💬}" ;;
+        *)         _TAVS_CHECKPOINT_ICON="" ;;
+    esac
+}
+
+# Both title tokens for a title of state $1, from one read of the file (or the pinned evaluation):
+# _TAVS_TOKEN_CACHE, and _TAVS_TOKEN_CHECKPOINT, which is the dialog's icon while a question dialog
+# is open (the permission hook's question variant sets _TAVS_DIALOG=1) and the situation's icon
+# only in the titles of complete, idle and reset, when no turn runs (not the session-end title):
+# the file is the status line's, written after a turn begins, so a running turn's title never
+# shows a checkpoint it has left.
+tavs_signal_tokens() {
+    local state="${1:-}"
+    _TAVS_TOKEN_CACHE="" _TAVS_TOKEN_CHECKPOINT=""
+    if [[ "${_TAVS_CACHE_PINNED:-0}" != 1 ]]; then
+        if tavs_cache_load; then
+            tavs_cache_eval "$(date +%s)"
+        else
+            _TAVS_CACHE_TOKEN="" _TAVS_CHECKPOINT_TOKEN=""
+        fi
+    fi
+    _TAVS_TOKEN_CACHE="${_TAVS_CACHE_TOKEN:-}"
+    if [[ "${_TAVS_DIALOG:-0}" == 1 ]]; then
+        _tavs_checkpoint_icon dialog
+        _TAVS_TOKEN_CHECKPOINT="$_TAVS_CHECKPOINT_ICON"
+        return 0
+    fi
+    case "$state" in
+        complete|idle*|reset) [[ "${_TAVS_RESET_FINAL:-}" == "true" ]] || _TAVS_TOKEN_CHECKPOINT="${_TAVS_CHECKPOINT_TOKEN:-}" ;;
+    esac
+}
+
+# The {CHECKPOINT} text now for a title of state $1 (see tavs_signal_tokens).
+tavs_checkpoint_token() {
+    tavs_signal_tokens "${1:-}"
+    printf '%s' "$_TAVS_TOKEN_CHECKPOINT"
+}
+
+tavs_checkpoint_color() {
+    case "$1" in
+        waiting)   printf '%s' "${COLOR_CHECKPOINT_WAITING:-}" ;;
+        questions) printf '%s' "${COLOR_CHECKPOINT_QUESTIONS:-}" ;;
+        auto)      printf '%s' "${COLOR_CHECKPOINT_AUTO:-}" ;;
     esac
 }
