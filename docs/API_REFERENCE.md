@@ -110,6 +110,11 @@ prompt) keeps `question` when the recorded state is `question`, else paints perm
 phase over the `question` base paints only the cache's red, as over permission, and titles with
 the dialog's icon.
 
+**Known limit:** Esc on an open dialog fires no hook (Claude Code 2.1.337: no `Stop`, `PostToolUse`
+or notification followed within 90 s), so the dialog's colour and icon stay until the next prompt.
+The `PermissionRequest` hook fires for `AskUserQuestion` in the `default`, `acceptEdits` and
+`bypassPermissions` modes alike.
+
 ## Private managed-output failure diagnostics
 
 Code1 managed failures retain empty stdout and the `Managed output unavailable.` prefix,
