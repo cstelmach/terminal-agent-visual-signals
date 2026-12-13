@@ -21,8 +21,11 @@
 #   tavs_cache_eval <now>  - token, stage, minutes, coldness and next wake for unix time <now>
 #   tavs_cache_token       - the {CACHE} text for this moment (empty without a usable file)
 #   tavs_cache_color <stage> - the background colour of a stage (yellow, orange, red)
-#   tavs_checkpoint_token  - the {CHECKPOINT} text: the dialog's icon while a question dialog is
-#                            open (_TAVS_DIALOG=1), else the situation's icon, else empty
+#   tavs_signal_tokens <title state> - both title tokens from one read of the file, into
+#                            _TAVS_TOKEN_CACHE and _TAVS_TOKEN_CHECKPOINT (no subshell)
+#   tavs_checkpoint_token <title state> - the {CHECKPOINT} text: the dialog's icon while a question
+#                            dialog is open (_TAVS_DIALOG=1); the situation's icon only in the
+#                            titles of complete, idle and reset (no turn runs); else empty
 #   tavs_checkpoint_color <situation> - the background colour of waiting, questions or auto
 #
 # Settings: TAVS_CACHE_SIGNAL_DIR, ENABLE_CACHE_TINT ("true"), TAVS_CACHE_TINT_MIN_TOKENS
@@ -42,6 +45,15 @@ _tavs_cache_text_safe() {
         *[$'\001'-$'\037'$'\177']*|*$'\302'[$'\200'-$'\237']*) return 1 ;;
     esac
     return 0
+}
+
+# A positive whole number from a setting, else the default, into _TAVS_CACHE_NUM (no subshell).
+_tavs_cache_number() {
+    if [[ "$1" =~ $_TAVS_CACHE_NUMBER_RE ]] && (( 10#$1 > 0 )); then
+        _TAVS_CACHE_NUM=$((10#$1))
+    else
+        _TAVS_CACHE_NUM="$2"
+    fi
 }
 
 # A positive whole number from a setting, else the default.
@@ -89,15 +101,17 @@ tavs_cache_load() {
 #   _TAVS_CACHE_WAIT   seconds until the minutes change (or cold), at most TAVS_CACHE_TICK
 #   _TAVS_CHECKPOINT_TOKEN  the situation's icon for {CHECKPOINT}, or empty
 #   _TAVS_CHECKPOINT_TINT   waiting, questions or auto while that situation's tint applies, or empty
+#   _TAVS_CHECKPOINT_HOLDS  1 while waiting, questions or auto holds (tinted or not), else 0
 tavs_cache_eval() {
     local now="$1" left minutes next tick min_tokens
-    tick=$(_tavs_cache_setting "${TAVS_CACHE_TICK:-}" 15)
-    min_tokens=$(_tavs_cache_setting "${TAVS_CACHE_TINT_MIN_TOKENS:-}" 150000)
+    _tavs_cache_number "${TAVS_CACHE_TICK:-}" 15; tick="$_TAVS_CACHE_NUM"
+    _tavs_cache_number "${TAVS_CACHE_TINT_MIN_TOKENS:-}" 150000; min_tokens="$_TAVS_CACHE_NUM"
     _TAVS_CACHE_COLD=0 _TAVS_CACHE_MIN=0 _TAVS_CACHE_STAGE="" _TAVS_CACHE_WAIT="$tick"
     _tavs_checkpoint_icon "$_TAVS_CACHE_CHECKPOINT"
-    _TAVS_CHECKPOINT_TOKEN="$_TAVS_CHECKPOINT_ICON" _TAVS_CHECKPOINT_TINT=""
+    _TAVS_CHECKPOINT_TOKEN="$_TAVS_CHECKPOINT_ICON" _TAVS_CHECKPOINT_TINT="" _TAVS_CHECKPOINT_HOLDS=0
     case "$_TAVS_CACHE_CHECKPOINT" in
         waiting|questions|auto)
+            _TAVS_CHECKPOINT_HOLDS=1
             [[ "${ENABLE_CHECKPOINT_TINT:-true}" == "true" ]] && _TAVS_CHECKPOINT_TINT="$_TAVS_CACHE_CHECKPOINT" ;;
     esac
     left=$(( _TAVS_CACHE_EXPIRES - now ))
@@ -160,21 +174,37 @@ _tavs_checkpoint_icon() {
     esac
 }
 
-# The {CHECKPOINT} text now: the dialog's icon while a question dialog is open (the permission
-# hook's question variant sets _TAVS_DIALOG=1), else the situation's icon; pinned like {CACHE}.
-tavs_checkpoint_token() {
+# Both title tokens for a title of state $1, from one read of the file (or the pinned evaluation):
+# _TAVS_TOKEN_CACHE, and _TAVS_TOKEN_CHECKPOINT, which is the dialog's icon while a question dialog
+# is open (the permission hook's question variant sets _TAVS_DIALOG=1) and the situation's icon
+# only in the titles of complete, idle and reset, when no turn runs (not the session-end title):
+# the file is the status line's, written after a turn begins, so a running turn's title never
+# shows a checkpoint it has left.
+tavs_signal_tokens() {
+    local state="${1:-}"
+    _TAVS_TOKEN_CACHE="" _TAVS_TOKEN_CHECKPOINT=""
+    if [[ "${_TAVS_CACHE_PINNED:-0}" != 1 ]]; then
+        if tavs_cache_load; then
+            tavs_cache_eval "$(date +%s)"
+        else
+            _TAVS_CACHE_TOKEN="" _TAVS_CHECKPOINT_TOKEN=""
+        fi
+    fi
+    _TAVS_TOKEN_CACHE="${_TAVS_CACHE_TOKEN:-}"
     if [[ "${_TAVS_DIALOG:-0}" == 1 ]]; then
         _tavs_checkpoint_icon dialog
-        printf '%s' "$_TAVS_CHECKPOINT_ICON"
+        _TAVS_TOKEN_CHECKPOINT="$_TAVS_CHECKPOINT_ICON"
         return 0
     fi
-    if [[ "${_TAVS_CACHE_PINNED:-0}" == 1 ]]; then
-        printf '%s' "${_TAVS_CHECKPOINT_TOKEN:-}"
-        return 0
-    fi
-    tavs_cache_load || return 0
-    tavs_cache_eval "$(date +%s)"
-    printf '%s' "$_TAVS_CHECKPOINT_TOKEN"
+    case "$state" in
+        complete|idle*|reset) [[ "${_TAVS_RESET_FINAL:-}" == "true" ]] || _TAVS_TOKEN_CHECKPOINT="${_TAVS_CHECKPOINT_TOKEN:-}" ;;
+    esac
+}
+
+# The {CHECKPOINT} text now for a title of state $1 (see tavs_signal_tokens).
+tavs_checkpoint_token() {
+    tavs_signal_tokens "${1:-}"
+    printf '%s' "$_TAVS_TOKEN_CHECKPOINT"
 }
 
 tavs_checkpoint_color() {

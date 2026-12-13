@@ -77,22 +77,27 @@ spec loop's phase checkpoint, for example). The status line writes it only while
 
 Any other value is no situation. Functions (`cache-signal.sh`):
 
-- `tavs_checkpoint_token`: the `{CHECKPOINT}` text now; the dialog's icon
-  (`TAVS_CHECKPOINT_ICON_DIALOG`, `💬`) while `_TAVS_DIALOG=1`, else the situation's icon, else empty.
-  `compose_title` calls it only when the format contains `{CHECKPOINT}`.
+- `tavs_signal_tokens <title state>`: both title tokens from one read of the file (or the cache
+  phase's pinned evaluation), into `_TAVS_TOKEN_CACHE` and `_TAVS_TOKEN_CHECKPOINT`, without a
+  subshell; `compose_title` calls it once when the format contains `{CACHE}` or `{CHECKPOINT}`.
+- `tavs_checkpoint_token <title state>`: the `{CHECKPOINT}` text: the dialog's icon
+  (`TAVS_CHECKPOINT_ICON_DIALOG`, `💬`) while `_TAVS_DIALOG=1`; the situation's icon only in the
+  titles of `complete`, `idle_*` and `reset` (not the session-end title), because the status line
+  rewrites the file only after a turn begins; else empty.
 - `tavs_checkpoint_color <waiting|questions|auto>`: the situation's colour of the resolved mode
   (keys `DEFAULT_{DARK,LIGHT,MUTED_DARK,MUTED_LIGHT}_CHECKPOINT_{WAITING,QUESTIONS,AUTO}` and
   their agent-prefixed overrides).
 
 A tinted situation replaces the complete, idle and reset backgrounds: the idle worker checks the
-signal at its start and at each tick and, while a tinted situation holds, becomes the cache phase
-over `reset`. There the situation's colour paints instead of any cache stage, warm or cold, and
-the phase stays on past cold while the situation holds; when it ends, the base background returns
+signal at each tick and, while a tinted situation holds, becomes the cache phase over `reset`; the
+`idle` hook hands over to the cache phase at once, without an idle frame. There the situation's
+colour paints instead of any cache stage, warm or cold, and the phase stays on past cold while a
+situation holds (tinted or not, so its icon follows); when it ends, the base background returns
 (and a cold cache then ends the phase). `TAVS_CACHE_MAX_RUNTIME` ends the phase without repainting
 while a situation is painted, so the tint stays until the next hook. `_tavs_cache_start reset` at
-a session's start also starts the phase for a cold cache when a tinted situation holds. Under the
+a session's start also starts the phase for a cold cache when a situation holds. Under the
 permission bases no situation paints: hooks fire there only while a turn runs. `final` has no
-tint; the idle fade runs as usual and every title carries its icon.
+tint; the idle fade runs as usual and its titles carry the icon.
 
 ### The question dialog
 

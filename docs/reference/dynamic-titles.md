@@ -272,7 +272,8 @@ title token stays.
 ### Checkpoint Token
 
 `{CHECKPOINT}` shows where a workflow stops for the person, from the same signal file's
-`checkpoint` field (written only while no turn runs), and the question dialog's state:
+`checkpoint` field, in the complete, idle and reset titles (while no turn runs), and the question
+dialog's state:
 
 | Situation | `{CHECKPOINT}` | Tint |
 |-----------|----------------|------|

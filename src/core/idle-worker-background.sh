@@ -66,18 +66,6 @@ cleanup_stale_timers() {
     fi
 }
 
-# A workflow checkpoint's tinted situation (cache-signal.sh, appendix M.8) replaces the idle fade:
-# the worker becomes the cache phase, which keeps the situation's tint until the person acts.
-# Returns 0 after the cache phase ended (the worker then ends), 1 when no tinted situation holds.
-_tavs_checkpoint_takes_over() {
-    type tavs_cache_load &>/dev/null && tavs_cache_load || return 1
-    tavs_cache_eval "$(date +%s)"
-    [[ -n "$_TAVS_CHECKPOINT_TINT" ]] || return 1
-    write_session_state "reset" "$2"
-    _tavs_cache_phase "$1" reset
-    return 0
-}
-
 # The main worker function
 unified_timer_worker() {
     local tty_device="$1"
@@ -115,8 +103,6 @@ unified_timer_worker() {
 
     [[ "$IDLE_DEBUG" == "1" ]] && echo "[$(date)] Unified timer started, tty=$tty_device, pid=$my_pid" >> "$IDLE_DEBUG_LOG"
 
-    # At once too, so an idle notification at a waiting checkpoint does not flash the idle colour
-    _tavs_checkpoint_takes_over "$tty_device" "$my_pid" && return 0
 
     while true; do
         sleep "$UNIFIED_CHECK_INTERVAL"
@@ -138,7 +124,19 @@ unified_timer_worker() {
         get_unified_stage $elapsed
         current_stage=$RESULT_STAGE
 
-        _tavs_checkpoint_takes_over "$tty_device" "$my_pid" && return 0
+        # One read of the signal per tick: a workflow checkpoint's tinted situation replaces the
+        # fade (the cache phase keeps it until the person acts); otherwise the cache's minutes and
+        # the checkpoint's icon follow in the fade's titles (L.6).
+        local fade_token=""
+        if type tavs_cache_load &>/dev/null && tavs_cache_load; then
+            tavs_cache_eval "$(date +%s)"
+            if [[ -n "$_TAVS_CHECKPOINT_TINT" ]]; then
+                write_session_state "reset" "$my_pid"
+                _tavs_cache_phase "$tty_device" reset
+                return 0
+            fi
+            fade_token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN"
+        fi
 
         # Safety Timeout
         if [[ $elapsed -ge $max_runtime ]]; then
@@ -158,13 +156,6 @@ unified_timer_worker() {
                 return 0
             fi
             continue
-        fi
-
-        # The prompt cache's minutes and a checkpoint's icon in the title follow during the fade (L.6, M.8).
-        local fade_token=""
-        if type tavs_cache_load &>/dev/null && tavs_cache_load; then
-            tavs_cache_eval "$(date +%s)"
-            fade_token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN"
         fi
 
         # State Transition
@@ -234,8 +225,8 @@ unified_timer_worker() {
 # ==============================================================================
 # Between hooks the worker is the prompt cache's clock (cache-signal.sh): it paints the cache
 # tint's stages and keeps {CACHE} in the title current until the cache is cold, then paints its
-# state's own background with ❄️ in the title and ends. While a workflow checkpoint's tinted
-# situation holds (appendix M.8) it paints that situation's colour instead, warm or cold, and keeps
+# state's own background with ❄️ in the title and ends. While a workflow checkpoint's situation
+# holds it paints that situation's colour instead (when tinted), warm or cold, and keeps
 # {CHECKPOINT} current, until a hook ends it or the situation ends. Claude Code runs no status line while a
 # permission prompt or a question is open, so this clock keeps counting there too. A worker can
 # paint only until the next hook (the managed helper refuses an older delivery as stale), and
@@ -272,18 +263,19 @@ _tavs_cache_restore() {
     [[ -n "$bg" ]] || return 0
     _tavs_render_begin
     send_osc_bg "$bg"
+    [[ "$bg" == reset ]] && _idle_reset_palette
     _tavs_render_flush || true
 }
 
 # Paints until the cache is cold. $1: the TTY; $2: the base state, reset (after the idle stages,
 # or at a session's start), permission (a prompt waits) or question (permission's variant for a
 # question dialog), under the last two only the red stage paints, and none when the permission
-# state paints no colour (ENABLE_PERMISSION). Over reset a checkpoint's tinted situation paints
-# instead and keeps the worker on past cold while it holds (M.8). Titles follow set_tavs_title's
+# state paints no colour (ENABLE_PERMISSION). Over reset a workflow checkpoint's situation paints
+# its tint instead and keeps the worker on past cold while it holds. Titles follow set_tavs_title's
 # guards (a locked title, a user's title under full respect, stay) and are composed only when a
 # token changes. It also ends on a stale render, a gone signal file or TAVS_CACHE_MAX_RUNTIME
 # (8 hours; both repaint the base first, except that the cap leaves a painted situation as it is
-# until the person acts, M-D7), a TTY no longer writable, a stale context check every five
+# until the person acts), a TTY no longer writable, a stale context check every five
 # minutes, and 20 failed renders in a row. At cold without a situation it ends after its last
 # paint, or after 3 failed tries at it.
 _tavs_cache_phase() {
@@ -332,6 +324,7 @@ _tavs_cache_phase() {
             if [[ "$stage" != "$last_stage" ]] && should_send_bg_color; then
                 bg=$(_tavs_cache_background "$stage" "$base")
                 [[ -n "$bg" ]] && send_osc_bg "$bg"
+                [[ "$bg" == reset ]] && _idle_reset_palette
             fi
             [[ -n "$title" && "$title" != "$last_title" ]] && _tavs_render_queue title "$title" 1
             _tavs_render_flush || result=$?
@@ -350,7 +343,9 @@ _tavs_cache_phase() {
             [[ "$check" == 3 ]] && return 0
             checked=$SECONDS
         fi
-        [[ "$_TAVS_CACHE_COLD" == 1 && "$stage" != checkpoint-* ]] && (( result == 0 || fails >= 3 )) && return 0
+        # Over reset a situation keeps the worker on past cold, tinted or not (its icon follows)
+        [[ "$_TAVS_CACHE_COLD" == 1 ]] && [[ "$base" != reset || "$_TAVS_CHECKPOINT_HOLDS" != 1 ]] \
+            && (( result == 0 || fails >= 3 )) && return 0
         (( fails >= 20 )) && return 0
         if (( SECONDS - started >= max_runtime )); then
             [[ "$last_stage" == checkpoint-* ]] || _tavs_cache_restore "$base" "$last_stage"
@@ -373,13 +368,13 @@ _tavs_cache_worker() {
 
 # Called by the permission hook (base permission, or question for a question dialog) and at a
 # session's start (reset): starts the cache phase when the session's prompt cache is warm, or, at
-# a session's start, when a checkpoint's tinted situation holds. The hook's own render is flushed
+# a session's start, when a workflow checkpoint's situation holds. The hook's own render is flushed
 # first, and the state table records the worker, so the next hook's kill_idle_timer ends it.
 _tavs_cache_start() {
     local base="$1" pid flushed=0
     type tavs_cache_load &>/dev/null && tavs_cache_load || return 0
     tavs_cache_eval "$(date +%s)"
-    [[ "$_TAVS_CACHE_COLD" == 1 && ( "$base" != reset || -z "$_TAVS_CHECKPOINT_TINT" ) ]] && return 0
+    [[ "$_TAVS_CACHE_COLD" == 1 && ( "$base" != reset || "$_TAVS_CHECKPOINT_HOLDS" != 1 ) ]] && return 0
     # A hook already stale (a newer hook owns the terminal) starts nothing and records nothing.
     _tavs_render_flush || flushed=$?
     [[ "$flushed" == 3 ]] && return 0

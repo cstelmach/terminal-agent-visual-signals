@@ -3,7 +3,7 @@
 # Integration test: the idle worker's cache phase (cache-keeper SPEC appendix L.6). Between hooks
 # the worker paints the cache tint's stages and keeps {CACHE} in the title current until the cache
 # is cold, then paints its state's own background with ❄️ in the title and ends. A workflow
-# checkpoint's situation (appendix M.8) replaces the idle fade with its own tint and keeps it, with
+# checkpoint's situation replaces the idle fade with its own tint and keeps it, with
 # {CHECKPOINT} in the title, until the person acts; a question dialog is permission's question
 # variant. A fixture helper records each managed render (background, title) instead of writing a
 # terminal.
@@ -31,6 +31,12 @@ case "$1" in
         if [[ "$2" == --managed-output-capabilities ]]; then printf 'tavs-managed-output-schema=1\n'
         else printf 'tavs-organizer-schema=1\n'; fi ;;
     --organizer-context) printf 'fixture-context\n' ;;
+    # As the app does: the hook's session id from its JSON, so a hook run through the adapter
+    # reads this session's signal file
+    --organizer-intake)
+        payload=$(cat) sid="" re='"session_id":"([^"]*)"'
+        [[ "$payload" =~ $re ]] && sid="${BASH_REMATCH[1]}"
+        printf 'TAVS_SESSION_ID\0%s\0TAVS_ORGANIZER_CONTEXT\0%s\0TAVS_ORGANIZER_INTAKE\0%s\0' "$sid" fixture-context 1 ;;
     --organizer-observe|--managed-check-context) exit 0 ;;
     --managed-render)
         fields=()
@@ -162,11 +168,19 @@ _gone() { ! kill -0 "$1" 2>/dev/null; }
 _absent() { ! grep -q -- "$1" "${2:-/dev/stdin}"; }
 _rendered() { [[ -f "$RUNTIME_DIR/renders" ]] && grep -q -- "$1" "$RUNTIME_DIR/renders"; }
 
-# Runs a hook as Claude Code's adapter hands it over: core trigger.sh with its state and argument.
+# Runs a hook as Claude Code does: the Claude adapter (its argument filter, then core trigger.sh)
+# with the hook's JSON on stdin.
 _trigger() {
     TTY_FILE="${TTY_FILE:-$(mktemp "$TEST_HOME/tty.XXXXXX")}"
-    HOME="$TEST_HOME" CFFIXED_USER_HOME="$TEST_HOME" ZDOTDIR="$TEST_HOME" TTY_DEVICE="$TTY_FILE" \
-        /bin/bash "$REPO_ROOT/src/core/trigger.sh" "$@" 2>/dev/null
+    printf '{"session_id":"%s","hook_event_name":"PermissionRequest"}' "$SESSION" | \
+        HOME="$TEST_HOME" CFFIXED_USER_HOME="$TEST_HOME" ZDOTDIR="$TEST_HOME" TTY_DEVICE="$TTY_FILE" \
+        /bin/bash "$REPO_ROOT/src/agents/claude/trigger.sh" "$@" 2>/dev/null
+}
+
+# A user.conf with a title format that shows {CHECKPOINT}.
+_checkpoint_title_conf() {
+    printf '%s\n' 'TAVS_TITLE_MODE="full"' 'TAVS_TITLE_PRESET="none"' \
+        'TAVS_TITLE_FORMAT="{FACE} {CACHE} {CHECKPOINT} {BASE}"' 'TAVS_IDENTITY_MODE="off"' > "$TEST_HOME/.tavs/user.conf"
 }
 
 @test "after the idle stages a warm cache keeps the worker on: red, then cold with ❄️, then it ends" {
@@ -305,7 +319,7 @@ _trigger() {
     [ -z "$(_timer_pid)" ]
 }
 
-@test "a waiting checkpoint replaces the idle fade with its tint and 🔖, and stays after the cache is cold (M.8)" {
+@test "a waiting checkpoint replaces the idle fade with its tint and 🔖, and stays after the cache is cold" {
     _run kill
     _checkpoint_colors
     _signal 3 200000 0 "" 1 waiting
@@ -321,7 +335,7 @@ _trigger() {
     _until 30 _gone "$_WORKER_PID"
 }
 
-@test "when the situation ends the base background returns, and a cold cache then ends the worker (M.8)" {
+@test "when the situation ends the base background returns, and a cold cache then ends the worker" {
     _signal 0 200000 0 "" 1 waiting
     _run reset
     local pid
@@ -334,7 +348,7 @@ _trigger() {
     _until 50 _gone "$pid"
 }
 
-@test "questions and auto paint their own colours and icons; final paints none and titles its icon (M.8)" {
+@test "questions and auto paint their own colours and icons; final paints none and titles its icon" {
     local pid
     _signal 1200 200000 0 "" 1 questions
     _run reset
@@ -356,6 +370,7 @@ _trigger() {
     _signal 1200 200000 0 "" 1 final
     FIXTURE_STAGE=1 _run idle
     _until 80 _rendered '🏁'
+    sleep 2.5
     cat "$RUNTIME_DIR/renders"
     _absent "^$waiting|" "$RUNTIME_DIR/renders"
     _absent "^$questions|" "$RUNTIME_DIR/renders"
@@ -364,7 +379,7 @@ _trigger() {
     _until 30 _gone "$_WORKER_PID"
 }
 
-@test "under a permission prompt no checkpoint tint and no cache stage paint (M.8)" {
+@test "under a permission prompt no checkpoint tint and no cache stage paint" {
     _signal 120 200000 0 "" 1 waiting
     _run permission
     local pid
@@ -378,7 +393,7 @@ _trigger() {
     _until 30 _gone "$pid"
 }
 
-@test "at the runtime cap a painted situation stays painted until the person acts (M-D7)" {
+@test "at the runtime cap a painted situation stays painted until the person acts" {
     _signal 1200 200000 0 "" 1 waiting
     TAVS_CACHE_MAX_RUNTIME=2 _run reset
     local pid
@@ -390,9 +405,8 @@ _trigger() {
     _absent '^reset|' "$RUNTIME_DIR/renders"
 }
 
-@test "a question dialog paints its own colour with the dialog's icon; the notification after it keeps them (M-D8)" {
-    printf '%s\n' 'TAVS_TITLE_MODE="full"' 'TAVS_TITLE_PRESET="none"' \
-        'TAVS_TITLE_FORMAT="{FACE} {CHECKPOINT} {BASE}"' 'TAVS_IDENTITY_MODE="off"' > "$TEST_HOME/.tavs/user.conf"
+@test "a question dialog paints its own colour with the dialog's icon; the notification after it keeps them" {
+    _checkpoint_title_conf
     _run kill
     _checkpoint_colors
     [[ -n "$question" && "$question" != "$permission" ]]
@@ -400,7 +414,7 @@ _trigger() {
     _until 20 _rendered "^$question|.*💬"
     rm -f "$RUNTIME_DIR/renders"
     _trigger permission notify
-    _until 20 _rendered "^$question|"
+    _until 20 _rendered "^$question|.*💬"
     rm -f "$RUNTIME_DIR/renders"
     _trigger permission
     _until 20 _rendered "^$permission|"
@@ -410,7 +424,7 @@ _trigger() {
     _until 20 _rendered "^$permission|"
 }
 
-@test "the hooks send a question dialog to permission's question variant and every other prompt to permission (M.8)" {
+@test "the hooks send a question dialog to permission's question variant and every other prompt to permission" {
     local file
     for file in hooks/hooks.json src/agents/claude/hooks.json; do
         python3 - "$REPO_ROOT/$file" <<'PY'
@@ -437,4 +451,67 @@ for name, want in (("AskUserQuestion", ["permission question"]), ("Bash", ["perm
 assert routes("Notification", "permission_prompt") == ["permission notify"], routes("Notification", "permission_prompt")
 PY
     done
+}
+
+@test "a running turn's titles show no checkpoint icon; the question dialog shows its own" {
+    _checkpoint_title_conf
+    _run kill
+    _checkpoint_colors
+    _signal 1200 200000 0 "" 1 waiting
+    _trigger processing new-prompt
+    _until 20 _rendered '^.*|'
+    _absent '🔖' "$RUNTIME_DIR/renders"
+    _trigger permission
+    _absent '🔖' "$RUNTIME_DIR/renders"
+    rm -f "$RUNTIME_DIR/renders"
+    _trigger permission question
+    _until 20 _rendered "^$question|.*💬"
+    _absent '🔖' "$RUNTIME_DIR/renders"
+    _run kill
+}
+
+@test "an open dialog with a warm cache keeps its colour and 💬: red near cold, its colour again at cold" {
+    _checkpoint_title_conf
+    _run kill
+    _checkpoint_colors
+    _signal 3
+    _trigger permission question
+    local pid
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]] && kill -0 "$pid"
+    _until 50 _rendered "^$red|.*💬"
+    _until 80 _rendered "^$question|.*❄️ 💬"
+    _until 50 _gone "$pid"
+    cat "$RUNTIME_DIR/renders"
+}
+
+@test "the idle notification at a waiting checkpoint keeps the checkpoint's tint, with no idle colour between" {
+    _checkpoint_title_conf
+    _run kill
+    _checkpoint_colors
+    _signal 1200 200000 0 "" 1 waiting
+    _trigger idle
+    local pid
+    pid=$(_timer_pid)
+    _until 50 _rendered "^$waiting|"
+    cat "$RUNTIME_DIR/renders"
+    [ -z "$(grep -v "^$waiting|" "$RUNTIME_DIR/renders" | grep -v '^|')" ]
+    _run kill
+    [[ -z "$pid" ]] || _until 30 _gone "$pid"
+}
+
+@test "with the checkpoint tint off the worker still follows the situation's icon past cold, with no tint" {
+    _signal 0 200000 0 "" 1 questions
+    ENABLE_CHECKPOINT_TINT=false _run reset
+    local pid
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]] && kill -0 "$pid"
+    _checkpoint_colors
+    _until 50 _rendered '❔'
+    _signal 0 200000 0 "" 1 waiting
+    _until 50 _rendered '🔖'
+    _absent "^$questions|" "$RUNTIME_DIR/renders"
+    _absent "^$waiting|" "$RUNTIME_DIR/renders"
+    _run kill
+    _until 30 _gone "$pid"
 }

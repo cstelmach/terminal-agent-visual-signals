@@ -286,8 +286,13 @@ case "$STATE" in
         ;;
 
     idle)
-        # A new notification must transfer its delivery into a new timer.
-        if [[ "$ENABLE_IDLE" == "true" ]]; then
+        # A new notification must transfer its delivery into a new timer. At a workflow checkpoint
+        # whose tinted situation holds, the cache phase takes it over at once, with no idle frame
+        # in between (also with ENABLE_IDLE off).
+        if tavs_cache_load && { tavs_cache_eval "$(date +%s)"; [[ -n "$_TAVS_CHECKPOINT_TINT" ]]; }; then
+            kill_idle_timer
+            _tavs_cache_start reset
+        elif [[ "$ENABLE_IDLE" == "true" ]]; then
             kill_idle_timer
             should_send_bg_color && send_osc_bg "${UNIFIED_STAGE_COLORS[1]}"
             _apply_palette_if_enabled

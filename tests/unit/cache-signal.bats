@@ -98,7 +98,7 @@ _eval() {
     [ "$output" = yellow ]
 }
 
-@test "the checkpoint field: {CHECKPOINT}'s icon, the situation's tint, and no cache stage in any situation (M.8)" {
+@test "the checkpoint field: {CHECKPOINT}'s icon, the situation's tint, and no cache stage in any situation" {
     local pair situation expected
     for pair in "waiting 🔖|waiting||0" "questions ❔|questions||0" "auto ⏩|auto||0" "final 🏁|||0" \
                 "- ||red|0" "later ||red|0"; do
@@ -110,24 +110,35 @@ _eval() {
     done
 }
 
-@test "a cold cache keeps the situation; with the checkpoint tint switched off only its icon stays (M.8)" {
+@test "a cold cache keeps the situation; with the checkpoint tint switched off only its icon stays" {
     _situation 0 waiting
     run _eval_checkpoint; [ "$output" = "🔖|waiting||1" ]
     ENABLE_CHECKPOINT_TINT=false run _eval_checkpoint; [ "$output" = "🔖|||1" ]
 }
 
-@test "{CHECKPOINT} shows the dialog's icon while a question dialog is open, else the situation's (M.8)" {
+@test "{CHECKPOINT} shows the situation only when no turn runs, and the dialog's icon while one is open" {
+    local state
     _situation 600 waiting
-    run /bin/bash -c 'source "$1"; tavs_checkpoint_token' _ "$REPO_ROOT/src/core/cache-signal.sh"
-    [ "$output" = "🔖" ]
-    _TAVS_DIALOG=1 run /bin/bash -c 'source "$1"; tavs_checkpoint_token' _ "$REPO_ROOT/src/core/cache-signal.sh"
+    for state in complete idle_2 reset; do
+        run /bin/bash -c 'source "$1"; tavs_checkpoint_token "$2"' _ "$REPO_ROOT/src/core/cache-signal.sh" "$state"
+        [ "$output" = "🔖" ] || { echo "$state: '$output'"; return 1; }
+    done
+    for state in processing permission compacting subagent tool_error; do
+        run /bin/bash -c 'source "$1"; tavs_checkpoint_token "$2"' _ "$REPO_ROOT/src/core/cache-signal.sh" "$state"
+        [ "$output" = "" ] || { echo "$state: '$output'"; return 1; }
+    done
+    _TAVS_RESET_FINAL=true run /bin/bash -c 'source "$1"; tavs_checkpoint_token reset' _ "$REPO_ROOT/src/core/cache-signal.sh"
+    [ "$output" = "" ]
+    _TAVS_DIALOG=1 run /bin/bash -c 'source "$1"; tavs_checkpoint_token permission' _ "$REPO_ROOT/src/core/cache-signal.sh"
     [ "$output" = "💬" ]
     rm -f "$TAVS_CACHE_SIGNAL_DIR/$TAVS_SESSION_ID.env"
-    run /bin/bash -c 'source "$1"; tavs_checkpoint_token' _ "$REPO_ROOT/src/core/cache-signal.sh"
+    run /bin/bash -c 'source "$1"; tavs_checkpoint_token complete' _ "$REPO_ROOT/src/core/cache-signal.sh"
     [ "$output" = "" ]
+    _TAVS_DIALOG=1 run /bin/bash -c 'source "$1"; tavs_checkpoint_token permission' _ "$REPO_ROOT/src/core/cache-signal.sh"
+    [ "$output" = "💬" ]
 }
 
-@test "each tinted situation has its colour key; final has none (M.8)" {
+@test "each tinted situation has its colour key; final has none" {
     run /bin/bash -c 'source "$1"; COLOR_CHECKPOINT_WAITING=w COLOR_CHECKPOINT_QUESTIONS=q COLOR_CHECKPOINT_AUTO=a
         printf "%s|%s|%s|%s" "$(tavs_checkpoint_color waiting)" "$(tavs_checkpoint_color questions)" \
             "$(tavs_checkpoint_color auto)" "$(tavs_checkpoint_color final)"' _ "$REPO_ROOT/src/core/cache-signal.sh"
