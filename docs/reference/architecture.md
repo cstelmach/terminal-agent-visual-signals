@@ -670,7 +670,7 @@ A workflow checkpoint's tinted situation in the signal file (at the worker's sta
   past cold too; the base background returns when the situation ends
 
 PermissionRequest (permission; AskUserQuestion: permission question):
-  1. Red background and permission title (the question dialog: its own colour and icon)
+  1. Red background and permission title (the question dialog: its own, brighter red and icon)
   2. Cache warm: the cache phase starts with base permission or question (only red tints,
      the title's {CACHE} keeps counting while the prompt hides the status line)
 
