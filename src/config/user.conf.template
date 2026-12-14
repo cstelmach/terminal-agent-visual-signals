@@ -427,7 +427,7 @@
 # DEFAULT_DARK_CHECKPOINT_WAITING="#004C3B"    # A checkpoint waits for you
 # DEFAULT_DARK_CHECKPOINT_QUESTIONS="#1D4266"  # ... with open questions
 # DEFAULT_DARK_CHECKPOINT_AUTO="#00475D"       # Automation carries it on
-# DEFAULT_DARK_PERMISSION_QUESTION="#661D1D"   # A question dialog is open
+# DEFAULT_DARK_PERMISSION_QUESTION="#612E2B"   # A question dialog is open
 
 # Light Mode
 # DEFAULT_LIGHT_BASE="#eff1f5"
