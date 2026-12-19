@@ -1,7 +1,7 @@
 # Architecture
 
-Last Updated: 2026-12-11 (Europe/Vienna)
-Version: 1.23
+Last Updated: 2026-12-19 (Europe/Vienna)
+Version: 1.24
 
 ## Lock definition transactions
 
@@ -362,7 +362,8 @@ Main dispatcher that handles state transitions:
 - Sources configuration modules
 - Executes appropriate OSC sequences
 - Manages idle timer lifecycle
-- Starts the prompt cache phase from the permission hook and at a session's start
+- Restarts the prompt cache's timer at every hook, for the state the hook leaves (the cache phase,
+  below); a hook the grace period refuses restarts it for the state that holds
 - Coordinates subagent counter and auto-return for tool errors
 
 ### theme-config-loader.sh (Configuration)
@@ -508,6 +509,7 @@ Background process for graduated idle states:
   cache phase, below); without a signal file the forced reset at `MAX_TIMER_RUNTIME` (450 s) ends it
   as before
 - While the stages run, renders the title again when `{CACHE}` or `{CHECKPOINT}` changes
+- Ends when its TTY stops being writable (a closed tab), as the cache phase does
 - At its start and at each tick, hands over to the cache phase while a workflow checkpoint's tinted
   situation holds (below), so that tint replaces the fade
 
@@ -517,7 +519,8 @@ Reads the session's prompt cache signal file, which the claude-statusband status
 when a field changes, and derives the `{CACHE}` title token and the cache tint's stage from it
 (file format and functions: [API reference](../API_REFERENCE.md#prompt-cache-signal)):
 - `tavs_cache_load()` / `tavs_cache_eval()` - Read the file by the hook's session id; minutes
-  left, cold, token, stage
+  left, cold, token, stage. From a new prompt on, the expiry is at least the prompt's time plus
+  the ttl (`tavs_cache_mark_prompt()`, the TTY's `prompt.<tty>` file in the state folder)
 - `tavs_signal_tokens()` - `{CACHE}` (`🔋55m`, `🪫15m`, `❄️`, or a keep-alive's own text) and
   `{CHECKPOINT}` for `compose_title()`, from one read of the file; empty without a usable file
 - `tavs_cache_color()` - The tint's colour of a stage in the resolved mode
@@ -526,11 +529,32 @@ when a field changes, and derives the `{CACHE}` title token and the cache tint's
 
 **The cache phase.** Claude Code runs no status line while a permission prompt or a question is
 open, and a TAVS background process can paint only until the next hook (the managed helper
-refuses an older delivery as stale). So the prompt cache's clock between hooks is the idle
-worker: after its stages (base `reset`), or started directly by the permission hook (base
-`permission`) and at a session's start (base `reset`), it repaints the title and the tint when
-the minute or the stage changes, and ends at cold after painting the base state's own background
-and `❄️`. Every hook ends it through `kill_idle_timer`.
+refuses an older delivery as stale). So every hook restarts the prompt cache's clock for the state
+it leaves (`_tavs_cache_restart`: `kill_idle_timer`, `cleanup_stale_timers`, then a new worker
+with the hook's delivery), and `{CACHE}` stays current in every state:
+- after the idle stages (base `reset`), from the permission hook (base `permission` or
+  `question`) and at a session's start (base `reset`) it repaints the title and the tint when the
+  minute or the stage changes, and ends at cold after painting the base state's own background and
+  `❄️`; these start only while the cache is warm (or a checkpoint's situation holds over `reset`)
+- during a turn (base `processing`, `subagent`, `compacting`, or `tool_error`, whose title
+  follows the restoration to processing or subagent) it repaints only the title, paints no
+  background, and stays on past cold, to take the file the turn's next request brings; it starts
+  whenever the session has a signal file (a session without claude-statusband gets no timer), from
+  the hook's own title, and paints at the first change
+- a hook refused by the grace period (`should_change_state`) restarts it for the state that
+  holds, keeping that state's row time (`write_session_state`'s third argument), so a restart
+  never lengthens a grace period
+- from a new prompt on, the title never shows the minutes from before it: the processing hook of
+  `new-prompt` marks the prompt, and the loaded expiry is at least the prompt's time plus the ttl
+  until the status line's file carries the renewed one, taken within a tick (15 s at most)
+- each sleep is at most `TAVS_CACHE_TICK` (15 s), so after a wake from sleep the next look comes
+  within a tick
+
+Every worker a hook starts is listed with its start time in the TTY's `timers.<tty>` file;
+`cleanup_stale_timers` (at every restart, at `complete` and at the session's end) ends the ones
+the state table lost, a race of two hooks for example, leaving a PID the system gave to another
+process alone. A worker is a subshell with its hook's command line, so no process pattern finds
+it. The session's end ends every timer and drops the prompt mark; its title shows no `{CACHE}`.
 
 The tint applies to a 1-hour cache of at least `TAVS_CACHE_TINT_MIN_TOKENS` (150000) tokens:
 yellow at 30 minutes left, orange at 20, red at 10. Over a permission prompt only red paints;
@@ -664,6 +688,7 @@ Prompt cache signal file for the session?
   yes: cache phase: {CACHE} and the tint follow the minutes; at cold ❄️, the
        default background, the worker ends (a cold cache: that last paint only)
   no:  forced reset at 450 s (plain folder title), the worker ends
+  A vanished signal file: the base background, and the title without its tokens
 
 A workflow checkpoint's tinted situation in the signal file (at the worker's start or a tick):
   the cache phase takes over: the situation's colour and {CHECKPOINT} until the next hook,
@@ -682,6 +707,7 @@ Session Start (reset):
   5. Stale icons from dead TTYs cleaned up automatically
 
 UserPromptSubmit (new-prompt):
+  0. Mark the prompt: {CACHE} shows the cache renewed until the signal file carries it
   1. Revalidate identity: re-check session icon collision status
   2. Re-assign dir icon (cwd may have changed between prompts, dual mode only)
   3. Worktree detection: if git worktree, shows main→worktree format

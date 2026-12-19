@@ -1,7 +1,7 @@
 # Recovery and managed output API
 
-Last Updated: 2026-12-11 (Europe/Vienna)
-Version: 1.91
+Last Updated: 2026-12-19 (Europe/Vienna)
+Version: 1.92
 
 ## Prompt cache signal
 
@@ -50,15 +50,24 @@ nothing when `ENABLE_PERMISSION` is off. Status 3 (stale: a newer hook owns the 
 at once. Another failure retries at the next tick and sends the background again, because the
 helper may have published it as intent without painting it.
 
-`_tavs_cache_start <permission|reset>` starts the phase from the permission hook and at a
-session's start, after the hook's own render is flushed (a stale flush starts nothing), and
-records the worker in the session state, so the next hook's `kill_idle_timer` ends it. During
+`_tavs_cache_restart <base> [row time]` (every hook: `kill_idle_timer`, `cleanup_stale_timers`,
+then `_tavs_cache_start`) starts the phase for the state the hook leaves, after the hook's own
+render is flushed (a stale flush starts nothing); it records the worker in the session state, so
+the next hook's `kill_idle_timer` ends it, and lists it with its start time in the TTY's
+`timers.<tty>` file for `cleanup_stale_timers`. Bases `permission`, `question` and `reset` start
+while the cache is warm (or, over `reset`, a checkpoint's situation holds); a turn's bases
+(`processing`, `subagent`, `compacting`, `tool_error`) start whenever the session has a signal
+file, warm or cold, and their titles are TAVS's, and keep only the title current, past cold too. `_tavs_cache_hold`
+restarts it for the state that holds after a hook the grace period refused, with that state's row
+time. `tavs_cache_mark_prompt` (the processing hook of `new-prompt`) writes `<session id> <unix
+time>` to the TTY's `prompt.<tty>` file; while it names the session, `tavs_cache_load` raises the
+expiry to at least that time plus the ttl. During
 the idle fade the worker renders the title again when `{CACHE}` changes, and after the fade any
 session with a signal file enters the phase, a cold one only for its last paint. The phase ends
 at cold after painting the base state's own background and `❄️` (or after three failed tries at
 it), after 20 failed renders in a row, when the TTY stops being writable, and, after one paint of
-the base background, when the signal file goes away or after `TAVS_CACHE_MAX_RUNTIME` (28800
-seconds). Its sleeps are interruptible, so an ended worker leaves no `sleep` behind.
+the base background, when the signal file goes away (with the title, now without its tokens) or
+after `TAVS_CACHE_MAX_RUNTIME` (28800 seconds). Its sleeps are interruptible, so an ended worker leaves no `sleep` behind.
 
 ### Workflow checkpoints
 

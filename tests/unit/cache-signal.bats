@@ -144,3 +144,23 @@ _eval() {
             "$(tavs_checkpoint_color auto)" "$(tavs_checkpoint_color final)"' _ "$REPO_ROOT/src/core/cache-signal.sh"
     [ "$output" = "w|q|a|" ]
 }
+
+@test "from a prompt on the expiry is at least the prompt's time plus the ttl, warm or cold (cache-keeper SPEC appendix P.11)" {
+    export _TAVS_TMP_DIR="$BATS_TEST_TMPDIR/state" TTY_SAFE="_dev_ttys999"
+    mkdir -p "$_TAVS_TMP_DIR"
+    _signal 600
+    run _eval; [ "$output" = "🪫10m|red|15|0" ]
+    # The prompt's mark: this session, the prompt's unix time
+    printf '%s %s\n' "$TAVS_SESSION_ID" "$NOW" > "$_TAVS_TMP_DIR/prompt.$TTY_SAFE"
+    run _eval; [ "$output" = "🔋60m||15|0" ]
+    _signal "$(( -NOW ))"
+    run _eval; [ "$output" = "🔋60m||15|0" ]
+    _signal 3700
+    run _eval; [ "$output" = "🔋62m||15|0" ]
+    _signal 120 5m
+    run _eval; [ "$output" = "🪫5m||15|0" ]
+    # Another session's prompt (a /clear) counts for nothing
+    printf '%s %s\n' "0a1b2c3d-0000-4000-8000-000000000002" "$NOW" > "$_TAVS_TMP_DIR/prompt.$TTY_SAFE"
+    _signal 600
+    run _eval; [ "$output" = "🪫10m|red|15|0" ]
+}

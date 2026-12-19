@@ -67,6 +67,11 @@ teardown() {
     local pid
     pid=$(_timer_pid)
     [[ -n "$pid" ]] && kill "$pid" 2>/dev/null || true
+    # A timer the state table lost (the orphan action) and every timer the TTY's list names: a
+    # background process left running holds Bats's fd 3 and keeps the run waiting
+    for pid in $(cat "$RUNTIME_DIR/orphan" "$TAVS_TMP_DIR"/timers.* 2>/dev/null | awk '{ print $1 }'); do
+        kill "$pid" 2>/dev/null || true
+    done
 }
 
 # _signal <seconds left> [tokens] [keep] [keep_text] [rest] [checkpoint]
@@ -132,6 +137,10 @@ case "$4" in
         _tavs_render_begin; _tavs_render_queue title "hook"; _tavs_cache_start permission ;;
     lock) lock_tavs_title ;;
     kill) kill_idle_timer ;;
+    # orphan: a timer started and then lost from the state table, as a race of two hooks leaves one
+    orphan)
+        _tavs_organizer_begin processing; record_state processing; _tavs_cache_start processing
+        read_session_state; printf '%s\n' "$SESSION_TIMER_PID" > "$TAVS_RUNTIME_DIR/orphan"; record_state processing ;;
 esac
 printf '%s|%s|%s|%s|%s|%s|%s\n' "$COLOR_CACHE_YELLOW" "$COLOR_CACHE_RED" "$COLOR_PERMISSION" "$COLOR_CHECKPOINT_WAITING" \
     "$COLOR_CHECKPOINT_QUESTIONS" "$COLOR_CHECKPOINT_AUTO" "$COLOR_PERMISSION_QUESTION" > "$TAVS_RUNTIME_DIR/colors"
@@ -242,6 +251,10 @@ _checkpoint_title_conf() {
     [ -z "$(_timer_pid)" ]
     rm -f "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"
     _run reset
+    [ -z "$(_timer_pid)" ]
+    # A turn's timer needs the file too: a session without claude-statusband gets none (P.11)
+    _checkpoint_title_conf
+    _trigger processing
     [ -z "$(_timer_pid)" ]
 }
 
@@ -514,4 +527,145 @@ PY
     _absent "^$waiting|" "$RUNTIME_DIR/renders"
     _run kill
     _until 30 _gone "$pid"
+}
+
+# A user.conf as _checkpoint_title_conf's, with a grace period no test outlasts.
+_long_grace_conf() {
+    _checkpoint_title_conf
+    printf '%s\n' 'STATE_GRACE_PERIOD_MS=600000' >> "$TEST_HOME/.tavs/user.conf"
+}
+
+@test "a processing hook keeps {CACHE} current through a long turn: the title follows the minutes, the background stays (P.11)" {
+    _checkpoint_title_conf
+    _signal 62
+    TAVS_CACHE_TICK=1 _trigger processing
+    local pid
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]]
+    kill -0 "$pid"
+    _until 60 _rendered '🪫1m'
+    cat "$RUNTIME_DIR/renders"
+    grep '🪫1m' "$RUNTIME_DIR/renders" | grep -q '^|'
+    _run kill
+    _until 30 _gone "$pid"
+}
+
+@test "every hook of a turn restarts the timer rather than ending it: processing, subagents, compacting, a tool error (P.11)" {
+    _checkpoint_title_conf
+    _signal 1200
+    local state pid last=""
+    for state in processing subagent-start subagent-stop compacting tool_error; do
+        _trigger "$state"
+        pid=$(_timer_pid)
+        [[ -n "$pid" ]] || { echo "no timer after $state"; return 1; }
+        kill -0 "$pid" || { echo "the timer after $state is not running"; return 1; }
+        [[ "$pid" != "$last" ]] || { echo "$state kept the old timer"; return 1; }
+        [[ -z "$last" ]] || _until 30 _gone "$last" || { echo "$state left the timer before it running"; return 1; }
+        last="$pid"
+    done
+    _run kill
+    _until 30 _gone "$last"
+}
+
+@test "a hook the grace period refuses still restarts the timer for the state that holds (P.11)" {
+    _long_grace_conf
+    _signal 1200
+    _trigger processing
+    local pid next
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]]
+    kill -0 "$pid"
+    _trigger subagent-start
+    next=$(_timer_pid)
+    [[ -n "$next" ]]
+    [[ "$next" != "$pid" ]]
+    kill -0 "$next"
+    _until 30 _gone "$pid"
+    _run kill
+    _until 30 _gone "$next"
+}
+
+@test "after a jump of the clock, as at a wake from sleep, the next tick repaints the minutes (P.11)" {
+    _checkpoint_title_conf
+    mkdir -p "$TEST_HOME/bin"
+    printf '%s\n' '#!/bin/bash' 'if [[ "$1" == "+%s" && -f "$FAKE_NOW_FILE" ]]; then cat "$FAKE_NOW_FILE"; else exec /bin/date "$@"; fi' \
+        > "$TEST_HOME/bin/date"
+    chmod +x "$TEST_HOME/bin/date"
+    local now pid
+    now=$(date +%s)
+    printf '%s\n' "$now" > "$TEST_HOME/now"
+    _signal 1500
+    PATH="$TEST_HOME/bin:$PATH" FAKE_NOW_FILE="$TEST_HOME/now" TAVS_CACHE_TICK=1 _trigger processing
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]]
+    _until 30 _rendered '🔋25m'
+    printf '%s\n' "$(( now + 900 ))" > "$TEST_HOME/now"
+    _until 40 _rendered '🪫10m'
+    _run kill
+    _until 30 _gone "$pid"
+}
+
+@test "from a prompt on the title never shows the minutes from before it, and takes the next signal file within a tick (P.11)" {
+    _checkpoint_title_conf
+    _signal 600
+    TAVS_CACHE_TICK=1 _trigger processing new-prompt
+    local pid
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]]
+    _until 30 _rendered '🔋60m'
+    # Rewritten before the request's reply (another field changed), still with the old expiry
+    _signal 600 200000 0 "" 1
+    sleep 2.5
+    _signal 3700
+    _until 40 _rendered '🔋62m'
+    cat "$RUNTIME_DIR/renders"
+    _absent '🪫10m' "$RUNTIME_DIR/renders"
+    _run kill
+    _until 30 _gone "$pid"
+}
+
+@test "the session's end ends its timer and every orphan, and its title shows no {CACHE} (P.11, R13, R26)" {
+    _checkpoint_title_conf
+    _signal 1200
+    _trigger processing
+    local pid orphan
+    pid=$(_timer_pid)
+    _run orphan
+    orphan=$(cat "$RUNTIME_DIR/orphan")
+    [[ -n "$pid" ]]
+    [[ -n "$orphan" ]]
+    [[ "$orphan" != "$pid" ]]
+    kill -0 "$pid"
+    kill -0 "$orphan"
+    rm -f "$RUNTIME_DIR/renders"
+    _trigger reset session-end
+    _until 30 _gone "$pid"
+    _until 30 _gone "$orphan"
+    cat "$RUNTIME_DIR/renders"
+    _rendered '^reset|'
+    _absent '🔋' "$RUNTIME_DIR/renders"
+    _absent '🪫' "$RUNTIME_DIR/renders"
+}
+
+@test "a vanished signal clears its tokens from the title as well as the tint (R26)" {
+    _signal 120
+    _run reset
+    local pid
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]]
+    _colors
+    _until 50 _rendered "^$red|.*🪫2m"
+    rm -f "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"
+    _until 50 _gone "$pid"
+    cat "$RUNTIME_DIR/renders"
+    tail -1 "$RUNTIME_DIR/renders" | grep -q '^reset|.'
+    tail -1 "$RUNTIME_DIR/renders" | _absent '🪫'
+}
+
+@test "an idle worker whose TTY stops being writable ends rather than looping past its timeout (P.11)" {
+    FIXTURE_STAGE=30 _run idle
+    sleep 0.5
+    kill -0 "$_WORKER_PID"
+    rm -f "$TTY_FILE"
+    _until 30 _gone "$_WORKER_PID"
 }

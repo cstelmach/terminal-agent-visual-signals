@@ -246,10 +246,14 @@ format is in the [API reference](../API_REFERENCE.md#prompt-cache-signal).
 | No usable signal file | empty | |
 
 Minutes are rounded up, as the status line counts them. A hook composes the title from the file
-as it is at that moment. Between hooks the idle worker's cache phase keeps the token current: it
-repaints when the minute changes and ends once the cache is cold (see the
+as it is at that moment, and every hook restarts the worker that keeps the token current until
+the next hook, in every state: it repaints when the minute changes (see the
 [architecture](architecture.md#cache-signalsh-prompt-cache-signal)). That clock also runs while a
-permission prompt or a question is open, when Claude Code runs no status line at all.
+permission prompt or a question is open, when Claude Code runs no status line at all, and during a
+long turn (a slow tool or a subagent), when no hook runs. From a new prompt on the token shows the
+cache as the request renews it (`🔋60m` for a 1-hour cache), never the minutes from before the
+prompt, until the status line's file carries the renewed expiry. The session's end title shows no
+`{CACHE}`.
 
 The token is empty without claude-statusband, for agents other than Claude Code, and for a file
 TAVS refuses: a symlink, another session's file, an unknown version, or a field that fails its

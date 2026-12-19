@@ -152,7 +152,7 @@ signal.alarm(0)' || return 1
     case "$operation" in
         state)
             priority=$(get_state_priority "$1") || return 1
-            now_ms=$(get_time_ms) || return 1
+            if [[ "${3:-}" =~ ^[0-9]+$ ]]; then now_ms="$3"; else now_ms=$(get_time_ms) || return 1; fi
             row="${TTY_SAFE} $1 ${priority} ${now_ms} $2"
             ;;
         colors) row="${TTY_SAFE} $1" ;;
@@ -168,11 +168,13 @@ signal.alarm(0)' || return 1
 )
 
 # Serialize the full read/modify/rename; atomic rename alone loses concurrent TTY updates.
+# $3, optional: the row's time in milliseconds to keep (a timer restarted for a state that holds).
 write_session_state() {
     local state="$1"
     local timer_pid="${2:-}"
+    local time_ms="${3:-}"
     [[ -n "$state" && "$state" != *[[:space:]]* && "$timer_pid" != *[[:space:]]* ]] || return 1
-    _tavs_update_session_table "$STATE_DB" state "$state" "$timer_pid" || return 1
+    _tavs_update_session_table "$STATE_DB" state "$state" "$timer_pid" "$time_ms" || return 1
     [[ "$IDLE_DEBUG" == "1" ]] && echo "[$(date)] write_session_state: tty=$TTY_SAFE state=$state timer_pid='$timer_pid'" >> "$IDLE_DEBUG_LOG"
     return 0
 }
