@@ -546,8 +546,9 @@ delivery), and `{CACHE}` stays current in every state:
   may have failed)
 - a restart writes the row time the hook's `record_state` took (`write_session_state` keeps it in
   `_TAVS_STATE_TIME_MS`), so it never lengthens a grace period; a hook refused by the grace period
-  (`should_change_state`), and a subagent's stop while others run, restart it for the state the
-  row holds, with that state's time (`_tavs_cache_restart_held`)
+  (`should_change_state`) restarts it for the state the row holds, and a subagent's stop while
+  others run for an open dialog's state, else for `subagent`, the title it painted; both keep the
+  row's time (`_tavs_cache_restart_held`)
 - from a new prompt on, the title never shows the minutes from before it: the processing hook of
   `new-prompt` writes the session's `prompt.<session id>` mark with the file's expiry at that
   moment, and while the file still has that expiry, for at most 5 minutes, the cache shows renewed
@@ -561,12 +562,15 @@ ends the timers it supersedes only after the managed helper accepted its own ren
 nothing queued, its context): that is the helper's word that no newer hook owns the terminal, so
 every timer listed before that check is an older hook's (`_tavs_timers_supersede`, at every
 restart, at `complete` and `idle`, and at the session's end). A hook already stale ends nothing
-and starts nothing, so of two racing hooks the older never ends the newer one's timer.
-`cleanup_stale_timers` renames the list before it reads it (a timer listed meanwhile goes into a
-new list), keeps the running timers listed after the check, ends only a process that still has
-its listed start time (a PID the system gave to another process is left alone), and trusts the
-list only in a private state folder. A worker is a subshell with its hook's command line, so no
-process pattern finds it. The session's end ends every timer it supersedes and drops its own
+and starts nothing, and one whose check failed otherwise (a render past its deadline under
+parallel hooks) ends nothing either, so of two racing hooks the older never ends the newer one's
+timer; a timer left running ends at its own next render if it is stale (without a helper nothing
+paints, and the timers end as before). `cleanup_stale_timers` renames the list before it reads it
+(a timer listed meanwhile goes into a new list), keeps the running timers listed after the check,
+ends only a process that still has its listed start time (a PID the system gave to another
+process is left alone), and trusts the list only when it and the state folder are private (it is
+written under `umask 077`). A finished idle fade writes its state row once. A worker is a subshell
+with its hook's command line, so no process pattern finds it. The session's end ends every timer it supersedes and drops its own
 prompt mark (not a newer session's after a `/clear`); its title shows no `{CACHE}`.
 
 The tint applies to a 1-hour cache of at least `TAVS_CACHE_TINT_MIN_TOKENS` (150000) tokens:

@@ -52,9 +52,10 @@ helper may have published it as intent without painting it.
 
 `_tavs_cache_restart <base> [row time]` (every hook; base `""` starts none) first runs
 `_tavs_timers_supersede`: it takes the TTY's `timers.<tty>` list, flushes the hook's render (or,
-with nothing queued, asks the helper about the hook's context), and only when that is not stale
-ends the listed timers (`cleanup_stale_timers`: each by its start time, the running ones listed
-after the check kept). A stale hook ends nothing and starts nothing. Then `_tavs_cache_start`
+with nothing queued, asks the helper about the hook's context), and only when the helper accepted
+it ends the listed timers (`cleanup_stale_timers`: each by its start time, the running ones listed
+after the check kept). A stale hook ends nothing and starts nothing; one whose check failed
+otherwise ends nothing and still starts its timer. Then `_tavs_cache_start`
 records the new worker in the session state with the row time `record_state` took
 (`_TAVS_STATE_TIME_MS`) and lists it with its start time. Bases `permission`, `question` and
 `reset` start while the cache is warm (or, over `reset`, a checkpoint's situation holds); a turn's
@@ -62,8 +63,9 @@ bases (`processing`, `subagent`, `compacting`, `tool_error`) start whenever the 
 signal file, warm or cold, and TAVS titles the state (`_tavs_turn_titled`: enabled, and not
 processing under `skip-processing`; a tool error's state is the one its flash returns to), and
 keep only the title current, past cold too, painting it once at the first tick.
-`_tavs_cache_restart_held` restarts it for the state the row holds, with that state's row time
-(`_tavs_cache_hold` after a hook the grace period refused; a subagent's stop while others run).
+`_tavs_cache_restart_held [state]` restarts it with the row's time: for an open dialog's state,
+else under a turn's row for `state` (none: the row's own, as `_tavs_cache_hold` after a hook the
+grace period refused; `subagent` at a subagent's stop while others run).
 `tavs_cache_mark_prompt` (the processing hook of `new-prompt`) writes `<unix time> <the file's
 expiry then>` to the session's `prompt.<session id>` file; while the file still has that expiry,
 for at most 5 minutes, `tavs_cache_eval` counts from that time plus the ttl. A vanished signal's

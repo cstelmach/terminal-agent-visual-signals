@@ -54,9 +54,14 @@ _tavs_timer_started() {
     [[ -n "$_TAVS_TIMER_STARTED" ]]
 }
 
+# The list is written private whatever the hook's umask: _tavs_timer_snapshot trusts no other.
+_tavs_timer_list_add() {
+    ( umask 077; printf '%s\n' "$1" >> "${_TAVS_TMP_DIR}/timers.${TTY_SAFE}" ) 2>/dev/null || true
+}
+
 _tavs_timer_register() {
     [[ "$1" =~ ^[0-9]+$ && -n "${TTY_SAFE:-}" ]] && _tavs_timer_started "$1" || return 0
-    printf '%s %s\n' "$1" "$_TAVS_TIMER_STARTED" >> "${_TAVS_TMP_DIR}/timers.${TTY_SAFE}" 2>/dev/null || true
+    _tavs_timer_list_add "$1 $_TAVS_TIMER_STARTED"
 }
 
 # The TTY's list as it is before a hook's render is checked, into _TAVS_TIMER_SNAPSHOT: empty when
@@ -84,7 +89,7 @@ cleanup_stale_timers() {
         pid="${line%% *}" started="${line#* }"
         [[ "$pid" =~ ^[0-9]+$ && "$pid" != "$$" ]] && kill -0 "$pid" 2>/dev/null || continue
         if [[ $'\n'"$_TAVS_TIMER_SNAPSHOT" != *$'\n'"$line"$'\n'* ]]; then
-            printf '%s\n' "$line" >> "$file" 2>/dev/null || true
+            _tavs_timer_list_add "$line"
         elif _tavs_timer_started "$pid" && [[ "$_TAVS_TIMER_STARTED" == "$started" ]]; then
             kill "$pid" 2>/dev/null || true
             [[ "$IDLE_DEBUG" == "1" ]] && echo "[$(date)] cleanup_stale_timers: killed stale PID $pid" >> "$IDLE_DEBUG_LOG"
@@ -98,7 +103,9 @@ cleanup_stale_timers() {
 # with nothing queued, its context): the helper's word that no newer hook owns the terminal, so
 # every timer listed before that check is an older hook's. A hook racing a newer one thus never
 # ends the newer one's timer. Returns 1 when this hook is stale itself: it ends nothing and starts
-# nothing. When the helper fails otherwise, the timers end as before.
+# nothing. A check that failed otherwise (a render past its deadline) ends nothing either: the
+# timers it leaves end at their own next render if they are stale. Without a helper nothing
+# paints, and the timers end as before.
 _tavs_timers_supersede() {
     local result=0
     _tavs_timer_snapshot
@@ -107,8 +114,11 @@ _tavs_timers_supersede() {
     else
         _tavs_managed_check_context || result=$?
     fi
-    [[ "$result" == 3 ]] && return 1
-    cleanup_stale_timers
+    case "$result" in
+        0) cleanup_stale_timers ;;
+        3) return 1 ;;
+        *) _tavs_managed_helper || cleanup_stale_timers ;;
+    esac
     return 0
 }
 
@@ -119,7 +129,7 @@ unified_timer_worker() {
     local start_seconds=$SECONDS
     local current_stage=0
     local last_applied_stage=-1
-    local last_fade_token=""
+    local last_fade_token="" completed=0
     local initial_state=complete
     if [[ "${2:-}" == idle ]]; then
         start_seconds=$((SECONDS - UNIFIED_STAGE_DURATIONS[0]))
@@ -196,9 +206,10 @@ unified_timer_worker() {
             return 0
         fi
 
-        # Completion Check
+        # Completion Check (the row written once: a later write would land over a newer hook's row)
         if [[ $current_stage -ge ${#UNIFIED_STAGE_COLORS[@]} ]]; then
-            write_session_state "reset" "$my_pid"
+            [[ "$completed" == 1 ]] || write_session_state "reset" "$my_pid"
+            completed=1
             # A session with a prompt cache signal keeps the worker on as its clock (cache phase,
             # below): while warm until cold, or, cold already, for its last paint (❄️ in the title).
             if type tavs_cache_load &>/dev/null && tavs_cache_load; then
@@ -527,15 +538,19 @@ _tavs_cache_restart() {
     return 0
 }
 
-# A hook that leaves the state row as it is restarts the timer for the state the row holds, with
-# its time: one the grace period refuses (a lower state just after a higher one), or a subagent's
-# stop while others still run. $1: the state to start when the row holds none of a turn's or a
-# dialog's states.
+# A hook that leaves the state row as it is restarts the timer with the row's time: one the grace
+# period refuses (a lower state just after a higher one), or a subagent's stop while others still
+# run. Over an open dialog (permission, question) for the dialog's state; over a turn's row for
+# state $1, the title the hook painted ("": the row's own state, the hold); else for $1 with a new
+# time.
 _tavs_cache_restart_held() {
     if read_session_state; then
         case "$SESSION_STATE" in
-            processing|subagent|compacting|tool_error|permission|question)
+            permission|question)
                 _tavs_cache_restart "$SESSION_STATE" "$SESSION_TIME"
+                return 0 ;;
+            processing|subagent|compacting|tool_error)
+                _tavs_cache_restart "${1:-$SESSION_STATE}" "$SESSION_TIME"
                 return 0 ;;
         esac
     fi

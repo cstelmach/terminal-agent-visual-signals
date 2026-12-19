@@ -728,8 +728,67 @@ PY
     [[ -n "$next" && "$next" != "$pid" ]]
     [ "$(_row)" = "${row% *} $next" ]
     _until 30 _gone "$pid"
+    # Under a turn's row the timer follows the subagent title the hook painted, with the row's time
+    # (the row's time set back first: no grace period refuses the lower subagent state)
+    _row_time 1
+    _trigger subagent-start
+    _trigger processing
+    row=$(_row)
+    pid=$(_timer_pid)
+    [[ "$row" == "processing "* ]]
+    _trigger subagent-stop
+    next=$(_timer_pid)
+    [[ -n "$next" && "$next" != "$pid" ]]
+    row=${row#processing }
+    [ "$(_row)" = "subagent ${row% *} $next" ]
     _run kill
     _until 30 _gone "$next"
+}
+
+@test "a timer listed before a hook whose render failed keeps running: an unchecked hook ends nothing (review 12b, delta I1)" {
+    _checkpoint_title_conf
+    _signal 1200
+    _trigger processing
+    local pid next
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]]
+    touch "$RUNTIME_DIR/fixture-fail"
+    _trigger processing
+    sleep 0.5
+    kill -0 "$pid"
+    next=$(_timer_pid)
+    [[ -n "$next" && "$next" != "$pid" ]]
+    rm -f "$RUNTIME_DIR/fixture-fail"
+    _run kill
+    _until 30 _gone "$pid"
+    _until 30 _gone "$next"
+}
+
+@test "a timer started under umask 002 is still ended by the next hook: the list is written private (review 12b, delta I2)" {
+    _checkpoint_title_conf
+    _signal 1200
+    local pid next
+    umask 002
+    _trigger processing
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]]
+    _trigger processing
+    next=$(_timer_pid)
+    umask 022
+    _until 30 _gone "$pid"
+    _run kill
+    _until 30 _gone "$next"
+}
+
+@test "an idle fade past its stages writes the state row once, not over a newer hook's row (review 12b, delta M2)" {
+    FIXTURE_STAGE=1 _run idle
+    _until 50 eval '[[ "$(_row)" == "reset "* ]]'
+    local tty_safe="${TTY_FILE//\//_}"
+    printf '%s processing 30 1 \n' "$tty_safe" > "$TAVS_TMP_DIR/state"
+    sleep 1
+    [[ "$(_row)" == "processing "* ]]
+    _run kill
+    _until 30 _gone "$_WORKER_PID"
 }
 
 @test "after a jump of the clock, as at a wake from sleep, the next tick repaints the minutes (P.11)" {
