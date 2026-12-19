@@ -256,6 +256,15 @@ prompt, until the status line's file carries a new expiry: the renewed one, or `
 is not warm. A request that has not renewed the file within 5 minutes failed, and the token then
 shows the file's own minutes again. The session's end title shows no `{CACHE}`.
 
+**Known limit: Claude Code's own title during a turn.** Unless `CLAUDE_CODE_DISABLE_TERMINAL_TITLE`
+is `1` (which full mode asks for, see the README), Claude Code writes its own title while it
+works, a spinner and the session's topic (`◐ Fix login`), about once a second. The tab then shows
+that title for the whole turn: TAVS still repaints `{CACHE}` at each minute and mark, but Claude
+Code's next write covers it within a second. Idle titles, dialog titles and the title at a turn's
+end are TAVS's either way, since Claude Code writes one static title there and TAVS paints after
+it. Seen live on Claude Code 2.1.352 (2026-12-19); a setting of `1` also drops Claude Code's
+generated session titles, which is why a setup can keep `0`.
+
 The token is empty without claude-statusband, for agents other than Claude Code, and for a file
 TAVS refuses: a symlink, another session's file, an unknown version, or a field that fails its
 check. Add it where it should show, for example after the face:
