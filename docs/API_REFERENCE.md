@@ -1,7 +1,7 @@
 # Recovery and managed output API
 
-Last Updated: 2026-12-11 (Europe/Vienna)
-Version: 1.91
+Last Updated: 2026-12-19 (Europe/Vienna)
+Version: 1.93
 
 ## Prompt cache signal
 
@@ -50,15 +50,32 @@ nothing when `ENABLE_PERMISSION` is off. Status 3 (stale: a newer hook owns the 
 at once. Another failure retries at the next tick and sends the background again, because the
 helper may have published it as intent without painting it.
 
-`_tavs_cache_start <permission|reset>` starts the phase from the permission hook and at a
-session's start, after the hook's own render is flushed (a stale flush starts nothing), and
-records the worker in the session state, so the next hook's `kill_idle_timer` ends it. During
+`_tavs_cache_restart <base> [row time]` (every hook; base `""` starts none) first runs
+`_tavs_timers_supersede`: it takes the TTY's `timers.<tty>` list, flushes the hook's render (or,
+with nothing queued, asks the helper about the hook's context), and only when the helper accepted
+it ends the listed timers (`cleanup_stale_timers`: each by its start time, the running ones listed
+after the check kept). A stale hook ends nothing and starts nothing; one whose check failed
+otherwise ends nothing and still starts its timer. Then `_tavs_cache_start`
+records the new worker in the session state with the row time `record_state` took
+(`_TAVS_STATE_TIME_MS`) and lists it with its start time. Bases `permission`, `question` and
+`reset` start while the cache is warm (or, over `reset`, a checkpoint's situation holds); a turn's
+bases (`processing`, `subagent`, `compacting`, `tool_error`) start whenever the session has a
+signal file, warm or cold, and TAVS titles the state (`_tavs_turn_titled`: enabled, and not
+processing under `skip-processing`; a tool error's state is the one its flash returns to), and
+keep only the title current, past cold too, painting it once at the first tick.
+`_tavs_cache_restart_held [state]` restarts it with the row's time: for an open dialog's state,
+else under a turn's row for `state` (none: the row's own, as `_tavs_cache_hold` after a hook the
+grace period refused; `subagent` at a subagent's stop while others run).
+`tavs_cache_mark_prompt` (the processing hook of `new-prompt`) writes `<unix time> <the file's
+expiry then>` to the session's `prompt.<session id>` file; while the file still has that expiry,
+for at most 5 minutes, `tavs_cache_eval` counts from that time plus the ttl. A vanished signal's
+clearing render is tried up to 3 times. During
 the idle fade the worker renders the title again when `{CACHE}` changes, and after the fade any
 session with a signal file enters the phase, a cold one only for its last paint. The phase ends
 at cold after painting the base state's own background and `❄️` (or after three failed tries at
 it), after 20 failed renders in a row, when the TTY stops being writable, and, after one paint of
-the base background, when the signal file goes away or after `TAVS_CACHE_MAX_RUNTIME` (28800
-seconds). Its sleeps are interruptible, so an ended worker leaves no `sleep` behind.
+the base background, when the signal file goes away (with the title, now without its tokens) or
+after `TAVS_CACHE_MAX_RUNTIME` (28800 seconds). Its sleeps are interruptible, so an ended worker leaves no `sleep` behind.
 
 ### Workflow checkpoints
 

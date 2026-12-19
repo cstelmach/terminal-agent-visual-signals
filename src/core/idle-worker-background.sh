@@ -45,25 +45,81 @@ get_unified_stage() {
     done
 }
 
-kill_idle_timer() {
-    read_session_state || return 0
-    if [[ -n "$SESSION_TIMER_PID" ]] && kill -0 "$SESSION_TIMER_PID" 2>/dev/null; then
-        kill "$SESSION_TIMER_PID" 2>/dev/null || true
-        [[ "$IDLE_DEBUG" == "1" ]] && echo "[$(date)] kill_idle_timer: killed PID $SESSION_TIMER_PID" >> "$IDLE_DEBUG_LOG"
-    fi
+# Every timer a hook starts on this TTY is listed with its start time in the TTY's timers file: a
+# worker is a subshell with its hook's command line, which no process pattern tells apart, and the
+# state row names only the last one (R26).
+_tavs_timer_started() {
+    _TAVS_TIMER_STARTED=$(ps -o lstart= -p "$1" 2>/dev/null) || { _TAVS_TIMER_STARTED=""; return 1; }
+    read -r _TAVS_TIMER_STARTED <<< "$_TAVS_TIMER_STARTED"
+    [[ -n "$_TAVS_TIMER_STARTED" ]]
 }
 
-cleanup_stale_timers() {
-    local stale_pids
-    stale_pids=$(pgrep -f "unified_timer_worker.*${TTY_DEVICE}" 2>/dev/null) || true
+# The list is written private whatever the hook's umask: _tavs_timer_snapshot trusts no other.
+_tavs_timer_list_add() {
+    ( umask 077; printf '%s\n' "$1" >> "${_TAVS_TMP_DIR}/timers.${TTY_SAFE}" ) 2>/dev/null || true
+}
 
-    if [[ -n "$stale_pids" ]]; then
-        for pid in $stale_pids;
- do
+_tavs_timer_register() {
+    [[ "$1" =~ ^[0-9]+$ && -n "${TTY_SAFE:-}" ]] && _tavs_timer_started "$1" || return 0
+    _tavs_timer_list_add "$1 $_TAVS_TIMER_STARTED"
+}
+
+# The TTY's list as it is before a hook's render is checked, into _TAVS_TIMER_SNAPSHOT: empty when
+# the state folder or the list could be written by another user, who could name a process for
+# TAVS to end.
+_tavs_timer_snapshot() {
+    _TAVS_TIMER_SNAPSHOT=""
+    local file="${_TAVS_TMP_DIR}/timers.${TTY_SAFE:-}" line
+    [[ -n "${TTY_SAFE:-}" && -f "$file" ]] || return 0
+    _tavs_session_table_private_path "$_TAVS_TMP_DIR" && _tavs_session_table_private_path "$file" || return 0
+    while IFS= read -r line; do _TAVS_TIMER_SNAPSHOT+="$line"$'\n'; done < "$file"
+    return 0
+}
+
+# Ends every timer the snapshot lists whose process still has its start time (a pid the system has
+# given to another process since is left alone), and keeps the list's other running timers: one
+# listed while the hook's render was checked belongs to a newer hook. The list is renamed first,
+# so a timer listed meanwhile goes into a new list and is never lost.
+cleanup_stale_timers() {
+    local file="${_TAVS_TMP_DIR}/timers.${TTY_SAFE:-}" copy line pid started
+    [[ -n "${_TAVS_TIMER_SNAPSHOT:-}" ]] || return 0
+    copy="$file.$$"
+    mv -f "$file" "$copy" 2>/dev/null || return 0
+    while IFS= read -r line; do
+        pid="${line%% *}" started="${line#* }"
+        [[ "$pid" =~ ^[0-9]+$ && "$pid" != "$$" ]] && kill -0 "$pid" 2>/dev/null || continue
+        if [[ $'\n'"$_TAVS_TIMER_SNAPSHOT" != *$'\n'"$line"$'\n'* ]]; then
+            _tavs_timer_list_add "$line"
+        elif _tavs_timer_started "$pid" && [[ "$_TAVS_TIMER_STARTED" == "$started" ]]; then
             kill "$pid" 2>/dev/null || true
             [[ "$IDLE_DEBUG" == "1" ]] && echo "[$(date)] cleanup_stale_timers: killed stale PID $pid" >> "$IDLE_DEBUG_LOG"
-        done
+        fi
+    done < "$copy"
+    rm -f "$copy" 2>/dev/null
+    return 0
+}
+
+# A hook ends the timers it supersedes only once the managed helper has accepted its render (or,
+# with nothing queued, its context): the helper's word that no newer hook owns the terminal, so
+# every timer listed before that check is an older hook's. A hook racing a newer one thus never
+# ends the newer one's timer. Returns 1 when this hook is stale itself: it ends nothing and starts
+# nothing. A check that failed otherwise (a render past its deadline) ends nothing either: the
+# timers it leaves end at their own next render if they are stale. Without a helper nothing
+# paints, and the timers end as before.
+_tavs_timers_supersede() {
+    local result=0
+    _tavs_timer_snapshot
+    if [[ "${_TAVS_RENDER_PENDING:-0}" == 1 ]]; then
+        _tavs_render_flush || result=$?
+    else
+        _tavs_managed_check_context || result=$?
     fi
+    case "$result" in
+        0) cleanup_stale_timers ;;
+        3) return 1 ;;
+        *) _tavs_managed_helper || cleanup_stale_timers ;;
+    esac
+    return 0
 }
 
 # The main worker function
@@ -73,7 +129,7 @@ unified_timer_worker() {
     local start_seconds=$SECONDS
     local current_stage=0
     local last_applied_stage=-1
-    local last_fade_token=""
+    local last_fade_token="" completed=0
     local initial_state=complete
     if [[ "${2:-}" == idle ]]; then
         start_seconds=$((SECONDS - UNIFIED_STAGE_DURATIONS[0]))
@@ -107,7 +163,9 @@ unified_timer_worker() {
     while true; do
         sleep "$UNIFIED_CHECK_INTERVAL"
 
-        [[ ! -w "$tty_device" ]] && continue
+        # A TTY no longer writable (a closed tab) ends the timer, as the cache phase's: skipping
+        # the tick left it looping past its safety timeout forever (P.11, no orphan timer)
+        [[ -w "$tty_device" ]] || return 0
 
         # Re-check mute state each tick (mute can change during worker lifetime)
         if type _tavs_check_mute_state &>/dev/null; then
@@ -148,9 +206,10 @@ unified_timer_worker() {
             return 0
         fi
 
-        # Completion Check
+        # Completion Check (the row written once: a later write would land over a newer hook's row)
         if [[ $current_stage -ge ${#UNIFIED_STAGE_COLORS[@]} ]]; then
-            write_session_state "reset" "$my_pid"
+            [[ "$completed" == 1 ]] || write_session_state "reset" "$my_pid"
+            completed=1
             # A session with a prompt cache signal keeps the worker on as its clock (cache phase,
             # below): while warm until cold, or, cold already, for its last paint (❄️ in the title).
             if type tavs_cache_load &>/dev/null && tavs_cache_load; then
@@ -227,14 +286,17 @@ unified_timer_worker() {
 # ==============================================================================
 # Between hooks the worker is the prompt cache's clock (cache-signal.sh): it paints the cache
 # tint's stages and keeps {CACHE} in the title current until the cache is cold, then paints its
-# state's own background with ❄️ in the title and ends. While a workflow checkpoint's situation
+# state's own background with ❄️ in the title and ends. During a turn (processing, subagent,
+# compacting, a tool error) it keeps only the title current, past cold too, and paints no
+# background (cache-keeper SPEC appendix P.11). While a workflow checkpoint's situation
 # holds it paints that situation's colour instead (when tinted), warm or cold, and keeps
 # {CHECKPOINT} current, until a hook ends it or the situation ends. Claude Code runs no status line while a
 # permission prompt or a question is open, so this clock keeps counting there too. A worker can
 # paint only until the next hook (the managed helper refuses an older delivery as stale), and
-# every hook ends it through kill_idle_timer; it lives between hooks only.
+# that hook ends it once its own render is accepted (_tavs_timers_supersede); it lives between
+# hooks only.
 
-# Sleeps interruptibly, so a worker ended by kill_idle_timer leaves no sleep behind.
+# Sleeps interruptibly, so a worker a hook ends leaves no sleep behind.
 _tavs_cache_sleep() {
     sleep "$1" &
     _TAVS_CACHE_SLEEP_PID=$!
@@ -257,16 +319,54 @@ _tavs_cache_background() {
 }
 
 # One managed batch with the base state's own background, after a stage was painted (or its paint
-# failed, "?"): the worker's exits other than cold and stale leave no tint behind.
+# failed, "?"), with title $3 when given: the worker's exits other than cold and stale leave no
+# tint behind, and a vanished signal no tokens in the title (R26). A failed batch is tried again,
+# up to 3 times, a second apart; a stale one is not.
 _tavs_cache_restore() {
-    local base="$1" last_stage="$2" bg
-    [[ -n "$last_stage" ]] && should_send_bg_color || return 0
-    bg=$(_tavs_cache_background "" "$base")
-    [[ -n "$bg" ]] || return 0
-    _tavs_render_begin
-    send_osc_bg "$bg"
-    [[ "$bg" == reset ]] && _idle_reset_palette
-    _tavs_render_flush || true
+    local base="$1" last_stage="$2" title="${3:-}" bg="" try result
+    if [[ -n "$last_stage" ]] && should_send_bg_color; then
+        bg=$(_tavs_cache_background "" "$base")
+    fi
+    [[ -n "$bg" || -n "$title" ]] || return 0
+    for try in 1 2 3; do
+        _tavs_render_begin
+        if [[ -n "$bg" ]]; then
+            send_osc_bg "$bg"
+            [[ "$bg" == reset ]] && _idle_reset_palette
+        fi
+        [[ -n "$title" ]] && _tavs_render_queue title "$title" 1
+        result=0
+        _tavs_render_flush || result=$?
+        [[ "$result" == 1 ]] || return 0
+        [[ "$try" == 3 ]] || _tavs_cache_sleep 1
+    done
+    return 0
+}
+
+# The title state of a turn's timer for base $1, into _TAVS_TURN_TITLE: a tool error's flash
+# returns to the turn's state (trigger.sh's restoration), subagent while subagents run.
+_tavs_turn_title() {
+    _TAVS_TURN_TITLE="$1"
+    if [[ "$1" == tool_error ]]; then
+        _TAVS_TURN_TITLE=processing
+        type has_active_subagents &>/dev/null && has_active_subagents 2>/dev/null && _TAVS_TURN_TITLE=subagent
+    fi
+    return 0
+}
+
+# True when TAVS titles a turn's state $1 (processing, subagent or compacting): the state is enabled
+# and the title mode sends its titles (skip-processing leaves processing's to Claude Code).
+_tavs_turn_titled() {
+    case "$1" in
+        processing) [[ "$ENABLE_PROCESSING" == "true" ]] || return 1 ;;
+        subagent) [[ "$ENABLE_SUBAGENT" == "true" ]] || return 1 ;;
+        compacting) [[ "$ENABLE_COMPACTING" == "true" ]] || return 1 ;;
+        *) return 1 ;;
+    esac
+    if type should_send_title &>/dev/null; then
+        should_send_title "$1" || return 1
+    fi
+    return 0
 }
 
 # Paints until the cache is cold. $1: the TTY; $2: the base state, reset (after the idle stages,
@@ -283,12 +383,13 @@ _tavs_cache_restore() {
 _tavs_cache_phase() {
     local tty_device="$1" base="$2"
     local started=$SECONDS checked=$SECONDS result stage bg title base_title max_runtime fails=0
-    local last_stage="" last_title="" last_token="" titles=1 title_state="$2" token
+    local last_stage="" last_title="" last_token="" titles=1 title_state="$2" token turn=0 reconcile=0
     # The question dialog titles as permission, with the dialog's icon in {CHECKPOINT}
     if [[ "$base" == question ]]; then
         title_state=permission
         _TAVS_DIALOG=1
     fi
+    case "$base" in processing|subagent|compacting|tool_error) turn=1 ;; esac
     trap '[[ -n "${_TAVS_CACHE_SLEEP_PID:-}" ]] && kill "$_TAVS_CACHE_SLEEP_PID" 2>/dev/null; exit 0' TERM INT
     max_runtime=$(_tavs_cache_setting "${TAVS_CACHE_MAX_RUNTIME:-}" 28800)
     base_title=$(get_base_title 2>/dev/null) || base_title=""
@@ -301,15 +402,37 @@ _tavs_cache_phase() {
         [[ "${TITLE_LOCKED:-}" == "true" ]] && titles=0
         [[ "${TAVS_RESPECT_USER_TITLE:-prefix}" == full && -n "${TITLE_USER_BASE:-}" ]] && titles=0
     fi
+    if [[ "$turn" == 1 ]]; then
+        # A turn's clock is its title: none to keep, nothing to do. It starts from the hook's own
+        # title (the same file, a moment ago), repaints at the first change of a token, and once at
+        # its first tick: the hook's render may have failed, or been refused (the hold), or the file
+        # changed between the two.
+        [[ "$titles" == 1 ]] && tavs_cache_load || return 0
+        tavs_cache_eval "$(date +%s)"
+        last_token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN" last_title="(hook)" reconcile=1
+    fi
     while true; do
         [[ -w "$tty_device" ]] || return 0
         if ! tavs_cache_load; then
-            _tavs_cache_restore "$base" "$last_stage"
+            title=""
+            if [[ "$titles" == 1 && -n "$last_title" ]]; then
+                _TAVS_CONTEXT_LOADED=""
+                title=$(compose_title "$title_state" "$base_title")
+            fi
+            _tavs_cache_restore "$base" "$last_stage" "$title"
             return 0
         fi
         tavs_cache_eval "$(date +%s)"
         stage="$_TAVS_CACHE_STAGE"
-        if [[ "$base" == permission || "$base" == question ]]; then
+        if [[ "$turn" == 1 ]]; then
+            stage=""
+            # A tool error's flash returns to the turn's state; a state TAVS does not title ends it
+            if [[ "$base" == tool_error ]]; then
+                _tavs_turn_title tool_error
+                title_state="$_TAVS_TURN_TITLE"
+                _tavs_turn_titled "$title_state" || return 0
+            fi
+        elif [[ "$base" == permission || "$base" == question ]]; then
             [[ "$stage" != red || "$ENABLE_PERMISSION" != "true" ]] && stage=""
         elif [[ -n "$_TAVS_CHECKPOINT_TINT" ]]; then
             stage="checkpoint-$_TAVS_CHECKPOINT_TINT"
@@ -335,8 +458,10 @@ _tavs_cache_phase() {
                 last_stage="$stage" last_title="$title" last_token="$token" checked=$SECONDS fails=0
             else
                 # The helper may have published the batch's background as intent without painting
-                # it (a lock, a mute), so the next batch sends the background and title again.
-                last_stage="?" last_title="" last_token="" fails=$(( fails + 1 ))
+                # it (a lock, a mute), so the next batch sends the background and title again; a
+                # turn's clock sends only its title, never a background.
+                [[ "$turn" == 1 ]] || last_stage="?"
+                last_title="" last_token="" fails=$(( fails + 1 ))
             fi
         fi
         if (( SECONDS - checked >= 300 )); then
@@ -345,8 +470,9 @@ _tavs_cache_phase() {
             [[ "$check" == 3 ]] && return 0
             checked=$SECONDS
         fi
-        # Over reset a situation keeps the worker on past cold, tinted or not (its icon follows)
-        [[ "$_TAVS_CACHE_COLD" == 1 ]] && [[ "$base" != reset || "$_TAVS_CHECKPOINT_HOLDS" != 1 ]] \
+        # Over reset a situation keeps the worker on past cold, tinted or not (its icon follows);
+        # a turn's clock stays on, to take the file the turn's next request brings
+        [[ "$_TAVS_CACHE_COLD" == 1 && "$turn" != 1 ]] && [[ "$base" != reset || "$_TAVS_CHECKPOINT_HOLDS" != 1 ]] \
             && (( result == 0 || fails >= 3 )) && return 0
         (( fails >= 20 )) && return 0
         if (( SECONDS - started >= max_runtime )); then
@@ -354,6 +480,9 @@ _tavs_cache_phase() {
             return 0
         fi
         _tavs_cache_sleep "$_TAVS_CACHE_WAIT"
+        if [[ "$reconcile" == 1 ]]; then
+            reconcile=0 last_title=""
+        fi
         if type _tavs_check_mute_state &>/dev/null; then
             _tavs_check_mute_state || true
         fi
@@ -369,21 +498,68 @@ _tavs_cache_worker() {
 }
 
 # Called by the permission hook (base permission, or question for a question dialog) and at a
-# session's start (reset): starts the cache phase when the session's prompt cache is warm, or, at
-# a session's start, when a workflow checkpoint's situation holds. The hook's own render is flushed
-# first, and the state table records the worker, so the next hook's kill_idle_timer ends it.
+# session's start or a checkpoint's idle notification (reset): starts the cache phase when the
+# session's prompt cache is warm, or, over reset, when a workflow checkpoint's situation holds. A
+# turn's hooks (processing, subagent, compacting, tool_error) start it whenever the session has a
+# signal file, warm or cold, and TAVS titles the turn's state (_tavs_turn_titled; a session without
+# claude-statusband gets no timer, one before its first reply has no file yet). The hook's own
+# render is flushed first; the state table records the worker (its row's time $2 when given, so a
+# restart never lengthens a state's grace period), and the TTY's list names it, so the next hook
+# ends it (cleanup_stale_timers).
 _tavs_cache_start() {
     local base="$1" pid flushed=0
     type tavs_cache_load &>/dev/null && tavs_cache_load || return 0
     tavs_cache_eval "$(date +%s)"
-    [[ "$_TAVS_CACHE_COLD" == 1 && ( "$base" != reset || "$_TAVS_CHECKPOINT_HOLDS" != 1 ) ]] && return 0
+    case "$base" in
+        processing|subagent|compacting|tool_error)
+            _tavs_turn_title "$base"
+            _tavs_turn_titled "$_TAVS_TURN_TITLE" || return 0 ;;
+        *) [[ "$_TAVS_CACHE_COLD" == 1 && ( "$base" != reset || "$_TAVS_CHECKPOINT_HOLDS" != 1 ) ]] && return 0 ;;
+    esac
     # A hook already stale (a newer hook owns the terminal) starts nothing and records nothing.
-    # With nothing queued (the idle hook) the flush cannot tell; the worker then ends on its
-    # first render, which the helper refuses as stale.
+    # With nothing queued the flush cannot tell; _tavs_timers_supersede asked the helper before.
     _tavs_render_flush || flushed=$?
     [[ "$flushed" == 3 ]] && return 0
     ( _tavs_cache_worker "$TTY_DEVICE" "$base" ) </dev/null >/dev/null 2>&1 &
     pid=$!
     disown "$pid" 2>/dev/null || true
-    write_session_state "$base" "$pid" || kill "$pid" 2>/dev/null || true
+    _tavs_timer_register "$pid"
+    write_session_state "$base" "$pid" "${2:-}" || kill "$pid" 2>/dev/null || true
+}
+
+# Every hook restarts the session's cache timer for the state it leaves the terminal in
+# (cache-keeper SPEC appendix P.11): it ends the timers it supersedes (the last hook's can no longer
+# paint), then starts one for state $1 with this hook's delivery ("" starts none: the session's end,
+# or a later hook in the tests). $2: the state row's time to keep. A hook already stale ends nothing
+# and starts nothing.
+_tavs_cache_restart() {
+    _tavs_timers_supersede || return 0
+    [[ -n "$1" ]] && _tavs_cache_start "$1" "${2:-}"
+    return 0
+}
+
+# A hook that leaves the state row as it is restarts the timer with the row's time: one the grace
+# period refuses (a lower state just after a higher one), or a subagent's stop while others still
+# run. Over an open dialog (permission, question) for the dialog's state; over a turn's row for
+# state $1, the title the hook painted ("": the row's own state, the hold); else for $1 with a new
+# time.
+_tavs_cache_restart_held() {
+    if read_session_state; then
+        case "$SESSION_STATE" in
+            permission|question)
+                _tavs_cache_restart "$SESSION_STATE" "$SESSION_TIME"
+                return 0 ;;
+            processing|subagent|compacting|tool_error)
+                _tavs_cache_restart "${1:-$SESSION_STATE}" "$SESSION_TIME"
+                return 0 ;;
+        esac
+    fi
+    _tavs_cache_restart "${1:-}"
+}
+
+# A hook the grace period refuses still made the last timer unable to paint, unless a newer hook
+# superseded it already (then it ends nothing).
+_tavs_cache_hold() {
+    [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]] && return 0
+    _tavs_cache_restart_held
 }

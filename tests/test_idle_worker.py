@@ -167,16 +167,16 @@ class TestGetUnifiedStage:
 
 
 class TestKillIdleTimer:
-    """Test the kill_idle_timer function."""
+    """Test the functions that end a hook's superseded timers."""
 
-    def test_kill_idle_timer_exists(self):
-        """kill_idle_timer function should exist."""
+    def test_timers_supersede_exists(self):
+        """_tavs_timers_supersede function should exist."""
         result = run_bash('''
             source src/core/theme-config-loader.sh
             source src/core/session-state.sh
             source src/core/terminal-osc-sequences.sh
             source src/core/idle-worker-background.sh
-            type kill_idle_timer
+            type _tavs_timers_supersede
         ''')
 
         assert result.returncode == 0

@@ -202,6 +202,8 @@ case "$STATE" in
     processing)
         # On new prompt (UserPromptSubmit): reset subagent counter + revalidate identity
         if [[ "${2:-}" == "new-prompt" && "${TAVS_ORGANIZER_SYNTHETIC:-0}" != 1 ]]; then
+            # The request renews the prompt cache: {CACHE} shows it renewed from here (P.11)
+            tavs_cache_mark_prompt
             reset_subagent_count
             # Revalidate identity: re-check collision status + assign/update dir icon
             _default_mode_p="dual"
@@ -210,9 +212,7 @@ case "$STATE" in
                 _revalidate_identity
             fi
         fi
-        should_change_state "$STATE" || exit 0
-        # Synthetic restoration paints only; a live timer belongs to a newer hook.
-        [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]] || kill_idle_timer
+        should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
         if [[ "$ENABLE_PROCESSING" == "true" ]]; then
             should_send_bg_color && send_osc_bg "$COLOR_PROCESSING"
             _apply_palette_if_enabled
@@ -226,7 +226,12 @@ case "$STATE" in
             clear_background_image
         fi
         send_bell_if_enabled "$STATE"
-        [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]] || record_state "$STATE"
+        # Synthetic restoration paints only; a live timer belongs to a newer hook.
+        if [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" != 1 ]]; then
+            record_state "$STATE"
+            # The turn's timer keeps {CACHE} current until the next hook (P.11)
+            _tavs_cache_restart processing "${_TAVS_STATE_TIME_MS:-}"
+        fi
         ;;
 
     permission)
@@ -239,7 +244,6 @@ case "$STATE" in
         elif [[ "${2:-}" == notify ]] && read_session_state && [[ "$SESSION_STATE" == question ]]; then
             _tavs_permission_base=question
         fi
-        kill_idle_timer
         if [[ "$ENABLE_PERMISSION" == "true" ]]; then
             _tavs_permission_bg="$COLOR_PERMISSION"
             if [[ "$_tavs_permission_base" == question ]]; then
@@ -255,13 +259,11 @@ case "$STATE" in
         send_bell_if_enabled "$STATE"
         record_state "$_tavs_permission_base"
         # The prompt cache keeps counting while the prompt hides the status line
-        _tavs_cache_start "$_tavs_permission_base"
+        _tavs_cache_restart "$_tavs_permission_base" "${_TAVS_STATE_TIME_MS:-}"
         ;;
 
     complete)
-        should_change_state "$STATE" || exit 0
-        kill_idle_timer
-        cleanup_stale_timers
+        should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
         reset_subagent_count  # Reset subagent tracking on complete
 
         if [[ "$ENABLE_COMPLETE" == "true" ]]; then
@@ -279,9 +281,11 @@ case "$STATE" in
 
         send_bell_if_enabled "$STATE"
 
-        _tavs_render_flush || true
+        # The render first: a stale Stop (a newer hook owns the terminal) ends no timer, starts none
+        _tavs_timers_supersede || exit 0
         # Start Idle Timer (redirect fds to prevent parent blocking)
         ( unified_timer_worker "$TTY_DEVICE" ) </dev/null >/dev/null 2>&1 &
+        _tavs_timer_register "$!"
         disown 2>/dev/null || true
         ;;
 
@@ -290,23 +294,21 @@ case "$STATE" in
         # whose tinted situation holds, the cache phase takes it over at once, with no idle frame
         # in between (also with ENABLE_IDLE off).
         if tavs_cache_load && { tavs_cache_eval "$(date +%s)"; [[ -n "$_TAVS_CHECKPOINT_TINT" ]]; }; then
-            kill_idle_timer
-            _tavs_cache_start reset
+            _tavs_cache_restart reset
         elif [[ "$ENABLE_IDLE" == "true" ]]; then
-            kill_idle_timer
             should_send_bg_color && send_osc_bg "${UNIFIED_STAGE_COLORS[1]}"
             _apply_palette_if_enabled
             should_send_title "idle" && set_tavs_title "idle_1"
             set_state_background_image "idle"
-            _tavs_render_flush || true
+            _tavs_timers_supersede || exit 0
             ( unified_timer_worker "$TTY_DEVICE" idle ) </dev/null >/dev/null 2>&1 &
+            _tavs_timer_register "$!"
             disown 2>/dev/null || true
         fi
         ;;
 
     compacting)
-        should_change_state "$STATE" || exit 0
-        kill_idle_timer
+        should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
         if [[ "$ENABLE_COMPACTING" == "true" ]]; then
             should_send_bg_color && send_osc_bg "$COLOR_COMPACTING"
             _apply_palette_if_enabled
@@ -316,6 +318,7 @@ case "$STATE" in
         fi
         send_bell_if_enabled "$STATE"
         record_state "$STATE"
+        _tavs_cache_restart compacting "${_TAVS_STATE_TIME_MS:-}"
         ;;
 
     reset)
@@ -326,7 +329,6 @@ case "$STATE" in
             release_dir_icon 2>/dev/null || true
         fi
 
-        kill_idle_timer
         reset_subagent_count  # Reset subagent tracking on session reset
         # Validate the background before emitting palette or title signals
         should_send_bg_color && send_osc_bg "reset"
@@ -361,8 +363,14 @@ case "$STATE" in
         # Clear stale title state, then set composed title (includes session icon)
         clear_title_state 2>/dev/null || true
         should_send_title "reset" && set_tavs_title "reset"
-        # A resumed session's warm prompt cache gets its clock (not at a session's end)
-        [[ "${2:-}" != "session-end" ]] && _tavs_cache_start reset
+        if [[ "${2:-}" == "session-end" ]]; then
+            # The session's end ends every timer it supersedes, and its own prompt mark (P.11, R26)
+            _tavs_cache_restart ""
+            tavs_cache_clear_prompt
+        else
+            # A resumed session's warm prompt cache gets its clock
+            _tavs_cache_restart reset "${_TAVS_STATE_TIME_MS:-}"
+        fi
         ;;
 
     # ===========================================================================
@@ -370,11 +378,8 @@ case "$STATE" in
     # ===========================================================================
     # Fires when Task tool spawns a subagent (Explore, Plan, Bash, custom)
     subagent|subagent-start)
-        should_change_state "subagent" || exit 0
-        if [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" != 1 ]]; then
-            increment_subagent_count
-            kill_idle_timer
-        fi
+        should_change_state "subagent" || { _tavs_cache_hold; exit 0; }
+        [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]] || increment_subagent_count
         if [[ "$ENABLE_SUBAGENT" == "true" ]]; then
             should_send_bg_color && send_osc_bg "$COLOR_SUBAGENT"
             _apply_palette_if_enabled
@@ -382,7 +387,10 @@ case "$STATE" in
             set_state_background_image "subagent"
         fi
         send_bell_if_enabled "subagent"
-        [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]] || record_state "subagent"
+        if [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" != 1 ]]; then
+            record_state "subagent"
+            _tavs_cache_restart subagent "${_TAVS_STATE_TIME_MS:-}"
+        fi
         ;;
 
     # ===========================================================================
@@ -404,10 +412,14 @@ case "$STATE" in
                 set_state_background_image "processing"
             fi
             record_state "processing"
+            _tavs_cache_restart processing "${_TAVS_STATE_TIME_MS:-}"
         else
             [[ "$DEBUG_ALL" == "1" ]] && echo "[TAVS] Subagent complete, $remaining_count still active" >&2
             # Stay in subagent state, update title with new count
             should_send_title "subagent" && set_tavs_title "subagent"
+            # The row stays as it is (subagents still run, or a dialog is open): the timer restarts
+            # for the state it holds, with its time
+            _tavs_cache_restart_held subagent
         fi
         ;;
 
@@ -417,7 +429,6 @@ case "$STATE" in
     # Fires when a tool execution fails. Shows brief error indication.
     tool_error|tool-error)
         # Don't check should_change_state - errors should always show briefly
-        kill_idle_timer
         if [[ "$ENABLE_TOOL_ERROR" == "true" ]]; then
             should_send_bg_color && send_osc_bg "$COLOR_TOOL_ERROR"
             _apply_palette_if_enabled
@@ -426,6 +437,8 @@ case "$STATE" in
         fi
         send_bell_if_enabled "tool_error"
         record_state "tool_error"
+        # The timer of the turn the flash returns to (its title follows the restoration below)
+        _tavs_cache_restart tool_error "${_TAVS_STATE_TIME_MS:-}"
 
         _tavs_render_flush || true
         # Auto-return to previous state after 1.5 seconds

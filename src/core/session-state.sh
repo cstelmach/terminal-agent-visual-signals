@@ -152,7 +152,7 @@ signal.alarm(0)' || return 1
     case "$operation" in
         state)
             priority=$(get_state_priority "$1") || return 1
-            now_ms=$(get_time_ms) || return 1
+            if [[ "${3:-}" =~ ^[0-9]+$ ]]; then now_ms="$3"; else now_ms=$(get_time_ms) || return 1; fi
             row="${TTY_SAFE} $1 ${priority} ${now_ms} $2"
             ;;
         colors) row="${TTY_SAFE} $1" ;;
@@ -164,15 +164,22 @@ signal.alarm(0)' || return 1
     fi
     mv -- "$tmp_file" "$db" || return 1
     tmp_file=""
+    # The row's time, for the caller (a state row only)
+    [[ "$operation" != state ]] || printf '%s\n' "$now_ms"
     return 0
 )
 
 # Serialize the full read/modify/rename; atomic rename alone loses concurrent TTY updates.
+# $3, optional: the row's time in milliseconds to keep (a timer restarted for a state that holds).
+# The row's time, read under the table's lock, is left in _TAVS_STATE_TIME_MS, so the hook's timer
+# restart writes the same time and never lengthens the state's grace period.
 write_session_state() {
     local state="$1"
     local timer_pid="${2:-}"
+    local time_ms="${3:-}" written
     [[ -n "$state" && "$state" != *[[:space:]]* && "$timer_pid" != *[[:space:]]* ]] || return 1
-    _tavs_update_session_table "$STATE_DB" state "$state" "$timer_pid" || return 1
+    written=$(_tavs_update_session_table "$STATE_DB" state "$state" "$timer_pid" "$time_ms") || return 1
+    _TAVS_STATE_TIME_MS="$written"
     [[ "$IDLE_DEBUG" == "1" ]] && echo "[$(date)] write_session_state: tty=$TTY_SAFE state=$state timer_pid='$timer_pid'" >> "$IDLE_DEBUG_LOG"
     return 0
 }
