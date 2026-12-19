@@ -260,10 +260,13 @@ shows the file's own minutes again. The session's end title shows no `{CACHE}`.
 is `1` (which full mode asks for, see the README), Claude Code writes its own title while it
 works, a spinner and the session's topic (`◐ Fix login`), about once a second. The tab then shows
 that title for the whole turn: TAVS still repaints `{CACHE}` at each minute and mark, but Claude
-Code's next write covers it within a second. Idle titles, dialog titles and the title at a turn's
-end are TAVS's either way, since Claude Code writes one static title there and TAVS paints after
-it. Seen live on Claude Code 2.1.352 (2026-12-19); a setting of `1` also drops Claude Code's
-generated session titles, which is why a setup can keep `0`.
+Code's next write covers it within a second. Outside a turn Claude Code writes one static title
+(`✳ <name>`) when a turn ends, a dialog opens, the session is renamed (`/rename`) or a turn is
+interrupted (Esc); the last two run no hook. TAVS paints after the first two, and its timer takes
+the tab back from the others within a minute while the cache is warm (seen: 29 s after a
+`/rename`, 6 s after an Esc). Once the cache is cold TAVS paints `❄️` and stops, so a later write
+of Claude Code's stays until the next hook. Seen live on Claude Code 2.1.352 (2026-12-19); a setting
+of `1` also drops Claude Code's generated session titles, which is why a setup can keep `0`.
 
 The token is empty without claude-statusband, for agents other than Claude Code, and for a file
 TAVS refuses: a symlink, another session's file, an unknown version, or a field that fails its
