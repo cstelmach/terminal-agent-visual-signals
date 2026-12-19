@@ -17,11 +17,12 @@
 #   person), auto (automation carries it on), final (the work is complete), or empty), written
 #
 # Public functions (no other TAVS module needed; Bash 3.2, builtins only):
-#   tavs_cache_load        - read the current session's file into _TAVS_CACHE_* (1 = none); from
-#                            a prompt on, the expiry is at least the prompt's time plus the ttl
-#   tavs_cache_mark_prompt [now] - the new prompt's mark for this TTY (the processing hook)
-#   tavs_cache_clear_prompt - drop the TTY's mark (the session's end)
-#   tavs_cache_eval <now>  - token, stage, minutes, coldness and next wake for unix time <now>
+#   tavs_cache_load        - read the current session's file and its prompt mark into _TAVS_CACHE_*
+#                            (1 = no file)
+#   tavs_cache_mark_prompt [now] - the new prompt's mark for this session (the processing hook)
+#   tavs_cache_clear_prompt - drop this session's mark (the session's end)
+#   tavs_cache_eval <now>  - token, stage, minutes, coldness and next wake for unix time <now>; from
+#                            a prompt on, the cache shows renewed (see _tavs_cache_mark_expiry)
 #   tavs_cache_color <stage> - the background colour of a stage (yellow, orange, red)
 #   tavs_signal_tokens <title state> - both title tokens from one read of the file, into
 #                            _TAVS_TOKEN_CACHE and _TAVS_TOKEN_CHECKPOINT (no subshell)
@@ -68,22 +69,25 @@ _tavs_cache_setting() {
     fi
 }
 
-# The TTY's prompt mark, "<session id> <unix time>" in the TAVS state folder (as its title files),
-# into _TAVS_CACHE_PROMPT_FILE; 1 without a TTY to name it by.
+# The session's prompt mark, "<unix time> <the file's expiry then, or ->", in the TAVS state folder
+# (as its title files), into _TAVS_CACHE_PROMPT_FILE: one file per session, so a session's end
+# never drops a newer session's mark on the same TTY (a /clear); 1 without a session id.
 _tavs_cache_prompt_file() {
     _TAVS_CACHE_PROMPT_FILE=""
-    [[ -n "${TTY_SAFE:-}" && "$TTY_SAFE" != */* ]] || return 1
-    _TAVS_CACHE_PROMPT_FILE="${_TAVS_TMP_DIR:-${TAVS_TMP_DIR:-/tmp/tavs}}/prompt.$TTY_SAFE"
+    [[ "${TAVS_SESSION_ID:-}" =~ $_TAVS_CACHE_SESSION_RE ]] || return 1
+    _TAVS_CACHE_PROMPT_FILE="${_TAVS_TMP_DIR:-${TAVS_TMP_DIR:-/tmp/tavs}}/prompt.$TAVS_SESSION_ID"
 }
 
 # The processing hook of a new prompt marks it (cache-keeper SPEC appendix P.11): the request renews
 # the cache, warm or cold, but the status line writes the renewed expiry only after the reply
-# begins, and may rewrite its file before that with the old one. Written whole by a rename.
+# begins, and may rewrite its file before that with the old one. The mark keeps the file's expiry
+# at the prompt. Written whole by a rename.
 tavs_cache_mark_prompt() {
-    local sid="${TAVS_SESSION_ID:-}" now="${1:-}"
-    [[ "$sid" =~ $_TAVS_CACHE_SESSION_RE ]] && _tavs_cache_prompt_file || return 0
+    local now="${1:-}" expires="-"
+    _tavs_cache_prompt_file || return 0
     [[ "$now" =~ $_TAVS_CACHE_NUMBER_RE ]] || now=$(date +%s)
-    { printf '%s %s\n' "$sid" "$now" > "$_TAVS_CACHE_PROMPT_FILE.$$" \
+    tavs_cache_load && expires="$_TAVS_CACHE_EXPIRES"
+    { printf '%s %s\n' "$now" "$expires" > "$_TAVS_CACHE_PROMPT_FILE.$$" \
         && mv -f "$_TAVS_CACHE_PROMPT_FILE.$$" "$_TAVS_CACHE_PROMPT_FILE"; } 2>/dev/null \
         || rm -f "$_TAVS_CACHE_PROMPT_FILE.$$" 2>/dev/null
     return 0
@@ -94,23 +98,25 @@ tavs_cache_clear_prompt() {
     return 0
 }
 
-# From a prompt of this session on, the loaded expiry is at least the prompt's time plus the ttl:
-# the title never shows the minutes from before the prompt, and takes the status line's renewed
-# expiry as soon as a file carries it (it can only be later). Another session's mark counts nothing.
-_tavs_cache_renewed() {
-    local mark_sid="" mark_at="" renewed
-    _tavs_cache_prompt_file && [[ -f "$_TAVS_CACHE_PROMPT_FILE" ]] || return 0
-    read -r mark_sid mark_at < "$_TAVS_CACHE_PROMPT_FILE" 2>/dev/null || true
-    [[ "$mark_sid" == "$1" && "$mark_at" =~ $_TAVS_CACHE_NUMBER_RE ]] || return 0
-    renewed=$(( 10#$mark_at + 3600 ))
-    [[ "$_TAVS_CACHE_TTL" == 5m ]] && renewed=$(( 10#$mark_at + 300 ))
-    (( renewed > _TAVS_CACHE_EXPIRES )) && _TAVS_CACHE_EXPIRES="$renewed"
+# The expiry at unix time $1, into _TAVS_CACHE_NOW_EXPIRES: from a prompt on (its mark) the cache
+# shows renewed, the prompt's time plus the ttl, while the file still has the expiry it had at the
+# prompt and for at most 5 minutes. Any other expiry ends it (the renewal, or 0 once the cache is
+# not warm), and a request that has not renewed the file within 5 minutes failed (review 12b).
+_tavs_cache_mark_expiry() {
+    local renewed
+    _TAVS_CACHE_NOW_EXPIRES="$_TAVS_CACHE_EXPIRES"
+    [[ -n "$_TAVS_CACHE_MARK_AT" && "$_TAVS_CACHE_MARK_EXPIRES" == "$_TAVS_CACHE_EXPIRES" ]] || return 0
+    (( $1 >= _TAVS_CACHE_MARK_AT && $1 - _TAVS_CACHE_MARK_AT < 300 )) || return 0
+    renewed=$(( _TAVS_CACHE_MARK_AT + 3600 ))
+    [[ "$_TAVS_CACHE_TTL" == 5m ]] && renewed=$(( _TAVS_CACHE_MARK_AT + 300 ))
+    (( renewed > _TAVS_CACHE_NOW_EXPIRES )) && _TAVS_CACHE_NOW_EXPIRES="$renewed"
     return 0
 }
 
 tavs_cache_load() {
     _TAVS_CACHE_EXPIRES="" _TAVS_CACHE_TTL="" _TAVS_CACHE_TOKENS=0
     _TAVS_CACHE_KEEP=0 _TAVS_CACHE_KEEP_TEXT="" _TAVS_CACHE_REST=0 _TAVS_CACHE_CHECKPOINT=""
+    _TAVS_CACHE_MARK_AT="" _TAVS_CACHE_MARK_EXPIRES=""
     local sid="${TAVS_SESSION_ID:-}"
     [[ "$sid" =~ $_TAVS_CACHE_SESSION_RE ]] || return 1
     local file="${TAVS_CACHE_SIGNAL_DIR:-$HOME/.cache/claude-statusband/signal}/$sid.env"
@@ -131,7 +137,14 @@ tavs_cache_load() {
         esac
     done < "$file"
     [[ "$version" == 1 && "$session" == "$sid" && -n "$_TAVS_CACHE_EXPIRES" && -n "$_TAVS_CACHE_TTL" ]] || return 1
-    _tavs_cache_renewed "$sid"
+    local at="" expires=""
+    if _tavs_cache_prompt_file && [[ -f "$_TAVS_CACHE_PROMPT_FILE" ]]; then
+        read -r at expires < "$_TAVS_CACHE_PROMPT_FILE" 2>/dev/null || true
+        if [[ "$at" =~ $_TAVS_CACHE_NUMBER_RE && "$expires" =~ $_TAVS_CACHE_NUMBER_RE ]]; then
+            _TAVS_CACHE_MARK_AT=$((10#$at)) _TAVS_CACHE_MARK_EXPIRES=$((10#$expires))
+        fi
+    fi
+    return 0
 }
 
 # From the loaded file at unix time $1:
@@ -157,7 +170,8 @@ tavs_cache_eval() {
             _TAVS_CHECKPOINT_HOLDS=1
             [[ "${ENABLE_CHECKPOINT_TINT:-true}" == "true" ]] && _TAVS_CHECKPOINT_TINT="$_TAVS_CACHE_CHECKPOINT" ;;
     esac
-    left=$(( _TAVS_CACHE_EXPIRES - now ))
+    _tavs_cache_mark_expiry "$now"
+    left=$(( _TAVS_CACHE_NOW_EXPIRES - now ))
     if (( left <= 0 )); then
         _TAVS_CACHE_COLD=1 _TAVS_CACHE_TOKEN="❄️"
         return 0

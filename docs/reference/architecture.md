@@ -1,7 +1,7 @@
 # Architecture
 
 Last Updated: 2026-12-19 (Europe/Vienna)
-Version: 1.24
+Version: 1.25
 
 ## Lock definition transactions
 
@@ -519,8 +519,9 @@ Reads the session's prompt cache signal file, which the claude-statusband status
 when a field changes, and derives the `{CACHE}` title token and the cache tint's stage from it
 (file format and functions: [API reference](../API_REFERENCE.md#prompt-cache-signal)):
 - `tavs_cache_load()` / `tavs_cache_eval()` - Read the file by the hook's session id; minutes
-  left, cold, token, stage. From a new prompt on, the expiry is at least the prompt's time plus
-  the ttl (`tavs_cache_mark_prompt()`, the TTY's `prompt.<tty>` file in the state folder)
+  left, cold, token, stage. From a new prompt on, the cache shows renewed while the file keeps
+  the expiry it had then, for at most 5 minutes (`tavs_cache_mark_prompt()`, the session's
+  `prompt.<session id>` file in the state folder)
 - `tavs_signal_tokens()` - `{CACHE}` (`🔋55m`, `🪫15m`, `❄️`, or a keep-alive's own text) and
   `{CHECKPOINT}` for `compose_title()`, from one read of the file; empty without a usable file
 - `tavs_cache_color()` - The tint's colour of a stage in the resolved mode
@@ -530,8 +531,8 @@ when a field changes, and derives the `{CACHE}` title token and the cache tint's
 **The cache phase.** Claude Code runs no status line while a permission prompt or a question is
 open, and a TAVS background process can paint only until the next hook (the managed helper
 refuses an older delivery as stale). So every hook restarts the prompt cache's clock for the state
-it leaves (`_tavs_cache_restart`: `kill_idle_timer`, `cleanup_stale_timers`, then a new worker
-with the hook's delivery), and `{CACHE}` stays current in every state:
+it leaves (`_tavs_cache_restart`: `_tavs_timers_supersede`, then a new worker with the hook's
+delivery), and `{CACHE}` stays current in every state:
 - after the idle stages (base `reset`), from the permission hook (base `permission` or
   `question`) and at a session's start (base `reset`) it repaints the title and the tint when the
   minute or the stage changes, and ends at cold after painting the base state's own background and
@@ -539,22 +540,34 @@ with the hook's delivery), and `{CACHE}` stays current in every state:
 - during a turn (base `processing`, `subagent`, `compacting`, or `tool_error`, whose title
   follows the restoration to processing or subagent) it repaints only the title, paints no
   background, and stays on past cold, to take the file the turn's next request brings; it starts
-  whenever the session has a signal file (a session without claude-statusband gets no timer), from
-  the hook's own title, and paints at the first change
-- a hook refused by the grace period (`should_change_state`) restarts it for the state that
-  holds, keeping that state's row time (`write_session_state`'s third argument), so a restart
-  never lengthens a grace period
+  whenever the session has a signal file (a session without claude-statusband gets no timer) and
+  TAVS titles the state (enabled, and not processing under `skip-processing`), from the hook's own
+  title; it paints at the first change of a token, and once at its first tick (the hook's render
+  may have failed)
+- a restart writes the row time the hook's `record_state` took (`write_session_state` keeps it in
+  `_TAVS_STATE_TIME_MS`), so it never lengthens a grace period; a hook refused by the grace period
+  (`should_change_state`), and a subagent's stop while others run, restart it for the state the
+  row holds, with that state's time (`_tavs_cache_restart_held`)
 - from a new prompt on, the title never shows the minutes from before it: the processing hook of
-  `new-prompt` marks the prompt, and the loaded expiry is at least the prompt's time plus the ttl
-  until the status line's file carries the renewed one, taken within a tick (15 s at most)
+  `new-prompt` writes the session's `prompt.<session id>` mark with the file's expiry at that
+  moment, and while the file still has that expiry, for at most 5 minutes, the cache shows renewed
+  (the prompt's time plus the ttl). A renewal, or `expires=0`, ends it at once (taken within a
+  tick, 15 s at most); a request that has not renewed the file within 5 minutes failed
 - each sleep is at most `TAVS_CACHE_TICK` (15 s), so after a wake from sleep the next look comes
   within a tick
 
-Every worker a hook starts is listed with its start time in the TTY's `timers.<tty>` file;
-`cleanup_stale_timers` (at every restart, at `complete` and at the session's end) ends the ones
-the state table lost, a race of two hooks for example, leaving a PID the system gave to another
-process alone. A worker is a subshell with its hook's command line, so no process pattern finds
-it. The session's end ends every timer and drops the prompt mark; its title shows no `{CACHE}`.
+Every worker a hook starts is listed with its start time in the TTY's `timers.<tty>` file. A hook
+ends the timers it supersedes only after the managed helper accepted its own render (or, with
+nothing queued, its context): that is the helper's word that no newer hook owns the terminal, so
+every timer listed before that check is an older hook's (`_tavs_timers_supersede`, at every
+restart, at `complete` and `idle`, and at the session's end). A hook already stale ends nothing
+and starts nothing, so of two racing hooks the older never ends the newer one's timer.
+`cleanup_stale_timers` renames the list before it reads it (a timer listed meanwhile goes into a
+new list), keeps the running timers listed after the check, ends only a process that still has
+its listed start time (a PID the system gave to another process is left alone), and trusts the
+list only in a private state folder. A worker is a subshell with its hook's command line, so no
+process pattern finds it. The session's end ends every timer it supersedes and drops its own
+prompt mark (not a newer session's after a `/clear`); its title shows no `{CACHE}`.
 
 The tint applies to a 1-hour cache of at least `TAVS_CACHE_TINT_MIN_TOKENS` (150000) tokens:
 yellow at 30 minutes left, orange at 20, red at 10. Over a permission prompt only red paints;

@@ -252,8 +252,9 @@ the next hook, in every state: it repaints when the minute changes (see the
 permission prompt or a question is open, when Claude Code runs no status line at all, and during a
 long turn (a slow tool or a subagent), when no hook runs. From a new prompt on the token shows the
 cache as the request renews it (`🔋60m` for a 1-hour cache), never the minutes from before the
-prompt, until the status line's file carries the renewed expiry. The session's end title shows no
-`{CACHE}`.
+prompt, until the status line's file carries a new expiry: the renewed one, or `0` when the cache
+is not warm. A request that has not renewed the file within 5 minutes failed, and the token then
+shows the file's own minutes again. The session's end title shows no `{CACHE}`.
 
 The token is empty without claude-statusband, for agents other than Claude Code, and for a file
 TAVS refuses: a symlink, another session's file, an unknown version, or a field that fails its

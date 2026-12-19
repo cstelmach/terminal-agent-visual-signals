@@ -145,22 +145,42 @@ _eval() {
     [ "$output" = "w|q|a|" ]
 }
 
-@test "from a prompt on the expiry is at least the prompt's time plus the ttl, warm or cold (cache-keeper SPEC appendix P.11)" {
+# token|stage|wait|cold at unix time $1, as _eval, after the prompt mark functions ran: $2 is run first
+_eval_at() {
+    /bin/bash -c 'source "$1"; eval "$3"; tavs_cache_load || { echo none; exit 0; }; tavs_cache_eval "$2"
+        printf "%s|%s|%s|%s\n" "$_TAVS_CACHE_TOKEN" "$_TAVS_CACHE_STAGE" "$_TAVS_CACHE_WAIT" "$_TAVS_CACHE_COLD"' \
+        _ "$REPO_ROOT/src/core/cache-signal.sh" "$1" "${2:-:}"
+}
+
+@test "from a prompt on the cache shows renewed until the file's expiry changes or 5 minutes pass (cache-keeper SPEC appendix P.11, review 12b)" {
     export _TAVS_TMP_DIR="$BATS_TEST_TMPDIR/state" TTY_SAFE="_dev_ttys999"
     mkdir -p "$_TAVS_TMP_DIR"
     _signal 600
-    run _eval; [ "$output" = "🪫10m|red|15|0" ]
-    # The prompt's mark: this session, the prompt's unix time
-    printf '%s %s\n' "$TAVS_SESSION_ID" "$NOW" > "$_TAVS_TMP_DIR/prompt.$TTY_SAFE"
-    run _eval; [ "$output" = "🔋60m||15|0" ]
-    _signal "$(( -NOW ))"
-    run _eval; [ "$output" = "🔋60m||15|0" ]
+    run _eval_at "$NOW"; [ "$output" = "🪫10m|red|15|0" ]
+    # The prompt's mark keeps the file's expiry at the prompt: renewed while the file still has it
+    run _eval_at "$NOW" "tavs_cache_mark_prompt $NOW"; [ "$output" = "🔋60m||15|0" ]
+    _signal 600 1h 200000 0 "" 1
+    run _eval_at "$((NOW + 60))"; [ "$output" = "🔋59m||15|0" ]
+    # Any other expiry ends the mark: a renewal, or 0 (the cache not warm)
     _signal 3700
-    run _eval; [ "$output" = "🔋62m||15|0" ]
+    run _eval_at "$NOW"; [ "$output" = "🔋62m||15|0" ]
+    _signal "$(( -NOW ))"
+    run _eval_at "$NOW"; [ "$output" = "❄️||15|1" ]
+    # A cold prompt shows renewed too, and only for 5 minutes without a renewal (a failed request)
+    run _eval_at "$((NOW + 240))" "tavs_cache_mark_prompt $NOW"; [ "$output" = "🔋56m||15|0" ]
+    run _eval_at "$((NOW + 300))"; [ "$output" = "❄️||15|1" ]
     _signal 120 5m
-    run _eval; [ "$output" = "🪫5m||15|0" ]
-    # Another session's prompt (a /clear) counts for nothing
-    printf '%s %s\n' "0a1b2c3d-0000-4000-8000-000000000002" "$NOW" > "$_TAVS_TMP_DIR/prompt.$TTY_SAFE"
+    run _eval_at "$NOW" "tavs_cache_mark_prompt $NOW"; [ "$output" = "🪫5m||15|0" ]
+}
+
+@test "a session's end drops only its own prompt mark, not a newer session's after a /clear (review 12b)" {
+    export _TAVS_TMP_DIR="$BATS_TEST_TMPDIR/state" TTY_SAFE="_dev_ttys999"
+    mkdir -p "$_TAVS_TMP_DIR"
+    local old="0a1b2c3d-0000-4000-8000-000000000002"
     _signal 600
-    run _eval; [ "$output" = "🪫10m|red|15|0" ]
+    run _eval_at "$NOW" "tavs_cache_mark_prompt $NOW; TAVS_SESSION_ID=$old tavs_cache_clear_prompt"
+    [ "$output" = "🔋60m||15|0" ]
+    # Another session's mark counts for nothing
+    run _eval_at "$NOW" "TAVS_SESSION_ID=$old tavs_cache_mark_prompt $NOW; tavs_cache_clear_prompt"
+    [ "$output" = "🪫10m|red|15|0" ]
 }

@@ -37,12 +37,19 @@ case "$1" in
         payload=$(cat) sid="" re='"session_id":"([^"]*)"'
         [[ "$payload" =~ $re ]] && sid="${BASH_REMATCH[1]}"
         printf 'TAVS_SESSION_ID\0%s\0TAVS_ORGANIZER_CONTEXT\0%s\0TAVS_ORGANIZER_INTAKE\0%s\0' "$sid" fixture-context 1 ;;
-    --organizer-observe|--managed-check-context) exit 0 ;;
+    --organizer-observe) exit 0 ;;
+    # A newer delivery owns the terminal (fixture-stale): the context check refuses, as renders do
+    --managed-check-context) [[ -f "$TAVS_RUNTIME_DIR/fixture-stale" ]] && exit 3; exit 0 ;;
     --managed-render)
         fields=()
         while IFS= read -r -d '' value; do fields+=("$value"); done
         [[ "${#fields[@]}" == 23 ]] || exit 1
         [[ -f "$TAVS_RUNTIME_DIR/fixture-stale" ]] && exit 3
+        # register: another hook lists its timer while this render is checked
+        if [[ -f "$TAVS_RUNTIME_DIR/fixture-register" ]]; then
+            cat "$TAVS_RUNTIME_DIR/fixture-register" >> "$TAVS_TMP_DIR/timers.${4//\//_}"
+            rm -f "$TAVS_RUNTIME_DIR/fixture-register"
+        fi
         printf '%s|%s\n' "${fields[0]}" "${fields[19]}" >> "$TAVS_RUNTIME_DIR/attempts"
         [[ -f "$TAVS_RUNTIME_DIR/fixture-fail" ]] && exit 1
         # fail-once: this render fails, and the file it names (if any) becomes the signal file
@@ -102,8 +109,9 @@ _timer_pid() {
 
 # A script that loads TAVS as a hook does and runs one action: idle (the idle worker), permission
 # or reset (the hook's cache start), permission-pending (the hook's own render still queued when the
-# cache starts), lock (lock_tavs_title), or kill (a later hook's kill_idle_timer). FIXTURE_STAGE sets
-# the one idle stage's seconds, FIXTURE_PERMISSION overrides ENABLE_PERMISSION.
+# cache starts), lock (lock_tavs_title), or kill (a later hook that starts no timer: it ends the ones
+# it supersedes). FIXTURE_STAGE sets the one idle stage's seconds, FIXTURE_PERMISSION overrides
+# ENABLE_PERMISSION.
 _write_script() {
     cat > "$1" <<'SCRIPT'
 #!/bin/bash
@@ -130,13 +138,14 @@ TAVS_TITLE_FORMAT='{FACE} {CACHE} {CHECKPOINT} {BASE}'
 UNIFIED_CHECK_INTERVAL=0.2 UNIFIED_STAGE_DURATIONS=(${FIXTURE_STAGE:-1}) UNIFIED_STAGE_COLORS=(reset) TAVS_CACHE_TICK=1
 [[ -n "${FIXTURE_PERMISSION:-}" ]] && ENABLE_PERMISSION="$FIXTURE_PERMISSION"
 case "$4" in
-    idle) _tavs_organizer_begin complete; unified_timer_worker "$TTY_DEVICE" ;;
+    # As trigger.sh lists every timer it starts (this script's process is the worker)
+    idle) _tavs_organizer_begin complete; _tavs_timer_register $$; unified_timer_worker "$TTY_DEVICE" ;;
     permission|reset) _tavs_organizer_begin "$4"; record_state "$4"; _tavs_cache_start "$4" ;;
     permission-pending)
         _tavs_organizer_begin permission; record_state permission
         _tavs_render_begin; _tavs_render_queue title "hook"; _tavs_cache_start permission ;;
     lock) lock_tavs_title ;;
-    kill) kill_idle_timer ;;
+    kill) _tavs_organizer_begin processing; _tavs_cache_restart "" ;;
     # orphan: a timer started and then lost from the state table, as a race of two hooks leaves one
     orphan)
         _tavs_organizer_begin processing; record_state processing; _tavs_cache_start processing
@@ -176,6 +185,15 @@ _gone() { ! kill -0 "$1" 2>/dev/null; }
 # command (`! grep`) that is not its last line.
 _absent() { ! grep -q -- "$1" "${2:-/dev/stdin}"; }
 _rendered() { [[ -f "$RUNTIME_DIR/renders" ]] && grep -q -- "$1" "$RUNTIME_DIR/renders"; }
+# The TTY's timers list, its state row ("state time pid"), and a row time set by hand.
+_list() { printf '%s' "$TAVS_TMP_DIR/timers.${TTY_FILE//\//_}"; }
+_row() { awk -v t="${TTY_FILE//\//_}" '$1 == t { print $2, $4, $5 }' "$TAVS_TMP_DIR/state" | tail -1; }
+_row_time() {
+    awk -v t="${TTY_FILE//\//_}" -v ms="$1" '$1 == t { $4 = ms } { print }' "$TAVS_TMP_DIR/state" > "$TEST_HOME/state.new"
+    mv "$TEST_HOME/state.new" "$TAVS_TMP_DIR/state"
+}
+# A list line for a running process: its pid and its start time, as _tavs_timer_register writes it.
+_entry() { printf '%s %s\n' "$1" "$(ps -o lstart= -p "$1" | sed 's/^ *//; s/ *$//')"; }
 
 # Runs a hook as Claude Code does: the Claude adapter (its argument filter, then core trigger.sh)
 # with the hook's JSON on stdin.
@@ -529,12 +547,6 @@ PY
     _until 30 _gone "$pid"
 }
 
-# A user.conf as _checkpoint_title_conf's, with a grace period no test outlasts.
-_long_grace_conf() {
-    _checkpoint_title_conf
-    printf '%s\n' 'STATE_GRACE_PERIOD_MS=600000' >> "$TEST_HOME/.tavs/user.conf"
-}
-
 @test "a processing hook keeps {CACHE} current through a long turn: the title follows the minutes, the background stays (P.11)" {
     _checkpoint_title_conf
     _signal 62
@@ -567,19 +579,154 @@ _long_grace_conf() {
     _until 30 _gone "$last"
 }
 
-@test "a hook the grace period refuses still restarts the timer for the state that holds (P.11)" {
-    _long_grace_conf
+@test "a hook the grace period refuses restarts the timer for the state that holds, with its time; a stale one ends nothing (P.11, review 12b)" {
+    _checkpoint_title_conf
+    _signal 1200
+    _trigger processing
+    local pid next future
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]]
+    # A row time ahead of now: every lower state is refused for certain
+    future=$(( $(date +%s) * 1000 + 600000 ))
+    _row_time "$future"
+    # A refused hook that a newer one superseded already ends nothing and writes nothing
+    touch "$RUNTIME_DIR/fixture-stale"
+    _trigger subagent-start
+    sleep 0.5
+    kill -0 "$pid"
+    [ "$(_row)" = "processing $future $pid" ]
+    rm -f "$RUNTIME_DIR/fixture-stale"
+    _trigger subagent-start
+    next=$(_timer_pid)
+    [[ -n "$next" && "$next" != "$pid" ]]
+    kill -0 "$next"
+    [ "$(_row)" = "processing $future $next" ]
+    _until 30 _gone "$pid"
+    _run kill
+    _until 30 _gone "$next"
+}
+
+@test "a hook that is stale already ends no timer and starts none; the next current hook ends it (review 12b)" {
+    _checkpoint_title_conf
     _signal 1200
     _trigger processing
     local pid next
     pid=$(_timer_pid)
     [[ -n "$pid" ]]
+    touch "$RUNTIME_DIR/fixture-stale"
+    _trigger processing
+    sleep 0.5
     kill -0 "$pid"
-    _trigger subagent-start
+    [ "$(wc -l < "$(_list)" | tr -d ' ')" = 1 ]
+    rm -f "$RUNTIME_DIR/fixture-stale"
+    _trigger processing
     next=$(_timer_pid)
-    [[ -n "$next" ]]
-    [[ "$next" != "$pid" ]]
-    kill -0 "$next"
+    [[ -n "$next" && "$next" != "$pid" ]]
+    _until 30 _gone "$pid"
+    _run kill
+    _until 30 _gone "$next"
+}
+
+@test "a timer listed while a hook's render is checked stays running and listed (review 12b)" {
+    _checkpoint_title_conf
+    _signal 1200
+    TTY_FILE=$(mktemp "$TEST_HOME/tty.XXXXXX")
+    sleep 60 3>&- &
+    local other=$! pid
+    _entry "$other" > "$RUNTIME_DIR/fixture-register"
+    _trigger processing
+    pid=$(_timer_pid)
+    sleep 0.5
+    kill -0 "$other"
+    grep -q "^$other " "$(_list)"
+    kill "$other"
+    _run kill
+    _until 30 _gone "$pid"
+}
+
+@test "a listed process is ended only when its start time matches and the list is private (review 12b)" {
+    _checkpoint_title_conf
+    _signal 1200
+    TTY_FILE=$(mktemp "$TEST_HOME/tty.XXXXXX")
+    local other pid
+    # The system gave a listed timer's pid to another process (the row names it too)
+    sleep 60 3>&- &
+    other=$!
+    printf '%s %s\n' "$other" "Thu Jan  1 00:00:00 2026" > "$(_list)"
+    printf '%s processing 30 0 %s\n' "${TTY_FILE//\//_}" "$other" > "$TAVS_TMP_DIR/state"
+    _trigger processing
+    sleep 0.5
+    kill -0 "$other"
+    # A list another user could write names a process to end, with its start time
+    { _entry "$other"; grep -v "^$other " "$(_list)"; } > "$TEST_HOME/list.new"
+    mv "$TEST_HOME/list.new" "$(_list)"
+    chmod 666 "$(_list)"
+    _trigger processing
+    sleep 0.5
+    kill -0 "$other"
+    # The same list made private: every timer it names is one this hook supersedes
+    chmod 600 "$(_list)"
+    _trigger processing
+    _until 30 _gone "$other"
+    pid=$(_timer_pid)
+    [ "$(awk '{ print $1 }' "$(_list)")" = "$pid" ]
+    _run kill
+    _until 30 _gone "$pid"
+}
+
+@test "a turn's timer whose render failed still never paints a background (review 12b)" {
+    _checkpoint_title_conf
+    _signal 1200
+    TAVS_CACHE_TICK=1 _trigger processing
+    local pid
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]]
+    rm -f "$RUNTIME_DIR/renders"
+    touch "$RUNTIME_DIR/fixture-fail-once"
+    _signal 900
+    _until 40 _rendered '🪫15m'
+    sleep 1.5
+    cat "$RUNTIME_DIR/renders"
+    _absent '^reset|' "$RUNTIME_DIR/renders"
+    _run kill
+    _until 30 _gone "$pid"
+}
+
+@test "a turn's timer repaints its title at its first tick when the hook's own render failed (review 12b)" {
+    _checkpoint_title_conf
+    _signal 1200
+    touch "$RUNTIME_DIR/fixture-fail-once"
+    TAVS_CACHE_TICK=1 _trigger processing
+    local pid
+    pid=$(_timer_pid)
+    [[ -n "$pid" ]]
+    _until 30 _rendered '🪫20m'
+    _run kill
+    _until 30 _gone "$pid"
+}
+
+@test "in skip-processing mode a tool error starts no timer, as processing starts none (review 12b)" {
+    printf '%s\n' 'TAVS_TITLE_MODE="skip-processing"' 'TAVS_TITLE_PRESET="none"' \
+        'TAVS_TITLE_FORMAT="{FACE} {CACHE} {BASE}"' 'TAVS_IDENTITY_MODE="off"' > "$TEST_HOME/.tavs/user.conf"
+    _signal 1200
+    _trigger tool_error
+    [ -z "$(_timer_pid)" ]
+}
+
+@test "a subagent's stop while others run keeps the row's state and time: an open dialog's clock goes on (review 12b)" {
+    _checkpoint_title_conf
+    _signal 1200
+    _trigger subagent-start
+    _trigger subagent-start
+    _trigger permission
+    local pid row next
+    pid=$(_timer_pid)
+    row=$(_row)
+    [[ -n "$pid" && "$row" == "permission "* ]]
+    _trigger subagent-stop
+    next=$(_timer_pid)
+    [[ -n "$next" && "$next" != "$pid" ]]
+    [ "$(_row)" = "${row% *} $next" ]
     _until 30 _gone "$pid"
     _run kill
     _until 30 _gone "$next"
@@ -614,7 +761,8 @@ _long_grace_conf() {
     [[ -n "$pid" ]]
     _until 30 _rendered '🔋60m'
     # Rewritten before the request's reply (another field changed), still with the old expiry
-    _signal 600 200000 0 "" 1
+    awk '{ sub(/^rest=0$/, "rest=1"); print }' "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env" > "$TEST_HOME/rest.env"
+    mv "$TEST_HOME/rest.env" "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"
     sleep 2.5
     _signal 3700
     _until 40 _rendered '🔋62m'
@@ -647,7 +795,7 @@ _long_grace_conf() {
     _absent '🪫' "$RUNTIME_DIR/renders"
 }
 
-@test "a vanished signal clears its tokens from the title as well as the tint (R26)" {
+@test "a vanished signal clears its tokens from the title as well as the tint, trying again after a failure (R26, review 12b)" {
     _signal 120
     _run reset
     local pid
@@ -655,6 +803,8 @@ _long_grace_conf() {
     [[ -n "$pid" ]]
     _colors
     _until 50 _rendered "^$red|.*🪫2m"
+    # Its first clearing render fails: the worker tries again (review 12b)
+    touch "$RUNTIME_DIR/fixture-fail-once"
     rm -f "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"
     _until 50 _gone "$pid"
     cat "$RUNTIME_DIR/renders"
