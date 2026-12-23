@@ -778,6 +778,17 @@ PY
     done
 }
 
+@test "a folder right below the home folder shows as ~/name, without a backslash (bash 3.2)" {
+    _checkpoint_title_conf
+    # The home folder without the double slash mktemp leaves, as $PWD spells it
+    TEST_HOME=$(cd "$TEST_HOME" && pwd)
+    mkdir -p "$TEST_HOME/.dotfolder"
+    cd "$TEST_HOME/.dotfolder"
+    _trigger processing new-prompt
+    _until 20 _rendered ' ~/.dotfolder$'
+    _run kill
+}
+
 @test "a timer listed before a hook whose render failed keeps running: an unchecked hook ends nothing (review 12b, delta I1)" {
     _checkpoint_title_conf
     _signal 1200

@@ -211,9 +211,10 @@ sanitize_for_terminal() {
 }
 
 get_short_cwd() {
-    local cwd
+    # The tilde from a variable: bash 3.2 and zsh keep the backslash of a quoted \~
+    local cwd tilde='~'
     cwd=$(sanitize_for_terminal "$PWD")
-    cwd="${cwd/#$HOME/\~}"
+    cwd="${cwd/#$HOME/$tilde}"
 
     # Count slashes
     local tmp="${cwd//[!\/]/}"

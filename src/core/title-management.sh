@@ -189,7 +189,8 @@ get_fallback_title() {
     if [[ "${TAVS_TITLE_SHOW_PATH:-true}" == "true" ]]; then
         path_part=$(get_short_cwd 2>/dev/null) || {
             # Fallback: manual path shortening with sanitization
-            local fallback_path="${PWD/#$HOME/\~}"
+            local tilde='~'
+            local fallback_path="${PWD/#$HOME/$tilde}"
             if type sanitize_for_terminal &>/dev/null; then
                 path_part=$(sanitize_for_terminal "$fallback_path")
             else
