@@ -768,16 +768,23 @@ PY
     _run kill
 }
 
-@test "a turn that ends without a Stop (Esc, an API error) leaves the working state" {
+@test "a turn that ends without a Stop (Esc, an API error) leaves the working state, also right after a tool" {
     local file event command
     for file in hooks/hooks.json src/agents/claude/hooks.json; do
-        for event in Stop Interrupt StopFailure; do
+        for event in Interrupt StopFailure; do
             command=$(jq -r --arg e "$event" '.hooks[$e][0].hooks[0].command // empty' "$REPO_ROOT/$file")
-            [[ "${command##*trigger.sh }" == complete ]] || { echo "$file: $event runs '$command'"; return 1; }
+            [[ "${command##*trigger.sh }" == "complete interrupted" ]] || { echo "$file: $event runs '$command'"; return 1; }
         done
     done
+    _checkpoint_title_conf
+    _trigger processing
+    # The grace period protects a working state for 0.4 s; a time ahead of now keeps it inside
+    _row_time "$(( ($(date +%s) + 60) * 1000 ))"
+    _trigger complete interrupted
+    _until 30 _rendered '🟩 🟩'
+    _until 30 eval '[[ "$(_row)" == "complete "* ]]'
+    _run kill
 }
-
 @test "a folder right below the home folder shows as ~/name, without a backslash (bash 3.2)" {
     _checkpoint_title_conf
     # The home folder without the double slash mktemp leaves, as $PWD spells it

@@ -103,7 +103,7 @@ debug_log_invocation "$@"
 if [[ "$1" == subagent-stop ]] && (( $(get_subagent_count) <= 1 )) && read_session_state; then
     case "$SESSION_STATE" in
         processing|subagent|compacting|tool_error) ;;
-        *) reset_subagent_count; exit 0 ;;
+        *) decrement_subagent_count >/dev/null; exit 0 ;;
     esac
 fi
 
@@ -273,7 +273,8 @@ case "$STATE" in
         ;;
 
     complete)
-        should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
+        # Esc and an API error end the turn for good: no later hook would repeat a refused change
+        [[ "${2:-}" == interrupted ]] || should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
         reset_subagent_count  # Reset subagent tracking on complete
 
         if [[ "$ENABLE_COMPLETE" == "true" ]]; then

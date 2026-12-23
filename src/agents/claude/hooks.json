@@ -79,7 +79,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh complete",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh complete interrupted",
             "async": true,
             "timeout": 10
           }
@@ -91,7 +91,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh complete",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh complete interrupted",
             "async": true,
             "timeout": 10
           }
