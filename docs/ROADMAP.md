@@ -11,8 +11,8 @@ measurements: `/Volumes/external/agent-data/reports/2026-12-23/tavs-board-discov
 | Order | Piece | Where | State |
 |---|---|---|---|
 | 1 | True states: resting sessions no longer show as working | branch `fix/true-states` | built, in review |
-| 2 | [Aligned titles](specs/aligned-titles_2026-12-23/SPEC.md) | own specex chain | spec written |
-| 2 | [Session board in the menu bar](specs/session-board_2026-12-23/SPEC.md) | own specex chain, beside the titles | spec written |
+| 2 | [Aligned titles](specs/aligned-titles_2026-12-23/SPEC.md) | own specex chain | spec reviewed, ready to start |
+| 2 | [Session board in the menu bar](specs/session-board_2026-12-23/SPEC.md) | own specex chain, beside the titles | spec reviewed, ready to start |
 | 3 | Attention: waiting time, jump to the next, finished but not seen, a state for background work after a turn, notifications only when you are elsewhere | spec to be written | next |
 | 4 | Breaks and study: a break after X hours of work, pomodoro, a study set or a small task while agents work | spec to be written | after 3 |
 | 5 | Other agents: Codex CLI with real hooks, the Codex app, Gemini, on the same board and titles | spec to be written | after 4 |
