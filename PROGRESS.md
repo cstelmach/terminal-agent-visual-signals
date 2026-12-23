@@ -1,5 +1,9 @@
 # Progress Log — TAVS Hard Lock
 
+> **Newest entry, start here:** [Checkpoint Summary 2026-12-23: a board you can trust](#checkpoint-summary-2026-12-23-a-board-you-can-trust)
+> at the end of this file. The plan for that work is the table "Now" in [docs/ROADMAP.md](docs/ROADMAP.md);
+> PLAN.md and the header below belong to the finished hard lock of July 2026.
+
 **Spec:** /Users/cs/.claude/plans/i-had-following-thoughts-reflective-naur.md
 **Plan:** /Users/cs/local/code/apps/terminal-agent-visual-signals/PLAN.md
 **Status:** Phase 0 in progress
@@ -379,3 +383,169 @@ or change running sessions.
 
 Deferred todo:
 `/Users/cs/local/code/apps/terminal-agent-visual-signals/docs/todo/tPC17_20261003_gate-focus-restriction-hardening-after-reversible-testing.md`.
+
+
+## Checkpoint Summary 2026-12-23: a board you can trust
+
+One lead session: discovery, questions to the person, a state fix, two specs. The person's goal is a list of
+about 30 session titles that is true, uniform and aligned, then one place that shows who needs them.
+
+### Where things stand
+
+| Piece | Branch | State |
+|---|---|---|
+| State fix (7 commits) | `fix/true-states`, worktree `/Volumes/external/agent-data/worktrees/git/terminal-agent-visual-signals/true-states` | built, two reviews passed, **not merged, not synced** |
+| Specs for aligned titles and the menu bar board, roadmap, sample records | `docs/board-specs` (checked out in the main folder) | reviewed, **not merged** |
+| The two specex chains | worktrees `aligned-titles` and `session-board` | not created; they need both merges first |
+
+`main` equals `origin/main` (`662125c`). Nothing was pushed, and no live file was changed: plugin copies,
+`~/.tavs`, the Ghostty config and `/Applications/TAVS.app` are as before. The two branches merge without a
+conflict (`git merge-tree`).
+
+### What was done
+
+1. **Discovery** with eight readers and one checker who tried to refute them. The reports are listed below.
+2. **Root cause of the wrong colours.** 25 of 30 live sessions said `processing`, 5 were busy. Claude Code
+   fires `SubagentStop` for its own internal agents (the session recap 180 s after a turn, a mod's fork) with
+   no start before it, and TAVS read that as "back to work". Details: `docs/BUG_REFERENCE.md` on the branch.
+3. **The state fix**, test first, one commit per defect: the guard for a stop while no turn runs; routes for
+   `Interrupt` and `StopFailure`; the backslash before the tilde; Python helpers that ignore `PYTHONPATH`;
+   `tavs sync` by rename instead of overwriting scripts that hooks are reading.
+4. **Two rounds of questions and one single one**; every answer is a decision row in the specs.
+5. **Two specs** plus 22 made-up record files as the shared contract, reviewed (4 critical findings, all
+   accepted) and rewritten.
+
+### Test status
+
+| Part | Result on the branch | When |
+|---|---|---|
+| The five new tests | pass; each fails without its fix | per commit |
+| `cache-worker` (42 tests) | 40 pass; 2 fail, and fail alone on the old code in the same way | 19:59, load 72 |
+| `hook-observations`, `counter-integrity`, `idle-worker-mute`, `managed-background`, `background-intent`, `helper-selection`, `cmd-sync` | all 116 pass | 20:00 to 20:24 |
+| `tests/unit/test_portable_helper.py` | 8 of 33 fail, 7 of them on the old code too, by the 100 ms write limit; the eighth passes when repeated and never runs the changed line | 20:32, load 240 |
+| `tests/test_title.py` | no result: every test ran into the harness's 5 s limit | 20:30, load 240 |
+| `cmd-lock`, `shellrc`, `cache-signal`, the other Python tests, the Swift suite | **not run** on the final code | |
+
+The Swift sources are unchanged on the branch. What no reviewer has seen: commit `a9b711b` (`tavs sync` by rename),
+which came after both reviews, and versions 1.1 and 1.2 of the two specs, which answer the spec review.
+
+### Next steps, in this order
+
+1. **Finish the check of the fix.** Look at `uptime` first. With a load below about 45, run in the background
+   `/bin/bash /Volumes/external/agent-data/scratch/tavs/true-states/verify.sh`. It runs only the parts that are still
+   open, one after another, compares with the old code in the main folder (so run it **before** the merge), waits
+   up to 2.5 hours for a calm Mac and cleans up after itself. Results: `verify/summary.txt` beside it. Go on when no
+   test fails on the branch that passes on the old code.
+2. **Merge both branches** (the person approved "fix, review, roll out" on 2026-12-23):
+   ```bash
+   cd /Users/cs/local/code/apps/terminal-agent-visual-signals
+   git switch main
+   git merge --no-ff docs/board-specs -m "Merge branch 'docs/board-specs': specs for aligned titles and the session board"
+   git merge --no-ff fix/true-states -m "Merge branch 'fix/true-states': resting sessions no longer show as working"
+   ```
+   Keep the branches. Pushing publishes: the repository is public. Look at the diff for real names first.
+3. **Roll out:** let a reviewer read `a9b711b` first, since it is the tool of the rollout. Note the synced commit (`662125c` is what the copies of all five accounts hold now, compared file by file), then `./tavs sync` from
+   `main`. Way back: `git switch --detach 662125c`, `./tavs sync`, `git switch main`.
+4. **Prove it live.** Before the rollout 12 of 35 sessions were wrong (20:20). Rows that are wrong stay wrong
+   until their session's next hook, so compare again after some of them had a turn and 4 minutes of rest:
+   `python3 -I /Volumes/external/agent-data/scratch/tavs/true-states/compare-states.py` (read-only, 20 s).
+5. **Tell the person:** Esc and API errors work in a running session only after `/reload-plugins` or a restart;
+   and if they switched the session recap off in `/config` meanwhile, it can go on again.
+6. **Create the two worktrees** and give the person the start lines (starting a loop is theirs):
+   ```bash
+   W=/Volumes/external/agent-data/worktrees/git/terminal-agent-visual-signals
+   for n in aligned-titles session-board; do
+     git worktree add -b "feat/$n" "$W/$n" main && git worktree lock --reason "specex chain" "$W/$n"; done
+   ```
+   In a new terminal per chain: `cd "$W/aligned-titles"`, `clc` (or `clcd`), then
+   `/specex start $W/aligned-titles/docs/specs/aligned-titles_2026-12-23/SPEC.md` with the path written out; the same
+   for `session-board` with `session-board_2026-12-23`.
+7. **While the chains run**, the lead session writes the next spec, "Attention", with its own questions, and
+   reviews and merges the chains: titles first. Then breaks and study, other agents, public release.
+
+### What worked (repeat these)
+
+- **Look at the live data first.** Window titles by AppleScript, the state table and the signal files showed
+  within minutes that the board was wrong, not only misaligned. No reordering would have helped.
+- **A checker who assumes the reports are wrong.** It corrected about 20 claims, among them a layout that would
+  have cut off the most important icon in 4 of 10 real tabs.
+- **Measuring and drawing in the real font.** A Swift script with CoreText gave widths in points and one picture
+  of the options from real sessions. The person decided in one round.
+- **Reproducing in an own pseudo-terminal** with a temporary home, never against live sessions.
+- **Counter-checks:** each new test was run against the code without its fix.
+- **Reviewers of two vendors.** One found the 400 ms refusal, the other the unsafe sync and real numbers on how
+  fast API errors come. The spec review found four mistakes that a faithful build would have shipped.
+- **Splitting the chains by language** (shell and Python, Swift) with one contract and shared sample files.
+
+### What did not work (do not repeat)
+
+- **Test suites in parallel on a loaded Mac.** Three parts at once plus two reviewers, at a load of 80 to 260,
+  gave failures that meant nothing. At 250 even one part alone got through 2 tests in 25 minutes. Run parts one
+  after another and wait for a load below about 45 (`verify.sh` in the scratch folder does both).
+- **Stopping `run-isolated.sh` from outside.** It detaches its command, so ending the outer script leaves the
+  tests running. Kill the group in `<test root>/pgid`.
+- **Earlier forms of the guard:** inside the `subagent-stop` branch the row stays right, but the resting timer
+  dies, because the observation is already published. Without the condition "count at most 1" a test with two
+  subagents behind a dialog breaks. Deleting the count instead of lowering it can drop a newer one.
+- **The matcher `.+` alone** is not enough: a session started with `--agent` passes its name on to internal agents.
+- **Routing `Interrupt` to a plain `complete`:** the 400 ms grace period refuses it, and no later hook repeats it.
+- **Layout ideas that failed the measurement:** figure spaces (digits are proportional in the menu font), a
+  monospace title font (does not reach the menus), an own column for the checkpoint icon (cut off in tabs).
+- **First form of the board's record:** one file per session id, written while composing. Stale hooks would
+  have written old states, and a branch or `/clear` would have left dead sessions on the board.
+- **Trusting a single report.** Wrong at first: `claude agents --json` lists background sessions only (it lists
+  interactive ones too), the bell in the title is Ghostty's default (it is set in the person's config).
+- **Small traps:** macOS has no `timeout`; zsh-only syntax in a command can trip the delete guard; test folders
+  contain a double slash that `$PWD` does not; `git add` refuses `docs/specs/` without `-f`.
+
+### What we learned
+
+- Hooks run the **plugin copies**. Scripts take effect at once after `tavs sync`; new hook routes only when a
+  session loads its plugins again (from the docs, not tried).
+- A turn ends with `Stop`, `Interrupt` (Claude Code 2.1.335 and later) or `StopFailure`, never with two of them.
+- After 60 s green and 180 s purple a resting session gets the state `reset` and white eyes, the look of a new one.
+- macOS sorts the Window menu and the Dock menu by title, again at every change: white before 🟥 🟦 🟧 🟨 🟩 🟪 🟫.
+- `/Applications/TAVS.app` is the build of 3 October. It lacks the abilities the current scripts ask for, so every
+  hook uses the Python helper, and by the source `tavs lock` and `tavs unlock` cannot work (read, not run).
+  Installing a new build **before** a sync with the board's switch would move all live hooks to the native writer.
+- About 30 % of the end-of-turn renders time out under load (100 ms limit). Cause open: titles spec, Phase 1.
+- `python3 -E` also ignores `PYTHONDONTWRITEBYTECODE`. The helper has no `-B` on purpose: without a bytecode
+  cache every hook would compile its modules again.
+
+### Decisions
+
+By the person: layout A with two speaking eyes; blue eyes for waiting checkpoints, brown for new and ended
+sessions; name column with worktree, else phase or name; the 🔔 goes when the new titles land; the board lives in
+the menu bar app, with the unfinished focus features and the native writer switched off; the lead session
+writes specs and merges, the person starts the specex terminals; next specs in the order attention, breaks and
+study, other agents, public release. All of them were the recommended options.
+
+By the lead, open to a veto: a tool error and an automatic carry get an orange left eye; TAVS writes its own
+record per terminal as the board's only source; the general `{TOKEN:N}` syntax; an API error stays red until the
+next prompt; other users keep the present default title.
+
+### Open points without an owner
+
+- **In no spec yet:** `src/install/install.sh` merges whole hook entries, so a manual installation from before the
+  fix ends up with two `SubagentStop` entries and counts twice (belongs to the release spec). The helper needs an
+  `env` that knows `-S` on Linux.
+- **Two tests fail at a high load, on `main` too:** "during the idle fade {CACHE} follows the minutes" wants a paint
+  within 6 s, and "the session's end ends its timer and every orphan" loses a race with a timer tick.
+- **Documents that are wrong:** the local CLAUDE.md names an Obsidian path that does not exist (the project folder is
+  `IPC17_terminal-agent-visual-signals`), says "14 hooks" (now 14 events, 17 routes) and describes `active-ttys` and
+  `pending/*.osc` as they were before October. The full list is in the report `specs`, section 3.
+- **Older TaskNotes** in `docs/todo/`: the leaking configure test has no owner; the `mute.state` loop and the
+  session name are in the two new specs.
+- **On the person's Mac:** some shells start with an empty entry in `PYTHONPATH`; 227 orphaned `ssh-agent` processes and
+  a swap that is nearly full were seen. Nothing of that was touched.
+
+### Evidence
+
+- Reports, `/Volumes/external/agent-data/reports/2026-12-23/`: `tavs-board-discovery_<part>_1600.md` with the parts
+  ideas, specs, stuck-state, layout, organizer, prior-art, platform, orchestration and check (**check wins** where they
+  differ); `tavs-true-states_review-claude_1710.md`, `tavs-true-states_review-codex_1710.md`;
+  `tavs-board-specs_review-claude_1725.md`.
+- Pictures: `/Volumes/external/agent-data/scratch/tavs/board-discovery/1600/parent/title-options.png` (they show real
+  project names, so they stay out of this public repository).
+- Scripts: `verify.sh` and `compare-states.py` in `/Volumes/external/agent-data/scratch/tavs/true-states/`; the
+  reproduction and the padding prototype under `/Volumes/external/agent-data/scratch/tavs/board-discovery/1600/`.
