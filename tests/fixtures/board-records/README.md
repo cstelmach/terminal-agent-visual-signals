@@ -18,13 +18,14 @@ menu bar app reads it. Both sides test against these files; change them only tog
 | `ttys106.env` | Checkpoint carried on by automation | Working |
 | `ttys107.env` | Working | Working |
 | `ttys108.env` | Compacting | Working |
-| `ttys109.env` | Tool error flash | Working |
+| `ttys109.env` | Tool error: the eyes stay as they were | Working |
 | `ttys110.env` | Two subagents running | Working |
 | `ttys111.env` | Work complete (final checkpoint) | Resting |
 | `ttys112.env` | Turn finished | Resting |
 | `ttys113.env` | Resting, a name with an equals sign and an umlaut | Resting |
 | `ttys114.env` | New: no prompt yet, no cache and no usage | Resting |
 | `ttys115.env` | Another agent without a session id | Resting |
+| `ttys116.env` | Turn over, background work still runs | Working |
 
 ## refused
 

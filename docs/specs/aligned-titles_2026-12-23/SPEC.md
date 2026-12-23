@@ -11,7 +11,7 @@ author: Claude (Opus 5.6), decided with Christian Stelmach
 
 # Aligned titles: Specification
 
-Last Updated: 2026-12-23 | Version: 1.2 (leftovers of the state fix assigned to phases)
+Last Updated: 2026-12-23 | Version: 1.3 (answers of the evening Q&A)
 
 ## Read first
 
@@ -21,8 +21,10 @@ Last Updated: 2026-12-23 | Version: 1.2 (leftovers of the state fix assigned to 
   `src/core/helper-selection.sh` and `tests/run-isolated.sh`. Both chains touch `docs/ROADMAP.md`,
   `docs/API_REFERENCE.md` and `docs/BUG_REFERENCE.md`: titles merge first, then the board chain merges
   `main` into its branch.
-- **Base.** `main` after the merges of `fix/true-states` and `docs/board-specs`. Stop when
-  `hooks/hooks.json` has no `StopFailure` route.
+- **Base.** `main` after the merges of `fix/true-states`, `docs/board-specs` and the repairs (test harness,
+  organizer switch in `helper-selection.sh`). Stop when `hooks/hooks.json` has no `StopFailure` route or
+  `helper-selection.sh` does not name `TAVS_ORGANIZER_SWITCH`.
+- **Order.** This chain runs first. The board chain starts after the interim landing at the end of Phase 4.
 - **Live sessions.** About 30 sessions run the synced plugin copies. Before Phase 8 nothing here runs
   `tavs sync` or edits `~/.tavs/user.conf` or the Ghostty config, and Phase 8 needs the person's yes.
 - **Public repository.** No real project names, session ids, names or private paths in committed files.
@@ -147,8 +149,9 @@ Facts the design rests on (measured or read in source, see the reports):
 | Checkpoint carried on by automation | 🟧 | ⏩ | any resting state / `auto` | no |
 | Working | 🟧 | 🟧 | `processing` | no |
 | Compacting | 🟧 | 🔄 | `compacting` | no |
-| Tool error, a 1.5 s flash | 🟧 | ❌ | `tool_error` | no |
+| Tool error, 1.5 s | as before it | as before it | `tool_error` | no |
 | Subagents running | 🟨 | 🟨 | `subagent` | no |
+| Turn over, background work still runs | 🟨 | ⏳ | `background` | no |
 | Work complete (final checkpoint) | 🟩 | 🌟 | any resting state / `final` | no |
 | Turn finished, also by Esc | 🟩 | 🟩 | `complete` | no |
 | Resting | 🟪 | 🟪 | `idle`, or `reset` once the session had a prompt | no |
@@ -158,7 +161,7 @@ Facts the design rests on (measured or read in source, see the reports):
 Rules:
 
 1. **First match wins:** ended, open dialog, working (processing, compacting, tool error, subagents),
-   error, checkpoint, finished, resting, new.
+   error, checkpoint, background work, finished, resting, new.
 2. `waits` is empty while a turn runs. A checkpoint counts only while no turn runs, and after a turn
    only once the signal file's `written` (milliseconds) is later than the turn's end, or 15 s after it:
    until then the file can still hold the checkpoint from before the turn.
@@ -167,7 +170,12 @@ Rules:
    keeps the name `complete` for it, because the helpers refuse unknown states.
 4. A `SessionStart` with source `compact` keeps the state it finds.
 5. The other eye modes keep their pictures. They show `error` with the face of `complete`.
-6. Icons stay the existing settings (`TAVS_CHECKPOINT_ICON_*`). In mode `waits`, `{CHECKPOINT}` is
+6. A failed tool call never changes the title: the session goes on working. Only the window flashes, as today.
+7. `background` comes from the `background_tasks` of the `Stop` input (4.4). It does not fade, and the idle
+   notification does not replace it. It ends with the next prompt or wake-up, which fires a hook. A session
+   whose only running tasks are of type `shell` falls back to "finished" 30 minutes after the turn's end:
+   a development server never ends. The observation record keeps the name `complete` for it.
+8. Icons stay the existing settings (`TAVS_CHECKPOINT_ICON_*`). In mode `waits`, `{CHECKPOINT}` is
    empty, because the eye already shows it.
 
 ### 4.2 The layout (preset `board`)
@@ -231,6 +239,7 @@ seconds unless noted.
 | `TAVS_HOOK_AGENT_ID` | `agent_id`, empty for the main agent | 128 bytes |
 | `TAVS_HOOK_TOOL` | `tool_name` | 128 bytes |
 | `TAVS_HOOK_SOURCE` | `source` of `SessionStart` | 32 bytes |
+| `TAVS_HOOK_BACKGROUND` | `background_tasks` of `Stop`: `none`, `shell` (only shells) or `work` (any other type) | one word |
 | `TAVS_AGENT_PID`, `TAVS_AGENT_STARTED`, `TAVS_DELIVERED_MS` | the context the helper already builds | numbers |
 
 Unlike the older fields, a bad value here only empties its own field. The board chain makes the app's
@@ -262,7 +271,7 @@ which dialog is shown.
 | D01 | Layout A: face, battery, project, worktree mark, name, usage, agents, id | Person | Their own order: the folder early, "the chocolate before the IDs" |
 | D02 | The right eye shows what is waited for | Person | Needs no extra width; a separate icon column was cut off in 4 of 10 real tabs |
 | D03 | Waiting checkpoints are blue | Person | Sorts directly below red and matches the existing window tint |
-| D04 | Compacting is orange with 🔄. A tool error and an automatic carry are orange too | Person for compacting, lead for the others | They need nobody, and red should mean "you" |
+| D04 | Compacting is orange with 🔄, an automatic carry orange with ⏩ | Person | They need nobody. Red and blue together are the person's to-do list |
 | D05 | Name column: worktree, else phase or name | Person | Tells sessions of one project apart by meaning |
 | D06 | Country flags leave this layout; `{DIR_ICON}` stays available | Person | One mark says worktree or not |
 | D07 | New and ended sessions are brown, resting ones stay purple | Person | White sorts above red; brown sorts last |
@@ -273,6 +282,9 @@ which dialog is shown.
 | D12 | Ghostty's `title` bell feature goes away when the titles land | Person | The 🔔 prefix shifts rows by 22.6 pt and splits the list; the eyes now say who waits |
 | D13 | `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` stays `0` | Person (2026-12-19) | Kept unless Phase 1 shows that it breaks the layout; then ask |
 | D14 | The preset is opt-in for other users | Lead | The public default belongs to the later release spec |
+| D15 | A tool error does not show in the title | Person | Too short to read, and the row would jump in the sorted list |
+| D16 | Background work after a turn is yellow with ⏳ | Person; the 30 minutes for shells by the lead | Yellow already means helpers at work; green then only means finished |
+| D17 | Waiting time shows only on the board | Person | Every title change makes the window list sort again |
 
 ## 6. Implementation Phases
 
@@ -286,7 +298,8 @@ event lists of `portable_metadata.py` and `portable_records.py` (today both arri
 2. Measure why renders time out: 3,759 in 24 h, about 30 % of the end-of-turn renders. Where do the
    100 ms go (process start, lock, write)?
 3. With a logging hook in a scratch session: does `StopFailure` fire for a failing subagent, and with an
-   `agent_id`? Does `/branch` fire a `SessionEnd`?
+   `agent_id`? Does `/branch` fire a `SessionEnd`? What does `background_tasks` hold for a shell, a subagent
+   and a workflow, and which hook fires when each of them ends?
 
 **Acceptance criteria:**
 - [ ] The three facts are in PROGRESS.md with numbers or payload shapes. If Claude Code covers the
@@ -305,6 +318,9 @@ showed `StopFailure` for subagents, one with an `agent_id` changes nothing.
       `🟥 💬` in place, colour and title; answering the dialog removes it.
 - [ ] A subagent's permission prompt, approved, returns to the working state; denied, it does not stay red
       after that subagent's stop.
+- [ ] A `Stop` with a running workflow shows 🟨 ⏳ until the wake-up; one with only a shell turns green after
+      30 minutes; one with an empty list turns green at once.
+- [ ] A tool error leaves the title untouched; the window still flashes.
 - [ ] G8 holds in a test that sorts one title per row the way macOS does.
 - [ ] In the modes `mirror`, `true` and `false` titles are unchanged (G5).
 
@@ -327,9 +343,9 @@ folder that has a TAVS plugin copy, and list the differences.
 
 | Claude Code status | matches `state` |
 |---|---|
-| `busy` | `processing`, `subagent`, `compacting`, `tool_error` |
+| `busy` | `processing`, `subagent`, `compacting`, `tool_error`, `background` |
 | `waiting` | `permission`, `question` |
-| `idle`, `shell` | the rest |
+| `idle`, `shell` | the rest, and `background` |
 
 A difference counts only when two looks 30 s apart both show it.
 
@@ -341,6 +357,9 @@ A difference counts only when two looks 30 s apart both show it.
 - [ ] The check reports a session that is idle for Claude Code and `processing` for TAVS; without a
       `claude` command it says so and exits non-zero.
 - [ ] G6 is measured and holds.
+
+**Interim landing** (needs the person's yes): reviews, merge, `tavs sync`. The titles look as before, because the
+preset is not set yet; the dialog repair and the records go live. Then the board chain starts.
 
 ### Phase 5: Columns
 
@@ -391,14 +410,13 @@ intent", error `os-22`; four TTYs on 2026-12-23). The likely cause is macOS clea
 **Acceptance criteria** (sessions that had a prompt after the sync; for `error` and Esc only sessions
 started or reloaded after it, because running sessions keep their old hook routes):
 - [ ] The titles read from the real Window menu meet G1.
-- [ ] After one hour `tavs board check` names no difference, apart from the known exception: background
-      work that goes on after a turn.
+- [ ] After one hour `tavs board check` names no difference.
 - [ ] The way back was tried once.
 
 ## 7. Constraints and Boundaries
 
-**Out of scope:** the menu bar app; "finished but not seen yet", waiting time, notifications and a
-state for background work after a turn (the later Attention spec); Codex and Gemini hooks beyond what
+**Out of scope:** the menu bar app; "finished but not seen yet", waiting time and notifications (the later
+Attention spec); Codex and Gemini hooks beyond what
 exists; the default title of other users.
 
 **Known limits:** no hook reports that a permission was granted, so a long approved command stays red until

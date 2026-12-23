@@ -11,7 +11,7 @@ author: Claude (Opus 5.6), decided with Christian Stelmach
 
 # Session board in the menu bar: Specification
 
-Last Updated: 2026-12-23 | Version: 1.2 (leftovers of the state fix assigned to phases)
+Last Updated: 2026-12-23 | Version: 1.3 (answers of the evening Q&A)
 
 ## Read first
 
@@ -21,8 +21,10 @@ Last Updated: 2026-12-23 | Version: 1.2 (leftovers of the state fix assigned to 
   **contract** of the record this board reads, 4.1 the meaning of the eyes, 4.4 the fields the app's own
   intake must print too. Both chains touch `docs/ROADMAP.md`, `docs/API_REFERENCE.md` and
   `docs/BUG_REFERENCE.md`: titles merge first, then this chain merges `main` into its branch.
-- **Base.** `main` after the merges of `fix/true-states` and `docs/board-specs`. Build against
-  `tests/fixtures/board-records/` until the live records exist.
+- **Base and start.** `main` after the interim landing of the titles chain (its Phase 4): then the records are
+  live. Tests still use `tests/fixtures/board-records/`.
+- **Already done before this chain:** the shell side of the organizer switch (4.4, first row) and the variable in
+  `tests/run-isolated.sh`, as a repair on `main`. Check them, do not build them again.
 - **Live sessions.** `/Applications/TAVS.app` is the build of 3 October 2026. Installing a new build is
   Phase 6 and needs the person's yes. Never drive the real Ghostty windows or the installed app from a
   test.
@@ -114,7 +116,7 @@ change must show within 2 s also under constant events. No process is started wh
 | Group | Records with | Order inside |
 |---|---|---|
 | Needs you | `waits` is `permission`, `question`, `error`, `checkpoint` or `questions` | longest waiting first |
-| Working | `waits` is `auto`, or `state` is `processing`, `subagent`, `compacting` or `tool_error` | by project, then start |
+| Working | `waits` is `auto`, or `state` is `processing`, `subagent`, `compacting`, `tool_error` or `background` | by project, then start |
 | Resting | everything else | newest first |
 
 The count in the menu bar is the size of "Needs you". At 0 only the TAVS symbol shows.
@@ -158,6 +160,8 @@ that stays behind, gives a visible line in the row. loophub's way (read-only ref
 | D05 | One switch file for native helper and organizer | Lead | The shell can test it without starting a process |
 | D06 | The look is chosen in rounds of rendered pictures | Lead | The person decides by eye, as with the title layout |
 | D07 | The jump is tried live before anything is built on it | Lead | The first Go To used `focus` alone, the second added an activation, and both failed on covered windows |
+| D08 | This chain starts after the titles chain has built the record | Person | Real data from the start, fewer conflicts, and an overloaded Mac carries one chain less |
+| D09 | Waiting time is a column here and nowhere else | Person | The titles stay still |
 
 ## 6. Implementation Phases
 
@@ -174,14 +178,14 @@ that stays behind, gives a visible line in the row. loophub's way (read-only ref
 
 ### Phase 2: A quiet app, the switch and the intake
 
-**Scope:** Fix the `mute.state` loop; add the switch of 4.4; print the fields of aligned-titles 4.4 from the
-app's own intake; add `Interrupt` and `StopFailure` to the event lists of `organizer-intake.swift` and
+**Scope:** Fix the `mute.state` loop; add the app's side of the switch (4.4, second and third row); print the
+fields of aligned-titles 4.4 from the app's own intake; add `Interrupt` and `StopFailure` to the event lists of `organizer-intake.swift` and
 `terminal-visual-state.swift` (today both arrive as an unknown event).
 
 **Acceptance criteria:**
 - [ ] A test with a watcher that fires on every write shows that one outside change leads to one write.
 - [ ] `WRITTEN_EPOCH` is never older than 120 s (the shell then treats the app as dead).
-- [ ] Each row of 4.4 has a test. Without the switch no process of the app is started by a hook.
+- [ ] Each row of 4.4 has a test.
 - [ ] `tavs lock now`, `unlock` and `lock status` work with the new build without the switch.
 - [ ] The app's intake and `portable_helper.py` print the same fields for the same payloads.
 - [ ] `docs/todo/tPC17_20261214_stop-tavsapp-…` is closed with its measured result.
@@ -219,7 +223,7 @@ answer.
 
 ### Phase 6: Install and acceptance (needs the person's yes)
 
-Depends on the landing of aligned-titles, because the live records come from there. The order matters:
+The order matters:
 
 1. Merge `main` into the branch. Independent reviews by `claude-reviewer` and `codex-reviewer`; findings
    checked before any fix.

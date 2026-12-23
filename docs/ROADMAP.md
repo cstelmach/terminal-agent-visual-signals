@@ -1,7 +1,7 @@
 # Organizer and reversible focus roadmap
 
 Last Updated: 2026-12-23 (Europe/Vienna)
-Version: 1.55
+Version: 1.56
 
 ## Now: a board you can trust (2026-12-23)
 
@@ -10,13 +10,25 @@ measurements: `/Volumes/external/agent-data/reports/2026-12-23/tavs-board-discov
 
 | Order | Piece | Where | State |
 |---|---|---|---|
-| 1 | True states: resting sessions no longer show as working | branch `fix/true-states` | built and reviewed; not merged, not synced |
-| 2 | [Aligned titles](specs/aligned-titles_2026-12-23/SPEC.md) | own specex chain | spec reviewed, ready to start |
-| 2 | [Session board in the menu bar](specs/session-board_2026-12-23/SPEC.md) | own specex chain, beside the titles | spec reviewed, ready to start |
-| 3 | Attention: waiting time, jump to the next, finished but not seen, a state for background work after a turn, notifications only when you are elsewhere | spec to be written | next |
-| 4 | Breaks and study: a break after X hours of work, pomodoro, a study set or a small task while agents work | spec to be written | after 3 |
-| 5 | Other agents: Codex CLI with real hooks, the Codex app, Gemini, on the same board and titles | spec to be written | after 4 |
-| 6 | Public release: changelog, themes and sharing, README, the repository name `tavs`, a new version | spec to be written | after 5 |
+| 1 | True states: resting sessions no longer show as working | branch `fix/true-states` | built and reviewed; goes live when the open tests pass, then `main` is pushed |
+| 2 | Repairs: tests that leak processes, hooks that no longer ask the old app, a correct CLAUDE.md | own small branches | next |
+| 3 | [Aligned titles](specs/aligned-titles_2026-12-23/SPEC.md) | own specex chain | spec reviewed; starts after 2 |
+| 4 | [Session board in the menu bar](specs/session-board_2026-12-23/SPEC.md) | own specex chain | spec reviewed; starts after phase 4 of the titles |
+| 5 | Attention (decisions below) | spec to be written while 3 and 4 run | next spec |
+| 6 | Breaks and study: a break after X hours of work, pomodoro, a study set or a small task while agents work | spec to be written | after 5 |
+| 7 | Other agents: Codex CLI with real hooks, the Codex app, Gemini, on the same board and titles | spec to be written | after 6 |
+| 8 | Public release: changelog, themes and sharing, README, the repository name `tavs`, a new version, clean upgrades of manual installs | spec to be written | after 7 |
+
+**Decided for "Attention"** (the person, 2026-12-23):
+
+- **Seen:** a finished session counts as seen when its window was in front for 3 seconds. Green stays until then and
+  turns purple afterwards. Only the menu bar app can watch the focus, so it must run.
+- **Notifications:** one Mac notification when a question, a permission prompt or an API error has waited 5 minutes
+  and its window was not looked at. A click opens the window. Nothing for finished turns or checkpoints: those
+  already have the person's own channel.
+- **Jump:** a TAVS command goes to the session that has waited longest. A Hyper key in BetterTouchTool calls it, and
+  agents and scripts can use the same command.
+- **Waiting time** shows only on the board, never in a title.
 
 The person chose this order on 2026-12-23. Waiting without a place yet: analytics over sessions, an open
 status standard with add-ons, faces per tool, the crab face, menu bar shapes per agent, a prerequisite
