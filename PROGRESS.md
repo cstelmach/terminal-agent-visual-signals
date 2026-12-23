@@ -387,7 +387,9 @@ Deferred todo:
 
 ## Checkpoint Summary 2026-12-23: a board you can trust
 
-One lead session: discovery, questions to the person, a state fix, two specs. The person's goal is a list of
+One lead session, 15:54 to 23:10: discovery, questions to the person, a state fix, two specs. Brought up to date at
+the handoff, 23:10. What to read first and the start prompt for the next session: `continue.md` in this folder (not
+in git). The person's goal is a list of
 about 30 session titles that is true, uniform and aligned, then one place that shows who needs them.
 
 ### Where things stand
@@ -396,11 +398,14 @@ about 30 session titles that is true, uniform and aligned, then one place that s
 |---|---|---|
 | State fix (7 commits) | `fix/true-states`, worktree `/Volumes/external/agent-data/worktrees/git/terminal-agent-visual-signals/true-states` | built, two reviews passed, **not merged, not synced** |
 | Specs for aligned titles and the menu bar board, roadmap, sample records | `docs/board-specs` (checked out in the main folder) | reviewed, **not merged** |
-| The two specex chains | worktrees `aligned-titles` and `session-board` | not created; they need both merges first |
+| Repairs: leaking tests, faster hooks | one branch each | not started; after the rollout |
+| Titles chain, then board chain | worktrees `aligned-titles`, later `session-board` | not created; after the repairs, one after the other |
+| The open tests | `verify.sh`, a process of its own since 23:03 | waiting for a calm Mac, at most 10 hours |
 
-`main` equals `origin/main` (`662125c`). Nothing was pushed, and no live file was changed: plugin copies,
-`~/.tavs`, the Ghostty config and `/Applications/TAVS.app` are as before. The two branches merge without a
-conflict (`git merge-tree`).
+`main` equals `origin/main` (`662125c`), nothing was pushed, and the two branches merge without a conflict
+(`git merge-tree`). Unchanged so far: the plugin copies, `~/.tavs`, the Ghostty config, `/Applications/TAVS.app`.
+Changed on the Mac: the TAVS app is quit, and the local CLAUDE.md is corrected (the old one:
+`/Volumes/external/agent-data/retained/tavs/CLAUDE.md.before-2026-12-23`).
 
 ### What was done
 
@@ -411,9 +416,11 @@ conflict (`git merge-tree`).
 3. **The state fix**, test first, one commit per defect: the guard for a stop while no turn runs; routes for
    `Interrupt` and `StopFailure`; the backslash before the tilde; Python helpers that ignore `PYTHONPATH`;
    `tavs sync` by rename instead of overwriting scripts that hooks are reading.
-4. **Two rounds of questions and one single one**; every answer is a decision row in the specs.
-5. **Two specs** plus 22 made-up record files as the shared contract, reviewed (4 critical findings, all
-   accepted) and rewritten.
+4. **Six rounds of questions with 21 answers.** They stand in the specs, and those for later in the roadmap.
+5. **Two specs** plus 23 made-up record files as the shared contract, reviewed (4 critical findings, all
+   accepted), rewritten, and brought up to the evening's answers (version 1.3).
+6. **Tools for the rollout:** `verify.sh` with `start-verify.sh` (the open tests) and `compare-states.py` (TAVS's states
+   against Claude Code's own list), both tried out.
 
 ### Test status
 
@@ -427,18 +434,20 @@ conflict (`git merge-tree`).
 | The other 21 Bats files, the other Python tests, the Swift suite | **not run** on the final code | |
 
 The Swift sources are unchanged on the branch. What no reviewer has seen: commit `a9b711b` (`tavs sync` by rename),
-which came after both reviews, and versions 1.1 and 1.2 of the two specs, which answer the spec review.
+which came after both reviews, and versions 1.1 to 1.3 of the two specs, which answer the spec review and the evening's questions.
 
 ### Next steps, in this order
 
-1. **Finish the check of the fix.** Look at `uptime` first. With a load below about 45, run in the background
-   `/bin/bash /Volumes/external/agent-data/scratch/tavs/true-states/verify.sh`. It runs only the parts that are
-   still open (21 Bats files and all Python tests), one after another, repeats failures alone, compares with the
-   old code in the main folder (so run it **before** the merge), waits for a calm Mac for up to 4 hours in all,
-   and cleans up after itself. Results: `verify/summary.txt` beside it. Go on when no test fails on the branch
-   that passes on the old code, and no part was cut off (`TIME LIMIT`, or fewer results than "of N"). The local
-   `.pool.yaml` keeps these tests on this Mac.
-2. **Merge both branches** (the person approved "fix, review, roll out" on 2026-12-23):
+1. **Finish the check of the fix.** The run is already waiting. Read
+   `/Volumes/external/agent-data/scratch/tavs/true-states/verify/summary.txt`:
+   - a `done` line at the end of the last run: judge it. Go on when no test fails on the branch that passes on the old
+     code, and no part was cut off (`TIME LIMIT`, or fewer results than "of N").
+   - no `done` line, and `verify/pid` names a living process: it still waits or runs. Do not merge meanwhile: it
+     compares with the old code in the main folder.
+   - neither: start it again with `start-verify.sh` beside it. It refuses a second copy. If the Mac is still busy in
+     the morning: `start-verify.sh touching` runs only the parts that use the changed code, without waiting.
+   The local `.pool.yaml` keeps these tests on this Mac.
+2. **Merge both branches** (approved: "test tonight, then go live", without asking again):
    ```bash
    cd /Users/cs/local/code/apps/terminal-agent-visual-signals
    git switch main
@@ -454,7 +463,7 @@ which came after both reviews, and versions 1.1 and 1.2 of the two specs, which 
    git switch -c way-back main && git checkout 662125c -- src/core src/agents hooks
    git commit -m "Way back: sources before the state fix" && ./tavs sync && git switch main
    ```
-4. **Prove it live.** Before the rollout 12 of 35 sessions were wrong (20:20). Rows that are wrong stay wrong
+4. **Prove it live.** Before the rollout 12 of 35 sessions were wrong at 20:20 and 7 of 35 at 22:57. Rows that are wrong stay wrong
    until their session's next hook, so compare again after some of them had a turn and 4 minutes of rest:
    `python3 -I /Volumes/external/agent-data/scratch/tavs/true-states/compare-states.py` (read-only, 20 s).
 5. **Tell the person:** Esc and API errors work in a running session only after `/reload-plugins` or a restart;
@@ -482,7 +491,7 @@ which came after both reviews, and versions 1.1 and 1.2 of the two specs, which 
 Three more rounds; the person took the recommended answer each time. All answers stand in the specs and the
 roadmap. What they changed:
 
-- **Rollout:** `verify.sh` waits through the night (started 22:01, up to 10 hours). When the tests pass: merge, sync,
+- **Rollout:** `verify.sh` waits through the night. When the tests pass: merge, sync,
   prove it live, without asking again. If the Mac is still busy in the morning, `verify.sh touching` runs only
   the parts that use the changed code, without waiting, and the decision rests on those.
 - **Tool errors** no longer show in the title, **background work after a turn** is yellow with ⏳, and an automatic
@@ -526,6 +535,13 @@ roadmap. What they changed:
   monospace title font (does not reach the menus), an own column for the checkpoint icon (cut off in tabs).
 - **First form of the board's record:** one file per session id, written while composing. Stale hooks would
   have written old states, and a branch or `/clear` would have left dead sessions on the board.
+- **A long test run tied to the agent's session.** Closing the session could end it, and leaving it open would let two
+  sessions start the same rollout. `start-verify.sh` gives it a process of its own with a lock.
+- **Replacing text between two headings.** "What worked" exists twice in this file, and one commit doubled 280 lines
+  (repaired in the next one). Replace exact text that occurs once, and check that taking the change out again gives
+  the old file.
+- **A way back through the old `tavs sync`.** It is the unsafe one that `a9b711b` replaces. A cold read by a fresh agent
+  found this, and nine more gaps in the first handoff.
 - **Trusting a single report.** Wrong at first: `claude agents --json` lists background sessions only (it lists
   interactive ones too), the bell in the title is Ghostty's default (it is set in the person's config).
 - **Small traps:** macOS has no `timeout`; zsh-only syntax in a command can trip the delete guard; test folders
@@ -546,15 +562,20 @@ roadmap. What they changed:
 - `python3 -E` also ignores `PYTHONDONTWRITEBYTECODE`. The helper has no `-B` on purpose: without a bytecode
   cache every hook would compile its modules again.
 
+- A push to `main` is a release: the plugin's marketplace entry installs from there.
+- The person's `ntfy` messages are set up for turn ends, plugins and specex checkpoints, not for a question or a
+  permission prompt that waits in an ordinary session.
+
 ### Decisions
 
-By the person: layout A with two speaking eyes; blue eyes for waiting checkpoints, brown for new and ended
+By the person, in the afternoon: layout A with two speaking eyes; blue eyes for waiting checkpoints, brown for new and ended
 sessions; name column with worktree, else phase or name; the 🔔 goes when the new titles land; the board lives in
 the menu bar app, with the unfinished focus features and the native writer switched off; the lead session
 writes specs and merges, the person starts the specex terminals; next specs in the order attention, breaks and
-study, other agents, public release. All of them were the recommended options.
+study, other agents, public release. In the evening: see "Evening Q&A" above. All 21 answers were the recommended
+options.
 
-By the lead, open to a veto: a tool error and an automatic carry get an orange left eye; TAVS writes its own
+By the lead, open to a veto: background shells keep a session yellow for at most 30 minutes; TAVS writes its own
 record per terminal as the board's only source; the general `{TOKEN:N}` syntax; an API error stays red until the
 next prompt; other users keep the present default title.
 
@@ -570,8 +591,8 @@ next prompt; other users keep the present default title.
   still has the old statements. The full list for the other documents is in the report `specs`, section 3.
 - **Older TaskNotes** in `docs/todo/`: the leaking configure test has no owner; the `mute.state` loop and the
   session name are in the two new specs.
-- **On the person's Mac:** some shells start with an empty entry in `PYTHONPATH`; 227 orphaned `ssh-agent` processes and
-  a swap that is nearly full were seen. Nothing of that was touched.
+- **On the person's Mac:** some shells start with an empty entry in `PYTHONPATH` (harmless for TAVS after the fix), and
+  the memory is nearly full. Nothing of that was touched.
 
 ### Evidence
 
@@ -581,5 +602,5 @@ next prompt; other users keep the present default title.
   `tavs-board-specs_review-claude_1725.md`.
 - Pictures: `/Volumes/external/agent-data/scratch/tavs/board-discovery/1600/parent/title-options.png` (they show real
   project names, so they stay out of this public repository).
-- Scripts: `verify.sh` and `compare-states.py` in `/Volumes/external/agent-data/scratch/tavs/true-states/`; the
+- Scripts: `start-verify.sh`, `verify.sh` and `compare-states.py` in `/Volumes/external/agent-data/scratch/tavs/true-states/`; the
   reproduction and the padding prototype under `/Volumes/external/agent-data/scratch/tavs/board-discovery/1600/`.
