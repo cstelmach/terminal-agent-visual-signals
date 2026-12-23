@@ -440,12 +440,17 @@ which came after both reviews, and versions 1.1 to 1.3 of the two specs, which a
 
 1. **Finish the check of the fix.** The run is already waiting. Read
    `/Volumes/external/agent-data/scratch/tavs/true-states/verify/summary.txt`:
-   - a `done` line at the end of the last run: judge it. Go on when no test fails on the branch that passes on the old
-     code, and no part was cut off (`TIME LIMIT`, or fewer results than "of N").
+   - a `done` line at the end of the last run: judge it. **Good** means: no test fails only on the branch, no part was
+     cut off (`TIME LIMIT`, or fewer results than "of N"), and only a few tests fail on both codes (about one in
+     twenty of a part at most). Many failures on both codes mean **no result**, not a pass: the Mac was too busy.
+     Repeat that part at a lower load.
    - no `done` line, and `verify/pid` names a living process: it still waits or runs. Do not merge meanwhile: it
      compares with the old code in the main folder.
    - neither: start it again with `start-verify.sh` beside it. It refuses a second copy. If the Mac is still busy in
-     the morning: `start-verify.sh touching` runs only the parts that use the changed code, without waiting.
+     the morning: `start-verify.sh touching` takes the place of the waiting run and tests only the parts that use the
+     changed code, without waiting. If that gives no result either, ask the person: roll out on today's evidence, or
+     wait. To wait without polling, run this in the background, it ends when the tests do:
+     `while kill -0 "$(cat /Volumes/external/agent-data/scratch/tavs/true-states/verify/pid)" 2>/dev/null; do sleep 60; done`
    The local `.pool.yaml` keeps these tests on this Mac.
 2. **Merge both branches** (approved: "test tonight, then go live", without asking again):
    ```bash
@@ -455,7 +460,8 @@ which came after both reviews, and versions 1.1 to 1.3 of the two specs, which a
    git merge --no-ff fix/true-states -m "Merge branch 'fix/true-states': resting sessions no longer show as working"
    ```
    Keep the branches. Pushing publishes: the repository is public. Look at the diff for real names first.
-3. **Roll out:** let a reviewer read `a9b711b` first, since it is the tool of the rollout. Then `./tavs sync`
+3. **Roll out:** let `claude-reviewer` read `a9b711b` first, since it is the tool of the rollout (possible while the
+   tests wait). If it needs a repair, only `tests/unit/cmd-sync.bats` has to run again. Note the time. Then `./tavs sync`
    from `main`. The plugin copies of all five accounts hold `662125c` now (compared file by file). Way back, with
    the old sources but the new, safe sync (never sync from a checkout of `662125c`: its sync overwrites scripts
    that hooks are reading):
@@ -464,11 +470,14 @@ which came after both reviews, and versions 1.1 to 1.3 of the two specs, which a
    git commit -m "Way back: sources before the state fix" && ./tavs sync && git switch main
    ```
 4. **Prove it live.** Before the rollout 12 of 35 sessions were wrong at 20:20 and 7 of 35 at 22:57. Rows that are wrong stay wrong
-   until their session's next hook, so compare again after some of them had a turn and 4 minutes of rest:
-   `python3 -I /Volumes/external/agent-data/scratch/tavs/true-states/compare-states.py` (read-only, 20 s).
+   until their session's next hook, so only rows written **after** the sync count. With the time of the sync, at least
+   one hour after it: `python3 -I /Volumes/external/agent-data/scratch/tavs/true-states/compare-states.py 23:40`
+   (or `'2026-12-24 08:15'`; read-only, 20 s). **Proven** means: at least 10 right rows written since then, and no
+   wrong one in two looks 5 minutes apart. Look closer at a wrong one before you go back: Esc and API errors stay
+   wrong in sessions that have not loaded the new routes yet.
 5. **Tell the person:** Esc and API errors work in a running session only after `/reload-plugins` or a restart;
    and if they switched the session recap off in `/config` meanwhile, it can go on again.
-6. **Push `main`** once the comparison of step 4 is clean (the person's answer). A push to `main` is a release: the
+6. **Push `main`** once step 4 is proven (the person's answer). A push to `main` is a release: the
    plugin installs from there. Look at the diff for real names first.
 7. **Do the repairs**, each on its own branch with tests and a review, before a chain starts:
    - tests that leak processes: `docs/todo/tPC17_20261214_stop-the-configure-test-from-leaking-spinning-wizard-loops.md`;
