@@ -480,6 +480,8 @@ for name, want in (("AskUserQuestion", ["permission question"]), ("Bash", ["perm
     got = routes("PermissionRequest", name)
     assert got == want, (sys.argv[1], name, got)
 assert routes("Notification", "permission_prompt") == ["permission notify"], routes("Notification", "permission_prompt")
+# Claude Code's own internal agents stop with an empty agent type; only real subagents may count
+assert routes("SubagentStop", "Explore") == ["subagent-stop"] and routes("SubagentStop", "") == []
 PY
     done
 }
@@ -743,6 +745,27 @@ PY
     [ "$(_row)" = "subagent ${row% *} $next" ]
     _run kill
     _until 30 _gone "$next"
+}
+
+@test "a SubagentStop while no turn runs (the session recap, a mod's fork) leaves the state, its time and its timer" {
+    _checkpoint_title_conf
+    _signal 1200 200000 0 '' 1 waiting
+    _trigger reset
+    local pid row
+    pid=$(_timer_pid)
+    row=$(_row)
+    [[ -n "$pid" && "$row" == "reset "* ]]
+    _until 30 _rendered '🔖'
+    _trigger subagent-stop
+    [ "$(_row)" = "$row" ]
+    kill -0 "$pid"
+    # An open question dialog keeps its state too
+    _trigger permission question
+    row=$(_row)
+    [[ "$row" == "question "* ]]
+    _trigger subagent-stop
+    [ "$(_row)" = "$row" ]
+    _run kill
 }
 
 @test "a timer listed before a hook whose render failed keeps running: an unchecked hook ends nothing (review 12b, delta I1)" {
