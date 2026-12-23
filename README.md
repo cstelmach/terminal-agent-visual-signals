@@ -1029,7 +1029,7 @@ Higher priority states are protected from being overwritten:
 
 | Platform | Support | Events | Install |
 |----------|---------|--------|---------|
-| Claude Code | Full | 14 hooks | Plugin marketplace |
+| Claude Code | Full | 14 events | Plugin marketplace |
 | Gemini CLI | Full | 8 events | `./tavs install gemini` |
 | OpenCode | Good | 4 events | npm package |
 | Codex CLI | Limited | 1 event | `./tavs install codex` |
