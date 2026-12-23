@@ -11,7 +11,7 @@ author: Claude (Opus 5.6), decided with Christian Stelmach
 
 # Session board in the menu bar: Specification
 
-Last Updated: 2026-12-23 | Version: 1.1 (after the spec review)
+Last Updated: 2026-12-23 | Version: 1.2 (leftovers of the state fix assigned to phases)
 
 ## Read first
 
@@ -175,7 +175,8 @@ that stays behind, gives a visible line in the row. loophub's way (read-only ref
 ### Phase 2: A quiet app, the switch and the intake
 
 **Scope:** Fix the `mute.state` loop; add the switch of 4.4; print the fields of aligned-titles 4.4 from the
-app's own intake.
+app's own intake; add `Interrupt` and `StopFailure` to the event lists of `organizer-intake.swift` and
+`terminal-visual-state.swift` (today both arrive as an unknown event).
 
 **Acceptance criteria:**
 - [ ] A test with a watcher that fires on every write shows that one outside change leads to one write.

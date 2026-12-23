@@ -11,7 +11,7 @@ author: Claude (Opus 5.6), decided with Christian Stelmach
 
 # Aligned titles: Specification
 
-Last Updated: 2026-12-23 | Version: 1.1 (after the spec review)
+Last Updated: 2026-12-23 | Version: 1.2 (leftovers of the state fix assigned to phases)
 
 ## Read first
 
@@ -278,7 +278,8 @@ which dialog is shown.
 
 ### Phase 1: Facts and intake
 
-**Scope:** Settle three open facts, then add the fields of 4.4.
+**Scope:** Settle three open facts, then add the fields of 4.4, and `Interrupt` and `StopFailure` to the
+event lists of `portable_metadata.py` and `portable_records.py` (today both arrive as an unknown event).
 
 1. Watch the title of a busy session for one whole turn (read-only, Ghostty's AppleScript). Does Claude
    Code's own title cover TAVS's? The repo docs say so (2.1.352); 18 samples on 2026-12-23 saw none.
@@ -356,12 +357,15 @@ A difference counts only when two looks 30 s apart both show it.
 
 ### Phase 6: Reliable delivery
 
-**Scope:** Act on Phase 1's measurement, so that the end of a turn reaches the terminal under load.
+**Scope:** Act on Phase 1's measurement, so that the end of a turn reaches the terminal under load. Also: a
+record folder with a `bound-intent.json` but no `target.json` blocks its TTY for good today ("Unbound visual
+intent", error `os-22`; four TTYs on 2026-12-23). The likely cause is macOS cleaning old files in `/tmp`.
 
 **Acceptance criteria:**
 - [ ] With 12 parallel hooks in an isolated run, no end-of-turn render is lost: a timed-out one is
       repeated until it is delivered or a newer hook owns the terminal.
 - [ ] A stale render is never delivered late (the existing ordering tests stay green).
+- [ ] A TTY with an orphaned record paints again at its next hook.
 
 ### Phase 7: Preset, tools and docs
 
@@ -397,7 +401,8 @@ started or reloaded after it, because running sessions keep their old hook route
 state for background work after a turn (the later Attention spec); Codex and Gemini hooks beyond what
 exists; the default title of other users.
 
-**Known limits:** two parallel calls of the same tool by one agent count as one dialog. MCP forms show as
+**Known limits:** no hook reports that a permission was granted, so a long approved command stays red until
+it ends. Two parallel calls of the same tool by one agent count as one dialog. MCP forms show as
 working. A usage limit after which Claude Code continues by itself still shows as an error that needs the
 person. Terminals over ssh or inside tmux get a title but no useful record.
 
