@@ -92,7 +92,7 @@ _tavs_lock_update() {
         printf 'tavs: portable lock state helper unavailable\n' >&2
         return 1
     fi
-    PYTHONDONTWRITEBYTECODE=1 python3 "${BASH_SOURCE[0]%/*}/portable_lock_state.py" \
+    python3 -B -E "${BASH_SOURCE[0]%/*}/portable_lock_state.py" \
         "$(_tavs_lock_state_file)" "$@"
 }
 

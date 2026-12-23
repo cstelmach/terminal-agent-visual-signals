@@ -203,3 +203,18 @@ _tavs_helper_select || exit 42
         [ ! -s "$CALLS" ]
     done
 }
+
+@test "a Python file in the session's folder never replaces a module of the portable helper" {
+    local shadow="$BATS_TEST_TMPDIR/session folder" name
+    mkdir -p "$shadow"
+    for name in types signal json; do printf 'raise SystemExit("shadowed")\n' > "$shadow/$name.py"; done
+    cd "$shadow"
+    # An empty PYTHONPATH entry means the current folder
+    export PYTHONPATH=":/nonexistent"
+    run "$REPO_ROOT/src/core/portable_helper.py" --validate-config --portable-ordinary-capabilities
+    [ "$output" = "tavs-portable-ordinary-schema=1" ]
+    run /bin/bash -c 'source "$1/organizer-state.sh"; _tavs_organizer_helper() { return 1; }
+        _tavs_organizer_intake claude "$$" 2>/dev/null; printf "%s\n" "$TAVS_SESSION_ID"' _ "$REPO_ROOT/src/core" \
+        <<< '{"session_id":"abc-1"}'
+    [ "$output" = "abc-1" ]
+}
