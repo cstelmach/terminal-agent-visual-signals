@@ -565,9 +565,9 @@ next prompt; other users keep the present default title.
   `env` that knows `-S` on Linux.
 - **Two tests fail at a high load, on `main` too:** "during the idle fade {CACHE} follows the minutes" wants a paint
   within 6 s, and "the session's end ends its timer and every orphan" loses a race with a timer tick.
-- **Documents that are wrong:** the local CLAUDE.md names an Obsidian path that does not exist (the project folder is
-  `IPC17_terminal-agent-visual-signals`), says "14 hooks" (now 14 events, 17 routes) and describes `active-ttys` and
-  `pending/*.osc` as they were before October. The full list is in the report `specs`, section 3.
+- **Documents that are wrong:** the local CLAUDE.md was corrected on the evening of 2026-12-23, among other things its
+  order to reinstall the app after every feature, which would now be dangerous. The local AGENTS.md (read by Codex)
+  still has the old statements. The full list for the other documents is in the report `specs`, section 3.
 - **Older TaskNotes** in `docs/todo/`: the leaking configure test has no owner; the `mute.state` loop and the
   session name are in the two new specs.
 - **On the person's Mac:** some shells start with an empty entry in `PYTHONPATH`; 227 orphaned `ssh-agent` processes and
