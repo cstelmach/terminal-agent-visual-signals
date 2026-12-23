@@ -387,8 +387,8 @@ Deferred todo:
 
 ## Checkpoint Summary 2026-12-23: a board you can trust
 
-One lead session, 15:54 to 23:10: discovery, questions to the person, a state fix, two specs. Brought up to date at
-the handoff, 23:10. What to read first and the start prompt for the next session: `continue.md` in this folder (not
+One lead session, 15:54 to 23:35: discovery, questions to the person, a state fix, two specs. Brought up to date at
+the handoff, 23:35. What to read first and the start prompt for the next session: `continue.md` in this folder (not
 in git). The person's goal is a list of
 about 30 session titles that is true, uniform and aligned, then one place that shows who needs them.
 
@@ -400,7 +400,7 @@ about 30 session titles that is true, uniform and aligned, then one place that s
 | Specs for aligned titles and the menu bar board, roadmap, sample records | `docs/board-specs` (checked out in the main folder) | reviewed, **not merged** |
 | Repairs: leaking tests, faster hooks | one branch each | not started; after the rollout |
 | Titles chain, then board chain | worktrees `aligned-titles`, later `session-board` | not created; after the repairs, one after the other |
-| The open tests | `verify.sh`, a process of its own since 23:03 | waiting for a calm Mac, at most 10 hours |
+| The open tests | `verify.sh`, a process of its own since 23:32 | waiting for a calm Mac, at most 10 hours |
 
 `main` equals `origin/main` (`662125c`), nothing was pushed, and the two branches merge without a conflict
 (`git merge-tree`). Unchanged so far: the plugin copies, `~/.tavs`, the Ghostty config, `/Applications/TAVS.app`.
