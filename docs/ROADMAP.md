@@ -1,16 +1,36 @@
 # Organizer and reversible focus roadmap
 
-Last Updated: 2026-12-11 (Europe/Vienna)
-Version: 1.54
+Last Updated: 2026-12-23 (Europe/Vienna)
+Version: 1.55
+
+## Now: a board you can trust (2026-12-23)
+
+Goal: the colour is true, the titles line up, and one place shows who needs you. Findings and
+measurements: `/Volumes/external/agent-data/reports/2026-12-23/tavs-board-discovery_*_1600.md`.
+
+| Order | Piece | Where | State |
+|---|---|---|---|
+| 1 | True states: resting sessions no longer show as working | branch `fix/true-states` | built, in review |
+| 2 | [Aligned titles](specs/aligned-titles_2026-12-23/SPEC.md) | own specex chain | spec written |
+| 2 | [Session board in the menu bar](specs/session-board_2026-12-23/SPEC.md) | own specex chain, beside the titles | spec written |
+| 3 | Attention: waiting time, jump to the next, finished but not seen, a state for background work after a turn, notifications only when you are elsewhere | spec to be written | next |
+| 4 | Breaks and study: a break after X hours of work, pomodoro, a study set or a small task while agents work | spec to be written | after 3 |
+| 5 | Other agents: Codex CLI with real hooks, the Codex app, Gemini, on the same board and titles | spec to be written | after 4 |
+| 6 | Public release: changelog, themes and sharing, README, the repository name `tavs`, a new version | spec to be written | after 5 |
+
+The person chose this order on 2026-12-23. Waiting without a place yet: analytics over sessions, an open
+status standard with add-ons, faces per tool, the crab face, menu bar shapes per agent, a prerequisite
+task before coding, a hard lock that is harder to undo (parked until every restriction is proven
+reversible), and the paused [organizer](specs/tavs-priority-discovery_2026-10-04/SPEC.md).
+
+## Earlier work
 
 The prompt cache signal is merged and synced: the `{CACHE}` title token and a three-stage tint for
 large Claude Code sessions, read from claude-statusband's signal file per session, with the idle
-worker as the clock between hooks. Workflow checkpoints are source-built on branch
-`feat/checkpoint-signal`: the signal's `checkpoint` field tints and titles a checkpoint that waits
-for the person (`🔖`), one with open questions (`❔`) and an automatic carry (`⏩`) until the person
-acts, the final one by its icon alone, and a question dialog becomes permission's question variant
-with its own colour and icon. Colours and icons are the person's picks from a gallery; review, sync
-and a live check are pending.
+worker as the clock between hooks. Workflow checkpoints are merged and synced too: the signal's
+`checkpoint` field tints and titles a checkpoint that waits for the person (`🔖`), one with open
+questions (`❔`) and an automatic carry (`⏩`) until the person acts, the final one by its icon alone,
+and a question dialog is permission's question variant with its own colour and icon.
 
 Linux ordinary signaling now carries scoped schema-2 identity through the existing helper path.
 Native schema-1 records and keys keep their semantics. Focused format/dispatch checks pass;
