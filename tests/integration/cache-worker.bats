@@ -482,6 +482,7 @@ for name, want in (("AskUserQuestion", ["permission question"]), ("Bash", ["perm
 assert routes("Notification", "permission_prompt") == ["permission notify"], routes("Notification", "permission_prompt")
 # Claude Code's own internal agents stop with an empty agent type; only real subagents may count
 assert routes("SubagentStop", "Explore") == ["subagent-stop"] and routes("SubagentStop", "") == []
+assert routes("Stop", "") == ["complete"]
 PY
     done
 }

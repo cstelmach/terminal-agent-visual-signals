@@ -105,6 +105,14 @@ _tavs_claude_config_dirs() {
     done
 }
 
+# Internal: replace every file with extension $2 of source folder $1 in $target_dir
+_sync_folder() {
+    local file
+    for file in "$TAVS_ROOT/$1/"*."$2"; do
+        _tavs_replace_file "$file" "$target_dir/$1/${file##*/}" || return 1
+    done
+}
+
 # Internal: sync source files to a target directory
 _sync_to_target() {
     local target_dir="$1"
@@ -116,28 +124,28 @@ _sync_to_target() {
     echo ""
 
     mkdir -p "$target_dir/src/core" "$target_dir/src/config" "$target_dir/src/cli" || return 1
-    cp "$TAVS_ROOT/tavs" "$target_dir/tavs" || return 1
+    _tavs_replace_file "$TAVS_ROOT/tavs" "$target_dir/tavs" || return 1
     local file
     for file in src/agents/claude/trigger.sh src/agents/codex/trigger.sh \
         src/agents/gemini/trigger.sh src/agents/gemini/hooks.json src/agents/codex/hooks.json \
         src/agents/claude/hooks.json hooks/hooks.json src/shell/tavs-shellrc.sh \
         src/install/install-codex.sh src/install/install-gemini.sh src/install/install.sh; do
         mkdir -p "$target_dir/${file%/*}" || return 1
-        cp "$TAVS_ROOT/$file" "$target_dir/$file" || return 1
+        _tavs_replace_file "$TAVS_ROOT/$file" "$target_dir/$file" || return 1
     done
 
     # Core modules and their required challenge data.
     _tavs_copy_ordinary_helper_files "$target_dir/src/core" || return 1
-    cp "$TAVS_ROOT/src/core/"*.sh "$target_dir/src/core/" || return 1
-    cp "$TAVS_ROOT/src/core/"*.txt "$target_dir/src/core/" || return 1
+    _sync_folder src/core sh || return 1
+    _sync_folder src/core txt || return 1
     echo "  Synced src/core/*.sh (+ data and ordinary helper modules)"
 
     # Config files
-    cp "$TAVS_ROOT/src/config/"*.conf "$target_dir/src/config/" || return 1
+    _sync_folder src/config conf || return 1
     echo "  Synced src/config/*.conf"
 
     # CLI subcommands
-    cp "$TAVS_ROOT/src/cli/"*.sh "$target_dir/src/cli/" || return 1
+    _sync_folder src/cli sh || return 1
     chmod +x "$target_dir/tavs" "$target_dir/src/core/trigger.sh" \
         "$target_dir/src/agents/claude/trigger.sh" "$target_dir/src/agents/codex/trigger.sh" \
         "$target_dir/src/agents/gemini/trigger.sh" "$target_dir/src/install/install-codex.sh" \
@@ -146,7 +154,7 @@ _sync_to_target() {
 
     # Theme files
     if [[ -d "$target_dir/src/themes" ]]; then
-        cp "$TAVS_ROOT/src/themes/"*.conf "$target_dir/src/themes/" || return 1
+        _sync_folder src/themes conf || return 1
         echo "  Synced src/themes/*.conf"
     fi
 
