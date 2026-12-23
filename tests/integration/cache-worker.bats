@@ -768,6 +768,16 @@ PY
     _run kill
 }
 
+@test "a turn that ends without a Stop (Esc, an API error) leaves the working state" {
+    local file event command
+    for file in hooks/hooks.json src/agents/claude/hooks.json; do
+        for event in Stop Interrupt StopFailure; do
+            command=$(jq -r --arg e "$event" '.hooks[$e][0].hooks[0].command // empty' "$REPO_ROOT/$file")
+            [[ "${command##*trigger.sh }" == complete ]] || { echo "$file: $event runs '$command'"; return 1; }
+        done
+    done
+}
+
 @test "a timer listed before a hook whose render failed keeps running: an unchecked hook ends nothing (review 12b, delta I1)" {
     _checkpoint_title_conf
     _signal 1200
