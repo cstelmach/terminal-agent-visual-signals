@@ -424,7 +424,7 @@ conflict (`git merge-tree`).
 | `hook-observations`, `counter-integrity`, `idle-worker-mute`, `managed-background`, `background-intent`, `helper-selection`, `cmd-sync` | all 116 pass | 20:00 to 20:24 |
 | `tests/unit/test_portable_helper.py` | 8 of 33 fail, 7 of them on the old code too, by the 100 ms write limit; the eighth passes when repeated and never runs the changed line | 20:32, load 240 |
 | `tests/test_title.py` | no result: every test ran into the harness's 5 s limit | 20:30, load 240 |
-| `cmd-lock`, `shellrc`, `cache-signal`, the other Python tests, the Swift suite | **not run** on the final code | |
+| The other 21 Bats files, the other Python tests, the Swift suite | **not run** on the final code | |
 
 The Swift sources are unchanged on the branch. What no reviewer has seen: commit `a9b711b` (`tavs sync` by rename),
 which came after both reviews, and versions 1.1 and 1.2 of the two specs, which answer the spec review.
@@ -432,10 +432,12 @@ which came after both reviews, and versions 1.1 and 1.2 of the two specs, which 
 ### Next steps, in this order
 
 1. **Finish the check of the fix.** Look at `uptime` first. With a load below about 45, run in the background
-   `/bin/bash /Volumes/external/agent-data/scratch/tavs/true-states/verify.sh`. It runs only the parts that are still
-   open, one after another, compares with the old code in the main folder (so run it **before** the merge), waits
-   up to 2.5 hours for a calm Mac and cleans up after itself. Results: `verify/summary.txt` beside it. Go on when no
-   test fails on the branch that passes on the old code.
+   `/bin/bash /Volumes/external/agent-data/scratch/tavs/true-states/verify.sh`. It runs only the parts that are
+   still open (21 Bats files and all Python tests), one after another, repeats failures alone, compares with the
+   old code in the main folder (so run it **before** the merge), waits for a calm Mac for up to 4 hours in all,
+   and cleans up after itself. Results: `verify/summary.txt` beside it. Go on when no test fails on the branch
+   that passes on the old code, and no part was cut off (`TIME LIMIT`, or fewer results than "of N"). The local
+   `.pool.yaml` keeps these tests on this Mac.
 2. **Merge both branches** (the person approved "fix, review, roll out" on 2026-12-23):
    ```bash
    cd /Users/cs/local/code/apps/terminal-agent-visual-signals
@@ -444,8 +446,14 @@ which came after both reviews, and versions 1.1 and 1.2 of the two specs, which 
    git merge --no-ff fix/true-states -m "Merge branch 'fix/true-states': resting sessions no longer show as working"
    ```
    Keep the branches. Pushing publishes: the repository is public. Look at the diff for real names first.
-3. **Roll out:** let a reviewer read `a9b711b` first, since it is the tool of the rollout. Note the synced commit (`662125c` is what the copies of all five accounts hold now, compared file by file), then `./tavs sync` from
-   `main`. Way back: `git switch --detach 662125c`, `./tavs sync`, `git switch main`.
+3. **Roll out:** let a reviewer read `a9b711b` first, since it is the tool of the rollout. Then `./tavs sync`
+   from `main`. The plugin copies of all five accounts hold `662125c` now (compared file by file). Way back, with
+   the old sources but the new, safe sync (never sync from a checkout of `662125c`: its sync overwrites scripts
+   that hooks are reading):
+   ```bash
+   git switch -c way-back main && git checkout 662125c -- src/core src/agents hooks
+   git commit -m "Way back: sources before the state fix" && ./tavs sync && git switch main
+   ```
 4. **Prove it live.** Before the rollout 12 of 35 sessions were wrong (20:20). Rows that are wrong stay wrong
    until their session's next hook, so compare again after some of them had a turn and 4 minutes of rest:
    `python3 -I /Volumes/external/agent-data/scratch/tavs/true-states/compare-states.py` (read-only, 20 s).
@@ -482,8 +490,9 @@ which came after both reviews, and versions 1.1 and 1.2 of the two specs, which 
 - **Test suites in parallel on a loaded Mac.** Three parts at once plus two reviewers, at a load of 80 to 260,
   gave failures that meant nothing. At 250 even one part alone got through 2 tests in 25 minutes. Run parts one
   after another and wait for a load below about 45 (`verify.sh` in the scratch folder does both).
-- **Stopping `run-isolated.sh` from outside.** It detaches its command, so ending the outer script leaves the
-  tests running. Kill the group in `<test root>/pgid`.
+- **Stopping a script around `run-isolated.sh`.** The runner ends its detached tests when it gets the signal itself,
+  but a script around it that is stopped does not pass the signal on, and the tests keep running. Then kill the group
+  in `<test root>/pgid`. `verify.sh` does this itself.
 - **Earlier forms of the guard:** inside the `subagent-stop` branch the row stays right, but the resting timer
   dies, because the observation is already published. Without the condition "count at most 1" a test with two
   subagents behind a dialog breaks. Deleting the count instead of lowering it can drop a newer one.
@@ -507,7 +516,8 @@ which came after both reviews, and versions 1.1 and 1.2 of the two specs, which 
 - macOS sorts the Window menu and the Dock menu by title, again at every change: white before 🟥 🟦 🟧 🟨 🟩 🟪 🟫.
 - `/Applications/TAVS.app` is the build of 3 October. It lacks the abilities the current scripts ask for, so every
   hook uses the Python helper, and by the source `tavs lock` and `tavs unlock` cannot work (read, not run).
-  Installing a new build **before** a sync with the board's switch would move all live hooks to the native writer.
+  Installing a new build would therefore move all live hooks to its native writer at once. First the switch from the
+  board spec (4.4) must exist and be synced to every plugin copy.
 - About 30 % of the end-of-turn renders time out under load (100 ms limit). Cause open: titles spec, Phase 1.
 - `python3 -E` also ignores `PYTHONDONTWRITEBYTECODE`. The helper has no `-B` on purpose: without a bytecode
   cache every hook would compile its modules again.
