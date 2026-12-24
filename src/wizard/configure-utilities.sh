@@ -64,6 +64,13 @@ print_info() {
     echo -e "  ${DIM}$1${NC}"
 }
 
+# No more input: stop, instead of asking forever or taking the default for an answer. In read_choice this ends
+# only the $(...), and set -e in configure.sh then ends the wizard.
+end_of_input() {
+    printf '\nNo more input: the wizard stops here, the configuration was not changed.\n' >&2
+    exit 1
+}
+
 read_choice() {
     local prompt="$1"
     local default="$2"
@@ -75,7 +82,7 @@ read_choice() {
     else
         echo -ne "${GREEN}$prompt: ${NC}" >&2
     fi
-    read -r result
+    read -r result || [[ -n "$result" ]] || end_of_input
     # Sanitize input: remove control chars and trim whitespace
     result="${result//$'\r'/}"                        # Remove CR (CRLF terminals)
     result="${result//$'\t'/ }"                       # Tabs to spaces
@@ -90,7 +97,7 @@ confirm() {
     local result
 
     echo -ne "${GREEN}$prompt [Y/n]: ${NC}"
-    read -r result
+    read -r result || [[ -n "$result" ]] || end_of_input
     # Sanitize input: remove control chars and trim whitespace
     result="${result//$'\r'/}"                        # Remove CR (CRLF terminals)
     result="${result//$'\t'/ }"                       # Tabs to spaces
