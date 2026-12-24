@@ -684,3 +684,42 @@ Written at 06:36. All Ghostty windows were closed by accident on 23 December at 
 Before heavy work look at `uptime` and `memory_pressure -Q`; wait while the load is above 40 or less than 30 % of memory
 is free; one heavy job at a time; at most two subagents at once. Pushing, sending, deleting, restarting and
 spending need a new yes. Merge and sync were approved on 23 December ("test tonight, then go live").
+
+
+## Lead session of 2026-12-24, from 06:44: waiting for calm, repairs and the Attention draft
+
+Written at 07:10, while the rollout waits. The load has been between 155 and 450 since 06:44, all of it from other
+sessions; no process of ours is left over from tests.
+
+### Where things stand
+
+| Piece | State |
+|---|---|
+| Rollout (steps 1 to 4 of the entry before) | waits for `cmd-sync.bats`; nothing merged, synced or pushed |
+| Repair "leaking tests", branch `fix/leaking-tests`, 2 commits | built test first, its own tests pass; review running; full suites open |
+| Repair "faster hooks" and the rest of the sync review, branch `fix/faster-hooks` (on top of the state fix and the first repair) | the switch is committed (13 of 13 in `helper-selection.bats`); the new sync order, messages, tests and docs are written but **not committed, because their tests have not run yet** |
+| Spec "Attention", `docs/specs/attention_2026-12-24/SPEC.md` | draft, review running |
+
+### What was found
+
+- **The commit `904dd67` had no review**, although the handoff said the last unreviewed one was approved: it came after
+  that review. Read by this session, which did not write it: no fault found.
+- **The configuration wizard cannot finish on macOS**, on `main` too: step 5 dies on bash 4 syntax, and the faces step
+  offers an empty list. Not repaired; it belongs to the public release. `docs/BUG_REFERENCE.md` has the details.
+- **`configure.sh --reset` without input deleted the configuration.** Repaired with the leaking tests.
+- **`tavs sync` never copied the wizard and the StatusLine bridge.** In 5 of 10 plugin copies they are older than `main`.
+  Repaired with the second repair.
+- **Before the push:** the branches name one more private project of the person (the loop board) and a path in it. The
+  other private tool is named publicly already. Session ids in the samples are made up.
+
+### What worked
+
+- **Repair the harness before the test that hangs.** The failing run of the wizard test left nothing behind.
+- **Asking what happens at every prompt, not only the first.** That is how the wizard's two old faults came up.
+
+### What did not work
+
+- **Running single tests at a load above 300.** One was cut off by its time limit, and even a process list took two
+  minutes. Below about 200 single tests still gave clear answers.
+- **A heredoc inside a heredoc with the same end marker,** and wrapping old paragraphs by script. Both were undone at once;
+  write edit scripts with their own marker and touch only your own text.
