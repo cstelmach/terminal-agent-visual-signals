@@ -55,6 +55,34 @@ echo "chain=$chain"'"'" _ "$REPO_ROOT"
     ! pgrep -f 'sleep 43210'
 }
 
+@test "runner ends what its child left running in the background" {
+    run bash "$REPO_ROOT/tests/run-isolated.sh" bash -c 'sleep 98.31 & echo started'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *started* ]]
+    sleep 0.5
+    ! pgrep -f '^sleep 98[.]31'
+}
+
+@test "a shell helper that runs into its time limit leaves no child of its pipeline running" {
+    run bash "$REPO_ROOT/tests/run-isolated.sh" env PYTHONPATH="$REPO_ROOT/tests" python3 -c '
+import subprocess, time
+from conftest import run_bash, run_zsh
+for shell in (run_bash, run_zsh):
+    try:
+        shell("sleep 97.31 | cat", timeout=0.5)
+    except subprocess.TimeoutExpired:
+        pass
+    else:
+        raise SystemExit("the time limit did not end the command")
+    end = time.monotonic() + 5
+    while subprocess.run(["pgrep", "-f", "^sleep 97[.]31"], capture_output=True).returncode == 0:
+        if time.monotonic() > end:
+            raise SystemExit(f"{shell.__name__}: a child is still running")
+        time.sleep(0.1)
+'
+    [ "$status" -eq 0 ] || { printf '%s\n' "$output"; return 1; }
+}
+
 @test "Python clean environments and shell helpers retain the private roots" {
     cat > "$CASE_DIR/check.py" <<'PY'
 import importlib.util
