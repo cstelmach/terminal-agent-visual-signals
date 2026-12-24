@@ -1,7 +1,7 @@
 # Organizer and reversible focus roadmap
 
-Last Updated: 2026-12-23 (Europe/Vienna)
-Version: 1.56
+Last Updated: 2026-12-24 (Europe/Vienna)
+Version: 1.57
 
 ## Now: a board you can trust (2026-12-23)
 
@@ -14,10 +14,10 @@ measurements: `/Volumes/external/agent-data/reports/2026-12-23/tavs-board-discov
 | 2 | Repairs: tests that leak processes, hooks that no longer ask the old app | own small branches | after 1 (CLAUDE.md is corrected) |
 | 3 | [Aligned titles](specs/aligned-titles_2026-12-23/SPEC.md) | own specex chain | spec reviewed; starts after 2 |
 | 4 | [Session board in the menu bar](specs/session-board_2026-12-23/SPEC.md) | own specex chain | spec reviewed; starts after phase 4 of the titles |
-| 5 | Attention (decisions below) | spec to be written while 3 and 4 run | next spec |
+| 5 | [Attention](specs/attention_2026-12-24/SPEC.md) (decisions below) | own specex chain | spec reviewed; starts after 4 |
 | 6 | Breaks and study: a break after X hours of work, pomodoro, a study set or a small task while agents work | spec to be written | after 5 |
 | 7 | Other agents: Codex CLI with real hooks, the Codex app, Gemini, on the same board and titles | spec to be written | after 6 |
-| 8 | Public release: changelog, themes and sharing, README, the repository name `tavs`, a new version, clean upgrades of manual installs | spec to be written | after 7 |
+| 8 | Public release: changelog, themes and sharing, README, the repository name `tavs`, a new version, clean upgrades of manual installs, a wizard that can finish on macOS (it stops at step 5, and its face list is empty) | spec to be written | after 7 |
 
 **Decided for "Attention"** (the person, 2026-12-23):
 
