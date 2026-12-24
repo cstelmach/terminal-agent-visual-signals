@@ -93,7 +93,8 @@ def test_private_environment():
     spec = importlib.util.spec_from_file_location("test_config", Path.cwd() / "tests/conftest.py")
     config = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(config)
-    keys = ("TAVS_RUNTIME_DIR", "TAVS_TMP_DIR", "XDG_RUNTIME_DIR", "TTY_DEVICE", "TAVS_TEST_HELPER_BIN")
+    keys = ("TAVS_RUNTIME_DIR", "TAVS_TMP_DIR", "XDG_RUNTIME_DIR", "TTY_DEVICE", "TAVS_TEST_HELPER_BIN",
+            "TAVS_ORGANIZER_SWITCH")
     clean = config.clean_env.__wrapped__()
     for key in keys:
         assert clean[key] == os.environ[key], key
