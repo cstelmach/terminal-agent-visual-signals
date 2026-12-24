@@ -93,10 +93,9 @@ Wrong faces appearing (e.g., round brackets instead of square for Claude).
 
 **Solution 1: Update plugin cache**
 ```bash
-# Copy updated files to plugin cache
-CACHE_DIR="$HOME/.claude/plugins/cache/terminal-agent-visual-signals/tavs/*/src"
-cp src/core/*.sh "$CACHE_DIR/core/"
-cp src/config/*.conf "$CACHE_DIR/../config/" 2>/dev/null
+claude plugin update tavs@terminal-agent-visual-signals  # keeps the cached copy while the version is the same
+# Or, from the source repository:
+./tavs sync
 ```
 
 **Solution 2: Check for user overrides**
@@ -359,9 +358,9 @@ zsh -c 'source src/core/theme-config-loader.sh && echo "TAVS_TITLE_FORMAT=$TAVS_
 
 **If issue persists after updating:**
 ```bash
-# Update plugin cache with fixed code
-CACHE=$(ls -d "$HOME/.claude/plugins/cache/terminal-agent-visual-signals/tavs/"* 2>/dev/null | tail -1)
-cp src/core/*.sh "$CACHE/src/core/"
+claude plugin update tavs@terminal-agent-visual-signals  # keeps the cached copy while the version is the same
+# Or, from the source repository:
+./tavs sync
 ```
 
 ### Subagent State Issues
@@ -381,8 +380,9 @@ grep "ENABLE_SUBAGENT" ~/.tavs/user.conf
 
 **Solution 1: Update plugin cache**
 ```bash
-CACHE=$(ls -d "$HOME/.claude/plugins/cache/terminal-agent-visual-signals/tavs/"* 2>/dev/null | tail -1)
-cp src/core/*.sh "$CACHE/src/core/" && cp src/config/*.conf "$CACHE/src/config/"
+claude plugin update tavs@terminal-agent-visual-signals  # keeps the cached copy while the version is the same
+# Or, from the source repository:
+./tavs sync
 ```
 
 **Solution 2: Test manually**

@@ -49,7 +49,8 @@ _tavs_helper_select() {
         _TAVS_HELPER_CHECKED=1 _TAVS_HELPER_BIN="" _TAVS_HELPER_BACKEND=""
         local native portable organizer="" managed="" support=""
         native=$(_tavs_helper_native_candidate)
-        if [[ -x "$native" ]]; then
+        # Only with the organizer's switch file: asking the app starts it twice in every hook
+        if [[ -e "${TAVS_ORGANIZER_SWITCH:-$HOME/.tavs/organizer.enabled}" && -x "$native" ]]; then
             organizer=$(env -u TAVS_SESSIONS_TEST_ROOT -u TAVS_SESSIONS_TEST_FIXTURE \
                 -u TAVS_SESSIONS_TEST_TARGETS "$native" --validate-config --organizer-capabilities \
                 2>/dev/null) || organizer=""

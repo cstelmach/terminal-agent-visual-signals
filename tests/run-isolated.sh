@@ -11,6 +11,7 @@ test_root=$(mktemp -d "${TMPDIR:-/tmp}/tavs-isolated.XXXXXX")
 mkdir -p "$test_root/home" "$test_root/tmp" "$test_root/runtime" "$test_root/state" \
     "$test_root/xdg" "$test_root/cache"
 : > "$test_root/tty"
+: > "$test_root/organizer.enabled"
 printf 'Isolated test log: %s/command.log\n' "$test_root"
 
 # Run the command detached from this process tree. Producer discovery walks parent PIDs, so a
@@ -27,6 +28,7 @@ printf 'Isolated test log: %s/command.log\n' "$test_root"
             TAVS_RUNTIME_DIR="$test_root/runtime" TAVS_TMP_DIR="$test_root/state" \
             _TAVS_TMP_DIR="$test_root/state" TTY_DEVICE="$test_root/tty" \
             TAVS_TEST_ROOT="$test_root" TAVS_TEST_HELPER_BIN="$TAVS_TEST_HELPER_BIN" \
+            TAVS_ORGANIZER_SWITCH="$test_root/organizer.enabled" \
             "$@" </dev/null > "$test_root/command.log" 2>&1 && rc=0 || rc=$?
         printf '%s\n' "$rc" > "$test_root/status.tmp" && mv "$test_root/status.tmp" "$test_root/status"
     ) &

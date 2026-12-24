@@ -88,7 +88,7 @@ EOF
         if [[ "$_TAVS_HELPER_BACKEND" == native ]]; then
             cli_success "Plugin cache synced. Submit a prompt to test."
         else
-            cli_info "Portable ordinary helper selected; native organizer/focus/recovery require the companion."
+            cli_info "Portable ordinary helper selected; native organizer/focus/recovery require the companion and the organizer switch."
             cli_success "Plugin cache synced."
         fi
     else
@@ -113,15 +113,19 @@ _tavs_claude_config_dirs() {
     done
 }
 
-# Internal: replace every file with extension $2 of source folder $1 in $target_dir
+# Internal: replace every file with extension $2 of source folder $1 in $target_dir, except the
+# dispatcher, which _sync_to_target publishes after its modules
 _sync_folder() {
     local file
+    mkdir -p "$target_dir/$1" || return 1
     for file in "$TAVS_ROOT/$1/"*."$2"; do
+        [[ "$file" == */src/core/trigger.sh ]] && continue
         _tavs_replace_file "$file" "$target_dir/$1/${file##*/}" || return 1
     done
 }
 
-# Internal: sync source files to a target directory
+# Internal: sync source files to a target directory. Hooks run meanwhile, so modules come before the
+# scripts that need them, and the hook routes come last.
 _sync_to_target() {
     local target_dir="$1"
     local target_name="$2"
@@ -131,40 +135,41 @@ _sync_to_target() {
     echo "  To:   $target_dir"
     echo ""
 
-    mkdir -p "$target_dir/src/core" "$target_dir/src/config" "$target_dir/src/cli" || return 1
-    _tavs_replace_file "$TAVS_ROOT/tavs" "$target_dir/tavs" || return 1
-    local file
-    for file in src/agents/claude/trigger.sh src/agents/codex/trigger.sh \
-        src/agents/gemini/trigger.sh src/agents/gemini/hooks.json src/agents/codex/hooks.json \
-        src/agents/claude/hooks.json hooks/hooks.json src/shell/tavs-shellrc.sh \
-        src/install/install-codex.sh src/install/install-gemini.sh src/install/install.sh; do
-        mkdir -p "$target_dir/${file%/*}" || return 1
-        _tavs_replace_file "$TAVS_ROOT/$file" "$target_dir/$file" || return 1
-    done
-
-    # Core modules and their required challenge data.
-    _tavs_copy_ordinary_helper_files "$target_dir/src/core" || return 1
-    _sync_folder src/core sh || return 1
-    _sync_folder src/core txt || return 1
-    echo "  Synced src/core/*.sh (+ data and ordinary helper modules)"
-
-    # Config files
-    _sync_folder src/config conf || return 1
-    echo "  Synced src/config/*.conf"
-
-    # CLI subcommands
+    # No hook reads these two
     _sync_folder src/cli sh || return 1
-    chmod +x "$target_dir/tavs" "$target_dir/src/core/trigger.sh" \
-        "$target_dir/src/agents/claude/trigger.sh" "$target_dir/src/agents/codex/trigger.sh" \
-        "$target_dir/src/agents/gemini/trigger.sh" "$target_dir/src/install/install-codex.sh" \
-        "$target_dir/src/install/install-gemini.sh" "$target_dir/src/install/install.sh" || return 1
-    echo "  Synced CLI, adapters, hooks, installers and shell integration"
+    _sync_folder src/wizard sh || return 1
+
+    _sync_folder src/config conf || return 1
+    _sync_folder src/config template || return 1
+    echo "  Synced src/config/*.conf (+ template)"
 
     # Theme files
     if [[ -d "$target_dir/src/themes" ]]; then
         _sync_folder src/themes conf || return 1
         echo "  Synced src/themes/*.conf"
     fi
+
+    # Core modules and their required challenge data.
+    mkdir -p "$target_dir/src/core" || return 1
+    _tavs_copy_ordinary_helper_files "$target_dir/src/core" || return 1
+    _sync_folder src/core sh || return 1
+    _sync_folder src/core txt || return 1
+    echo "  Synced src/core/*.sh (+ data and ordinary helper modules)"
+
+    # Entry points, then the hook routes
+    local file
+    for file in src/core/trigger.sh src/agents/claude/statusline-bridge.sh src/agents/claude/trigger.sh \
+        src/agents/codex/trigger.sh src/agents/gemini/trigger.sh src/shell/tavs-shellrc.sh \
+        src/install/install-codex.sh src/install/install-gemini.sh src/install/install.sh tavs \
+        src/agents/gemini/hooks.json src/agents/codex/hooks.json src/agents/claude/hooks.json hooks/hooks.json; do
+        [[ "$file" != */* ]] || mkdir -p "$target_dir/${file%/*}" || return 1
+        _tavs_replace_file "$TAVS_ROOT/$file" "$target_dir/$file" || return 1
+    done
+    chmod +x "$target_dir/tavs" "$target_dir/src/core/trigger.sh" \
+        "$target_dir/src/agents/claude/trigger.sh" "$target_dir/src/agents/codex/trigger.sh" \
+        "$target_dir/src/agents/gemini/trigger.sh" "$target_dir/src/install/install-codex.sh" \
+        "$target_dir/src/install/install-gemini.sh" "$target_dir/src/install/install.sh" || return 1
+    echo "  Synced CLI, wizard, adapters, hooks, installers and shell integration"
 
     echo ""
 }

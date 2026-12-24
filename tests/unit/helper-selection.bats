@@ -51,6 +51,24 @@ _select() {
     done
 }
 
+@test "without the organizer switch the app is neither started nor chosen, with it both" {
+    unset TAVS_ORGANIZER_SWITCH
+    export HOME="$BATS_TEST_TMPDIR/home"
+    local shell
+    for shell in /bin/bash /bin/zsh; do
+        rm -rf "$HOME"
+        : > "$CALLS"
+        run _select "$shell"
+        [ "$status" -eq 0 ]
+        [ "$output" = "portable"$'\n'"$FIXTURE/portable_helper.py" ]
+        [[ "$(cat "$CALLS")" != *native:* ]]
+        mkdir -p "$HOME/.tavs"
+        : > "$HOME/.tavs/organizer.enabled"
+        run _select "$shell"
+        [ "$output" = "native"$'\n'"$TAVS_TEST_HELPER_BIN" ]
+    done
+}
+
 @test "partial or unsupported native capability selects only the ordinary portable backend" {
     local mode shell
     for mode in organizer managed unsupported; do
