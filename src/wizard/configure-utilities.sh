@@ -67,7 +67,7 @@ print_info() {
 # No more input: stop, instead of asking forever or taking the default for an answer. In read_choice this ends
 # only the $(...), and set -e in configure.sh then ends the wizard.
 end_of_input() {
-    printf '\nNo more input: the wizard stops here, the configuration was not changed.\n' >&2
+    printf '\nNo more input: the wizard stops here, ~/.tavs/user.conf was not changed.\n' >&2
     exit 1
 }
 
