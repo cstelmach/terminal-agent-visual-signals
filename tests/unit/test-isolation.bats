@@ -55,6 +55,54 @@ echo "chain=$chain"'"'" _ "$REPO_ROOT"
     ! pgrep -f 'sleep 43210'
 }
 
+@test "runner ends what its child left running in the background" {
+    run bash "$REPO_ROOT/tests/run-isolated.sh" bash -c 'sleep 98.31 3>&- & echo started'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *started* ]]
+    sleep 0.5
+    ! pgrep -f '^sleep 98[.]31'
+}
+
+@test "a shell helper leaves nothing running, neither at its time limit nor after a normal end" {
+    run bash "$REPO_ROOT/tests/run-isolated.sh" env PYTHONPATH="$REPO_ROOT/tests" python3 -c '
+import subprocess, time
+from conftest import run_bash, run_zsh
+for shell, command in ((s, c) for s in (run_bash, run_zsh) for c in (
+        "sleep 97.31 | cat", "sleep 97.31 </dev/null >/dev/null 2>&1 & disown")):
+    try:
+        shell(command, timeout=0.5 if "cat" in command else 20)
+    except subprocess.TimeoutExpired:
+        assert "cat" in command, "the time limit ended a command that had finished"
+    else:
+        assert "cat" not in command, "the time limit did not end the command"
+    end = time.monotonic() + 5
+    while subprocess.run(["pgrep", "-f", "^sleep 97[.]31"], capture_output=True).returncode == 0:
+        if time.monotonic() > end:
+            raise SystemExit(f"{shell.__name__}: still running: {command}")
+        time.sleep(0.1)
+'
+    [ "$status" -eq 0 ] || { printf '%s\n' "$output"; return 1; }
+}
+
+@test "an interrupted run also ends the shell helper command in progress" {
+    bash "$REPO_ROOT/tests/run-isolated.sh" env PYTHONPATH="$REPO_ROOT/tests" python3 -c '
+from conftest import run_bash
+run_bash("sleep 96.31 | cat", timeout=60)' >/dev/null 2>&1 3>&- &
+    local runner=$! result=0 tries=0
+    until pgrep -f '^sleep 96[.]31' >/dev/null; do
+        (( ++tries < 300 )) || return 1
+        sleep 0.1
+    done
+    kill -TERM "$runner"
+    wait "$runner" || result=$?
+    [ "$result" -eq 130 ]
+    for (( tries = 0; tries < 50; tries++ )); do
+        pgrep -f '^sleep 96[.]31' >/dev/null || return 0
+        sleep 0.1
+    done
+    return 1
+}
+
 @test "Python clean environments and shell helpers retain the private roots" {
     cat > "$CASE_DIR/check.py" <<'PY'
 import importlib.util

@@ -12,6 +12,8 @@ Note: configure.sh has been modularized into:
 The main configure.sh orchestrates by sourcing these modules.
 """
 
+from pathlib import Path
+
 import pytest
 from conftest import run_bash, PROJECT_ROOT
 
@@ -69,14 +71,30 @@ class TestConfigureFunctions:
 class TestConfigureInteraction:
     """Test configure.sh interactive behavior (with simulated input)."""
 
-    def test_decline_enable_exits_cleanly(self):
-        """Declining to enable should exit without error."""
-        result = run_bash('''
-            echo "n" | ./configure.sh 2>&1 | tail -3
-        ''', cwd=WIZARD_DIR)
+    @pytest.fixture
+    def configured_env(self, clean_env, tmp_path):
+        """A home folder of its own with a user.conf, so that the wizard first asks "Reconfigure?"."""
+        (tmp_path / '.tavs').mkdir()
+        (tmp_path / '.tavs' / 'user.conf').write_text('THEME_MODE="static"\n')
+        return {**clean_env, 'HOME': str(tmp_path)}
 
-        # Should complete without crashing
-        assert result.returncode == 0 or "No changes" in result.stdout
+    def test_decline_reconfigure_exits_cleanly(self, configured_env):
+        """Declining ends the wizard without a change; the last answer needs no newline."""
+        result = run_bash('printf n | ./configure.sh', env=configured_env, cwd=WIZARD_DIR)
+
+        assert result.returncode == 0, result.stderr
+        assert "No changes made" in result.stdout
+
+    @pytest.mark.parametrize('arguments, answers', [('', ''), ('', 'y'), ('--reset', '')])
+    def test_end_of_input_ends_the_wizard(self, configured_env, arguments, answers):
+        """Without more input the wizard stops, instead of asking forever or taking the default for a yes."""
+        config = Path(configured_env['HOME']) / '.tavs' / 'user.conf'
+        before = config.read_text()
+        result = run_bash(f'printf "{answers}" | ./configure.sh {arguments}', env=configured_env, cwd=WIZARD_DIR)
+
+        assert result.returncode != 0
+        assert "No more input" in result.stderr
+        assert config.read_text() == before
 
     def test_shows_current_config(self):
         """Script should show current configuration on startup."""
