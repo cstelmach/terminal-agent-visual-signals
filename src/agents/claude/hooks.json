@@ -74,6 +74,30 @@
         ]
       }
     ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh complete interrupted",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh complete interrupted",
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Notification": [
       {
         "matcher": "permission_prompt",
@@ -160,6 +184,7 @@
     ],
     "SubagentStop": [
       {
+        "matcher": ".+",
         "hooks": [
           {
             "type": "command",

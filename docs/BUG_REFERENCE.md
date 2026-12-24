@@ -1,7 +1,46 @@
 # Bug Reference
 
-Last Updated: 2026-10-21 (Europe/Vienna)
-Version: 2.00
+Last Updated: 2026-12-23 (Europe/Vienna)
+Version: 2.01
+
+## Resting sessions show as working
+
+On 2026-12-23, 25 of 30 live sessions had the state `processing` and only 5 were busy. Claude Code
+fires `SubagentStop` for its own internal agents too: the session recap 180 s after a turn ends, a
+mod's fork, a compaction (inferred). No `SubagentStart` comes before it. `trigger.sh` read a stop at
+subagent count 0 as "all subagents done" and painted processing over the resting state, a waiting
+checkpoint or an open question dialog. The idle notification comes earlier (about 60 s) and could not
+repair it. Now a stop while no turn runs changes nothing and leaves before the observation, so the
+resting state's timer keeps the terminal; the hook route asks for a named agent type (`.+`).
+Prevention: compare the states with `claude agents --json`, which shows such an error at once.
+
+Still open: a background subagent's tool call paints working over an open dialog, and with two or
+more subagents a stop retitles it. Both need the hook's `agent_id`
+([aligned titles, Phase 2](specs/aligned-titles_2026-12-23/SPEC.md)).
+
+## A turn ended by Esc or an API error stays in the working state
+
+Claude Code runs no `Stop` hook then, but `Interrupt` (since 2.1.335) or `StopFailure`. Both now run
+`trigger.sh complete interrupted`, which the 400 ms grace period does not refuse: many API errors
+come within that time, and no later hook would repeat the change. A running session loads new routes
+only at its next start or `/reload-plugins`. Unverified: whether `StopFailure` also fires for a
+subagent.
+
+## A Python file in the session's folder stops every hook there
+
+With an empty entry in `PYTHONPATH`, Python looks in the current folder first. A `types.py` in `/tmp`
+then replaced Python's own module, every helper start failed, and seven sessions kept old titles. The
+helpers now ignore the environment (`python3 -E`). On Linux the helper needs an `env` with `-S`.
+
+## A folder below the home folder shows as `\~/name`
+
+Bash 3.2 and zsh keep the backslash of a quoted `\~` in a replacement; bash 5 drops it. The tilde now
+comes from a variable. Prevention: test path texts under `/bin/bash`.
+
+## `tavs sync` could break a hook that was running
+
+It overwrote scripts in place while bash was reading them piece by piece. It now writes a new file
+and renames it over the old one.
 
 ## Isolated tests bind owned PTYs to the caller's terminal
 

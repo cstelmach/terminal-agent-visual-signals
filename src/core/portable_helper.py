@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -E
 """Finite macOS/Linux ordinary helper entry; no native control or recovery capability."""
 
 import os

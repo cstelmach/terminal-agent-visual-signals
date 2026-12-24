@@ -17,6 +17,15 @@ _TAVS_SHELLRC_DEST="$HOME/.tavs/shellrc"
 _TAVS_FENCE_BEGIN="# >>> tavs shell integration >>>"
 _TAVS_FENCE_END="# <<< tavs shell integration <<<"
 
+# Hooks of running sessions read these files, and bash reads a script piece by piece: write the new
+# file beside the old one and rename it over, so that a reader keeps the file it opened.
+_tavs_replace_file() {
+    local next="$2.tavs-new.$$"
+    if cp "$1" "$next" && mv -f "$next" "$2"; then return 0; fi
+    rm -f "$next"
+    return 1
+}
+
 _tavs_copy_ordinary_helper_files() {
     local destination="$1" file
     mkdir -p "$destination" || return 1
@@ -25,7 +34,7 @@ _tavs_copy_ordinary_helper_files() {
         portable_render.py portable_renderer.py portable_ownership.py portable_policy.py \
         portable_device_writer.py portable_process_identity.py portable_lock_state.py; do
         [[ ! -L "$destination/$file" && ! -d "$destination/$file" ]] || return 1
-        cp "$TAVS_ROOT/src/core/$file" "$destination/$file" || return 1
+        _tavs_replace_file "$TAVS_ROOT/src/core/$file" "$destination/$file" || return 1
     done
     chmod +x "$destination/portable_helper.py"
 }
@@ -33,7 +42,7 @@ _tavs_copy_ordinary_helper_files() {
 _tavs_install_shellrc_files() {
     # Publish the entry point only after every adjacent dependency copies successfully.
     _tavs_copy_ordinary_helper_files "$HOME/.tavs/shell-helper" || return 1
-    cp "$_TAVS_SHELLRC_SRC" "$_TAVS_SHELLRC_DEST"
+    _tavs_replace_file "$_TAVS_SHELLRC_SRC" "$_TAVS_SHELLRC_DEST"
 }
 
 _tavs_shell_rc_files() {

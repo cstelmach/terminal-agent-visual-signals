@@ -594,8 +594,8 @@ the notification that follows (`permission notify`) keeps it.
 
 - **Method:** JSON hooks in `~/.claude/settings.json`
 - **Path:** `${CLAUDE_PLUGIN_ROOT}` variable
-- **Features:** Full event coverage (14 hook routes across 11 event types)
-- **Events:** UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest, Stop, Notification (permission_prompt, idle_prompt), SessionStart, SessionEnd, PreCompact (auto, manual), SubagentStart, SubagentStop
+- **Features:** Full event coverage (17 hook routes across 14 event types)
+- **Events:** UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest, Stop, StopFailure, Interrupt, Notification (permission_prompt, idle_prompt), SessionStart, SessionEnd, PreCompact (auto, manual), SubagentStart, SubagentStop
 - **Plugin:** Marketplace installation supported
 - **StatusLine Bridge:** Optional `statusline-bridge.sh` reads StatusLine JSON for context window data (silent data siphon — no stdout). See [Dynamic Titles](dynamic-titles.md).
 
@@ -683,6 +683,7 @@ Core trigger.sh:
        │    trigger.sh "subagent-stop"
        │      - Decrement counter
        │      - If count=0, return to processing
+       │      - While no turn runs: change nothing (Claude Code's own agents stop too)
        │      - Otherwise update title with new count
        │
        ▼

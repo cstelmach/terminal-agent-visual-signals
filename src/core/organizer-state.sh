@@ -40,7 +40,7 @@ _tavs_organizer_intake() {
             _tavs_organizer_call --organizer-intake "$provider" "$caller"
         else
             command -v python3 >/dev/null && \
-                python3 "${BASH_SOURCE[0]%/*}/portable_metadata.py" --legacy-intake "$provider"
+                python3 -E "${BASH_SOURCE[0]%/*}/portable_metadata.py" --legacy-intake "$provider"
         fi
     )
     export TAVS_PERMISSION_MODE="$mode" TAVS_TRANSCRIPT_PATH="$transcript"

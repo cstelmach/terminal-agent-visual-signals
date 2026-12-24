@@ -61,6 +61,24 @@ sync_fixture() {
     [ "$(cat "$TAVS_RUNTIME_DIR/lock.state")" = 'saved lock 43' ]
 }
 
+@test "a hook that is reading a script during the sync keeps the file it opened" {
+    exec 8< "$CACHE/src/core/trigger.sh" 7< "$MARKET/src/agents/claude/trigger.sh"
+    sync_fixture
+    [ "$(cat <&8)" = stale ]
+    [ "$(cat <&7)" = stale ]
+    exec 8<&- 7<&-
+    [ -z "$(find "$CACHE" "$MARKET" "$HOME/.tavs" -name '*.tavs-new.*')" ]
+}
+
+@test "a sync started from a plugin copy is refused and changes no other copy" {
+    sync_fixture
+    printf 'newer\n' > "$MARKET/src/core/trigger.sh"
+    run bash "$CACHE/tavs" sync
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"plugin copy"* ]]
+    [ "$(cat "$MARKET/src/core/trigger.sh")" = newer ]
+}
+
 # Create stale cache + marketplace installations under another Claude config dir.
 stale_account() {
     local config_dir="$1" target file

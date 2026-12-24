@@ -97,6 +97,16 @@ debug_log_invocation "$@"
 # Exit silently if no TTY available
 [[ -z "$TTY_DEVICE" ]] && exit 0
 
+# A SubagentStop while no turn runs changes nothing: Claude Code fires one for its own internal agents
+# too (the session recap 180 s after a turn, a mod's fork), with no SubagentStart before it. It leaves
+# before the observation, so that the resting state's timer keeps the terminal.
+if [[ "$1" == subagent-stop ]] && (( $(get_subagent_count) <= 1 )) && read_session_state; then
+    case "$SESSION_STATE" in
+        processing|subagent|compacting|tool_error) ;;
+        *) decrement_subagent_count >/dev/null; exit 0 ;;
+    esac
+fi
+
 _observation_state="$1"
 case "$_observation_state" in
     subagent-start|subagent-stop) _observation_state=subagent ;;
@@ -263,7 +273,8 @@ case "$STATE" in
         ;;
 
     complete)
-        should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
+        # Esc and an API error end the turn for good: no later hook would repeat a refused change
+        [[ "${2:-}" == interrupted ]] || should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
         reset_subagent_count  # Reset subagent tracking on complete
 
         if [[ "$ENABLE_COMPLETE" == "true" ]]; then

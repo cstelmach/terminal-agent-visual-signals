@@ -127,7 +127,7 @@ _tavs_update_session_table() (
     case "$OSTYPE" in
         darwin*) lockf -s -t 1 9 || return 1 ;;
         linux*)
-            python3 -c 'import fcntl, signal
+            python3 -I -c 'import fcntl, signal
 def expired(*_):
     raise SystemExit(75)
 signal.signal(signal.SIGALRM, expired)

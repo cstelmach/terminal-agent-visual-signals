@@ -741,6 +741,8 @@ print(json.dumps({
 
 SubagentStop fires when a subagent launched via the Task tool completes. This allows the main agent to evaluate and potentially request refinements.
 
+It also fires when one of Claude Code's own internal agents ends (the session recap 180 s after a turn, `/btw`, prompt suggestions), without a SubagentStart and with an empty `agent_type`. TAVS therefore matches `.+` and ignores a stop while no turn runs.
+
 #### Input Payload
 
 Same as Stop.
