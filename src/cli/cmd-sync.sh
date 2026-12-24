@@ -33,6 +33,14 @@ EOF
         return 0
     fi
 
+    # A plugin copy is a target, never a source: its files may be older than the other accounts' ones
+    case "$(cd -P "$TAVS_ROOT" && pwd)/" in
+        */plugins/cache/*|*/plugins/marketplaces/*)
+            cli_error "This is a plugin copy: $TAVS_ROOT"
+            cli_info "Run tavs sync from the source repository."
+            return 1 ;;
+    esac
+
     local synced_any=false config_dir label
 
     # --- Targets 1+2: Plugin cache and marketplace of every Claude account ---

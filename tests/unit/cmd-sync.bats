@@ -70,6 +70,15 @@ sync_fixture() {
     [ -z "$(find "$CACHE" "$MARKET" "$HOME/.tavs" -name '*.tavs-new.*')" ]
 }
 
+@test "a sync started from a plugin copy is refused and changes no other copy" {
+    sync_fixture
+    printf 'newer\n' > "$MARKET/src/core/trigger.sh"
+    run bash "$CACHE/tavs" sync
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"plugin copy"* ]]
+    [ "$(cat "$MARKET/src/core/trigger.sh")" = newer ]
+}
+
 # Create stale cache + marketplace installations under another Claude config dir.
 stale_account() {
     local config_dir="$1" target file
