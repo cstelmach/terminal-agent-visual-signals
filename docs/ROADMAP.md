@@ -1,16 +1,48 @@
 # Organizer and reversible focus roadmap
 
-Last Updated: 2026-12-11 (Europe/Vienna)
-Version: 1.54
+Last Updated: 2026-12-24 (Europe/Vienna)
+Version: 1.57
+
+## Now: a board you can trust (2026-12-23)
+
+Goal: the colour is true, the titles line up, and one place shows who needs you. Findings and
+measurements: `/Volumes/external/agent-data/reports/2026-12-23/tavs-board-discovery_*_1600.md`.
+
+| Order | Piece | Where | State |
+|---|---|---|---|
+| 1 | True states: resting sessions no longer show as working | branch `fix/true-states` | built and reviewed; goes live when the open tests pass, then `main` is pushed |
+| 2 | Repairs: tests that leak processes, hooks that no longer ask the old app | own small branches | after 1 (CLAUDE.md is corrected) |
+| 3 | [Aligned titles](specs/aligned-titles_2026-12-23/SPEC.md) | own specex chain | spec reviewed; starts after 2 |
+| 4 | [Session board in the menu bar](specs/session-board_2026-12-23/SPEC.md) | own specex chain | spec reviewed; starts after phase 4 of the titles |
+| 5 | [Attention](specs/attention_2026-12-24/SPEC.md) (decisions below) | own specex chain | spec reviewed; starts after 4 |
+| 6 | Breaks and study: a break after X hours of work, pomodoro, a study set or a small task while agents work | spec to be written | after 5 |
+| 7 | Other agents: Codex CLI with real hooks, the Codex app, Gemini, on the same board and titles | spec to be written | after 6 |
+| 8 | Public release: changelog, themes and sharing, README, the repository name `tavs`, a new version, clean upgrades of manual installs, a wizard that can finish on macOS (it stops at step 5, and its face list is empty) | spec to be written | after 7 |
+
+**Decided for "Attention"** (the person, 2026-12-23):
+
+- **Seen:** a finished session counts as seen when its window was in front for 3 seconds. Green stays until then and
+  turns purple afterwards. Only the menu bar app can watch the focus, so it must run.
+- **Notifications:** one Mac notification when a question, a permission prompt or an API error has waited 5 minutes
+  and its window was not looked at. A click opens the window. Nothing for finished turns or checkpoints: those
+  already have the person's own channel.
+- **Jump:** a TAVS command goes to the session that has waited longest. A Hyper key in BetterTouchTool calls it, and
+  agents and scripts can use the same command.
+- **Waiting time** shows only on the board, never in a title.
+
+The person chose this order on 2026-12-23. Waiting without a place yet: analytics over sessions, an open
+status standard with add-ons, faces per tool, the crab face, menu bar shapes per agent, a prerequisite
+task before coding, a hard lock that is harder to undo (parked until every restriction is proven
+reversible), and the paused [organizer](specs/tavs-priority-discovery_2026-10-04/SPEC.md).
+
+## Earlier work
 
 The prompt cache signal is merged and synced: the `{CACHE}` title token and a three-stage tint for
 large Claude Code sessions, read from claude-statusband's signal file per session, with the idle
-worker as the clock between hooks. Workflow checkpoints are source-built on branch
-`feat/checkpoint-signal`: the signal's `checkpoint` field tints and titles a checkpoint that waits
-for the person (`🔖`), one with open questions (`❔`) and an automatic carry (`⏩`) until the person
-acts, the final one by its icon alone, and a question dialog becomes permission's question variant
-with its own colour and icon. Colours and icons are the person's picks from a gallery; review, sync
-and a live check are pending.
+worker as the clock between hooks. Workflow checkpoints are merged and synced too: the signal's
+`checkpoint` field tints and titles a checkpoint that waits for the person (`🔖`), one with open
+questions (`❔`) and an automatic carry (`⏩`) until the person acts, the final one by its icon alone,
+and a question dialog is permission's question variant with its own colour and icon.
 
 Linux ordinary signaling now carries scoped schema-2 identity through the existing helper path.
 Native schema-1 records and keys keep their semantics. Focused format/dispatch checks pass;
