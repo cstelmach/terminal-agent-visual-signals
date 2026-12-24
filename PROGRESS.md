@@ -1,7 +1,7 @@
 # Progress Log — TAVS Hard Lock
 
-> **Newest entry, start here:** [Checkpoint Summary 2026-12-23: a board you can trust](#checkpoint-summary-2026-12-23-a-board-you-can-trust)
-> at the end of this file. The plan for that work is the table "Now" in [docs/ROADMAP.md](docs/ROADMAP.md);
+> **Newest entry, start here:** "Handoff 2026-12-24: tests done, the rollout is next", the last section of this file.
+> Its background is the section before it, "Checkpoint Summary 2026-12-23: a board you can trust". The plan for that work is the table "Now" in [docs/ROADMAP.md](docs/ROADMAP.md);
 > PLAN.md and the header below belong to the finished hard lock of July 2026.
 
 **Spec:** /Users/cs/.claude/plans/i-had-following-thoughts-reflective-naur.md
@@ -438,6 +438,9 @@ which came after both reviews, and versions 1.1 to 1.3 of the two specs, which a
 
 ### Next steps, in this order
 
+> Step 1 is done and step 4 has a sharper measure since 24 December: the last section of this file has the present list.
+> The commands below stay valid.
+
 1. **Finish the check of the fix.** The run is already waiting. Read
    `/Volumes/external/agent-data/scratch/tavs/true-states/verify/summary.txt`:
    - a `done` line at the end of the last run: judge it. **Good** means: no test fails only on the branch, no part was
@@ -613,3 +616,71 @@ next prompt; other users keep the present default title.
   project names, so they stay out of this public repository).
 - Scripts: `start-verify.sh`, `verify.sh` and `compare-states.py` in `/Volumes/external/agent-data/scratch/tavs/true-states/`; the
   reproduction and the padding prototype under `/Volumes/external/agent-data/scratch/tavs/board-discovery/1600/`.
+
+
+## Handoff 2026-12-24: tests done, the rollout is next
+
+Written at 06:36. All Ghostty windows were closed by accident on 23 December at 23:49; the lead session was reopened at
+05:36 and worked until this entry. Nobody else had taken over the work.
+
+### Where things stand
+
+| Piece | State |
+|---|---|
+| State fix, `fix/true-states`, 8 commits, last one `904dd67` | tests good, every commit up to `a9b711b` reviewed, **not merged, not synced** |
+| Specs, roadmap, samples, `docs/board-specs` | **not merged** |
+| `tests/unit/cmd-sync.bats` on `904dd67` | waits for a calm Mac since 06:34 as a process of its own, at most 3 hours; result in `verify/sync-tests.txt` |
+| `main`, GitHub, plugin copies, `~/.tavs`, Ghostty config | unchanged (`662125c`) |
+| TAVS app | off, on purpose |
+
+### What was done
+
+1. **The night's test run is good.** It started at 23:53, four minutes after the windows were closed, and ended at 23:58
+   at a load of 18 falling to 4: all 21 open Bats files pass; two tests failed once and passed alone. Python: 598 pass,
+   2 fail; one fails on the old code too, the other (`test_states_return_immediately[reset]`, a time limit) passed twice
+   alone.
+2. **`cache-worker` again, at a load of 34:** 42 of 42. Yesterday's two failures were the load.
+3. **Review of `a9b711b`** (`/Volumes/external/agent-data/reports/2026-12-24/tavs-sync-by-rename_review-claude_0610.md`): approved, "can be run
+   now". One finding was a mistake of that commit: a sync started from a plugin copy used to fail and would now have
+   spread that copy's files to all accounts.
+4. **Repaired, test first, `904dd67`:** `tavs sync` refuses to start from a plugin copy. Its test fails without the guard
+   and passes with it; the run of the whole file was cut off after 8 of 22 (all 8 pass), hence the waiting run.
+5. **CLAUDE.md** no longer recommends copying files into a plugin folder by hand.
+
+### Next steps
+
+1. Read `/Volumes/external/agent-data/scratch/tavs/true-states/verify/sync-tests.txt`. Good is `ok=22 not_ok=0 of 22`. No `done` line and
+   no process in `sync-tests.pid`: start `start-sync-tests.sh` beside it again.
+2. Merge both branches, commands in step 2 of the entry before. Then, in the main folder on `main`, `./tavs sync`;
+   **read its exit code** (the guard for linked files ends without a message) and note the time. Compare a few files of
+   each account with `cmp`.
+3. **Prove it live**, at least one hour later: `python3 -I
+   /Volumes/external/agent-data/scratch/tavs/true-states/compare-states.py '2026-12-24 HH:MM'` with the time of the sync. **Proven** means: "shown as
+   working, but rests" is 0 in two looks 5 minutes apart, with at least 10 right rows written since the sync. The other
+   direction, "busy, but shown otherwise", is not what this fix repairs: 4 of 40 before the rollout. If it is clearly
+   higher afterwards, look at the new guard in `trigger.sh` first.
+4. **Ask the person before the push.** On 24 December they said again that pushing needs their yes.
+5. The two repairs of step 7 above (leaking tests, faster hooks), and with the second one what is left of the review:
+   copy modules before entry points and `hooks.json` last (F2), a message when the guard for linked files stops a run
+   (F3), refuse a folder as a destination (F5), test `portable_helper.py` too (F6), and take the manual copies out of
+   `docs/reference/development-testing.md` and `docs/troubleshooting/overview.md` (F7).
+6. Steps 8 and 9 above: the titles chain, meanwhile the spec "Attention".
+
+### What worked
+
+- **Detaching long runs from the session.** It survived the closed windows and used the calm that followed.
+- **Waiting for calm.** The same tests that failed all evening passed within five minutes at a low load.
+- **A review of the tool before using it.** It found the one way in which the safer sync was worse than the old one.
+- **Measuring in both directions.** Mixed together, the live check would have called a good rollout a failure.
+
+### What did not work
+
+- **A time limit of 110 s for a whole test file:** the load rose from 35 to 180 within minutes and cut the run off.
+  `when-calm.sh <command>` waits first (load below 40, 30 % of memory free, twice in a row).
+- **Tying a waiting run to the session again**, on the morning after that lesson. Use the `start-….sh` scripts.
+
+### Rules from the person since 24 December
+
+Before heavy work look at `uptime` and `memory_pressure -Q`; wait while the load is above 40 or less than 30 % of memory
+is free; one heavy job at a time; at most two subagents at once. Pushing, sending, deleting, restarting and
+spending need a new yes. Merge and sync were approved on 23 December ("test tonight, then go live").

@@ -11,7 +11,7 @@ author: Claude (Opus 5.6), decided with Christian Stelmach
 
 # Aligned titles: Specification
 
-Last Updated: 2026-12-23 | Version: 1.3 (answers of the evening Q&A)
+Last Updated: 2026-12-24 | Version: 1.4 (one more fact to measure in Phase 1)
 
 ## Read first
 
@@ -290,7 +290,7 @@ which dialog is shown.
 
 ### Phase 1: Facts and intake
 
-**Scope:** Settle three open facts, then add the fields of 4.4, and `Interrupt` and `StopFailure` to the
+**Scope:** Settle four open facts, then add the fields of 4.4, and `Interrupt` and `StopFailure` to the
 event lists of `portable_metadata.py` and `portable_records.py` (today both arrive as an unknown event).
 
 1. Watch the title of a busy session for one whole turn (read-only, Ghostty's AppleScript). Does Claude
@@ -300,9 +300,12 @@ event lists of `portable_metadata.py` and `portable_records.py` (today both arri
 3. With a logging hook in a scratch session: does `StopFailure` fire for a failing subagent, and with an
    `agent_id`? Does `/branch` fire a `SessionEnd`? What does `background_tasks` hold for a shell, a subagent
    and a workflow, and which hook fires when each of them ends?
+4. Busy sessions that are shown as resting: 4 of 40 on 2026-12-24 at a load of 300. Does a turn that starts without a
+   prompt (a background task ends, a scheduled wake-up) fire any hook before its first tool result, or do the hooks
+   only come late on a congested Mac?
 
 **Acceptance criteria:**
-- [ ] The three facts are in PROGRESS.md with numbers or payload shapes. If Claude Code covers the
+- [ ] The four facts are in PROGRESS.md with numbers or payload shapes. If Claude Code covers the
       title, the checkpoint asks the person with the options.
 - [ ] Each field of 4.4 reaches the core; a missing, oversized or control-character value ends as empty,
       and all other fields still arrive.
