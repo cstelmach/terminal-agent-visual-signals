@@ -11,7 +11,7 @@ author: Claude (Opus 5.6), decided with Christian Stelmach
 
 # Aligned titles: Specification
 
-Last Updated: 2026-12-24 | Version: 1.4 (one more fact to measure in Phase 1)
+Last Updated: 2026-12-24 | Version: 1.5 (what "busy" means for a session with background commands)
 
 ## Read first
 
@@ -300,9 +300,10 @@ event lists of `portable_metadata.py` and `portable_records.py` (today both arri
 3. With a logging hook in a scratch session: does `StopFailure` fire for a failing subagent, and with an
    `agent_id`? Does `/branch` fire a `SessionEnd`? What does `background_tasks` hold for a shell, a subagent
    and a workflow, and which hook fires when each of them ends?
-4. Busy sessions that are shown as resting: 4 of 40 on 2026-12-24 at a load of 300. Does a turn that starts without a
-   prompt (a background task ends, a scheduled wake-up) fire any hook before its first tool result, or do the hooks
-   only come late on a congested Mac?
+4. Busy sessions that are shown as resting: mostly answered on 2026-12-24. All four looked at had ended their turn and
+   still ran a background command; Claude Code reports that as `busy`, and 4.1's row "background work" will show it.
+   Left to check: does a turn that starts without a prompt (a background task ends, a scheduled wake-up) fire any hook
+   before its first tool result?
 
 **Acceptance criteria:**
 - [ ] The four facts are in PROGRESS.md with numbers or payload shapes. If Claude Code covers the
@@ -349,6 +350,10 @@ folder that has a TAVS plugin copy, and list the differences.
 | `busy` | `processing`, `subagent`, `compacting`, `tool_error`, `background` |
 | `waiting` | `permission`, `question` |
 | `idle`, `shell` | the rest, and `background` |
+
+A session whose only running tasks are shells stays `busy` for Claude Code after 4.1 rule 7 has turned it to finished. The
+record alone cannot tell, so the check lists `busy` against a resting state separately, as "perhaps a background
+command", and counts it as no difference.
 
 A difference counts only when two looks 30 s apart both show it.
 
