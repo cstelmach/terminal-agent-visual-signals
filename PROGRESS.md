@@ -737,3 +737,15 @@ sessions; no process of ours is left over from tests.
 4. **Before the rollout, 08:19:** 1 session at rest shown as working, 4 busy ones shown otherwise, 23 right, 7 just changed.
 5. **Live hooks work with the new files:** 14 observations in the first half minute.
 6. The live check runs at 09:22 and 09:27, result in `verify/after-sync.txt`. **Not pushed.**
+
+### Both repairs, 24 December until 08:25
+
+- **`fix/leaking-tests`** (4 commits): reviewed, 2 important findings, both reproduced and repaired. The important one: a helper
+  command in a session of its own survived an interrupted run, which the old code did not allow.
+- **`fix/faster-hooks`** (contains the first): approved by its review, its 5 findings repaired. `tavs sync` now copies each
+  Python module after those it imports. Every new test failed on the code without its fix.
+- **Full suites:** `start-verify-repairs.sh` in `/Volumes/external/agent-data/scratch/tavs/repairs-verify/` waits for a calm Mac, at
+  most 20 hours, and compares with `fix/true-states`. Result in `summary.txt` there. **Not merged before it is good.**
+- **Spec "Attention":** reviewed (21 findings, all adopted), merged into `main` with the other specs.
+- **For the public release:** other users keep their old plugin copy while the version stays 3.0.0, so a push alone reaches
+  nobody who has TAVS installed. `interactive_pick` in `cli-utils.sh` asks forever at the end of its input, like the wizard did.
