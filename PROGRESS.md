@@ -723,3 +723,44 @@ sessions; no process of ours is left over from tests.
   minutes. Below about 200 single tests still gave clear answers.
 - **A heredoc inside a heredoc with the same end marker,** and wrapping old paragraphs by script. Both were undone at once;
   write edit scripts with their own marker and touch only your own text.
+
+### Rollout, 24 December 08:18 to 08:21
+
+1. **The open test passed.** The load never fell below 150, so the person allowed the 22 tests of `cmd-sync.bats` one at a
+   time: `ok=22 not_ok=0 of 22`, each on its first try, at a load of 400. Script: `sync-tests-one-by-one.sh` beside
+   `verify.sh`.
+2. **Merged** `docs/board-specs` (`042c851`) and `fix/true-states` (`479cd21`) into `main`. Code and tests on `main` equal the
+   tested branch.
+3. **Synced** from `main`, 08:19:31 to 08:20:33, exit code 0, ten copies. `compare-copies.sh main` (new, beside `verify.sh`)
+   finds every copy equal to `main`, apart from three files that `tavs sync` does not copy yet: the wizard's helpers, the
+   StatusLine bridge and `user.conf.template`. The second repair adds them. No leftovers.
+4. **Before the rollout, 08:19:** 1 session at rest shown as working, 4 busy ones shown otherwise, 23 right, 7 just changed.
+5. **Live hooks work with the new files:** 14 observations in the first half minute.
+6. The live check runs at 09:22 and 09:27, result in `verify/after-sync.txt`. **Not pushed.**
+
+### Both repairs, 24 December until 08:25
+
+- **`fix/leaking-tests`** (4 commits): reviewed, 2 important findings, both reproduced and repaired. The important one: a helper
+  command in a session of its own survived an interrupted run, which the old code did not allow.
+- **`fix/faster-hooks`** (contains the first): approved by its review, its 5 findings repaired. `tavs sync` now copies each
+  Python module after those it imports. Every new test failed on the code without its fix.
+- **Full suites:** `start-verify-repairs.sh` in `/Volumes/external/agent-data/scratch/tavs/repairs-verify/` waits for a calm Mac, at
+  most 20 hours, and compares with `fix/true-states`. Result in `summary.txt` there. **Not merged before it is good.**
+- **Spec "Attention":** reviewed (21 findings, all adopted), merged into `main` with the other specs.
+- **For the public release:** other users keep their old plugin copy while the version stays 3.0.0, so a push alone reaches
+  nobody who has TAVS installed. `interactive_pick` in `cli-utils.sh` asks forever at the end of its input, like the wizard did.
+
+### The rollout is proven, 24 December 09:27
+
+| Look | At rest, but shown as working | Busy, but shown as resting | Right rows written since the sync |
+|---|---|---|---|
+| 08:19, before the sync | 1 | 4 | |
+| 09:22 | **0** | 5 | 26 |
+| 09:27 | **0** | 3 | 30 |
+
+The goal was 0 in two looks with at least 10 right rows. **The second column is not a fault:** each of the sessions looked at
+had ended its turn and still ran a background command, two of them for more than an hour, and one was the lead session itself.
+Claude Code calls that `busy`. TAVS has no picture for it yet; the titles bring 🟨 ⏳. The spec's live check would have
+reported these sessions as errors; corrected (version 1.5).
+
+Next: ask the person about the push of `main`.
