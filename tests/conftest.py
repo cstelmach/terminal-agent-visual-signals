@@ -5,6 +5,7 @@ These tests verify the anthropomorphising feature (ASCII faces in terminal title
 Uses subprocess to invoke bash scripts and verify their output.
 """
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -22,6 +23,11 @@ ISOLATION_KEYS = (
     'TAVS_RUNTIME_DIR', 'TAVS_TMP_DIR', 'XDG_RUNTIME_DIR', 'XDG_CACHE_HOME',
     'TTY_DEVICE', 'TAVS_TEST_ROOT', 'TAVS_TEST_HELPER_BIN',
 )
+
+
+# run-isolated.sh ends an interrupted run with TERM. As a KeyboardInterrupt it also ends the command
+# in progress, whose session of its own (_run_shell) the runner's signal does not reach.
+signal.signal(signal.SIGTERM, signal.default_int_handler)
 
 
 def _subprocess_env(overrides=None):
@@ -87,7 +93,7 @@ def clean_env():
 
 
 def _run_shell(shell: str, command: str, env: dict, cwd: Path, timeout: float) -> subprocess.CompletedProcess:
-    """Run a command as a process group of its own; at the time limit the whole pipeline ends, not only the shell."""
+    """Run a command as a process group of its own, of which nothing survives the call or its time limit."""
     process = subprocess.Popen(
         [shell, '-c', command],
         stdout=subprocess.PIPE,
@@ -99,10 +105,11 @@ def _run_shell(shell: str, command: str, env: dict, cwd: Path, timeout: float) -
     )
     try:
         stdout, stderr = process.communicate(timeout=timeout)
-    except BaseException:
-        os.killpg(process.pid, signal.SIGKILL)
+    finally:
+        # macOS answers EPERM for a group of which only the ended shell is left
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGKILL)
         process.wait()
-        raise
     return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
 
 
