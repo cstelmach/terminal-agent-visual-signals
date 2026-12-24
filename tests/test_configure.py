@@ -79,8 +79,8 @@ class TestConfigureInteraction:
         return {**clean_env, 'HOME': str(tmp_path)}
 
     def test_decline_reconfigure_exits_cleanly(self, configured_env):
-        """Declining to reconfigure ends the wizard without a change."""
-        result = run_bash('echo "n" | ./configure.sh', env=configured_env, cwd=WIZARD_DIR)
+        """Declining ends the wizard without a change; the last answer needs no newline."""
+        result = run_bash('printf n | ./configure.sh', env=configured_env, cwd=WIZARD_DIR)
 
         assert result.returncode == 0, result.stderr
         assert "No changes made" in result.stdout
