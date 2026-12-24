@@ -2,14 +2,14 @@
 title: "Stop the configure test from leaking spinning wizard loops"
 description: "test_decline_enable_exits_cleanly times out, orphans configure.sh, and the wizard spins forever at end of input."
 created: 2026-12-14T20:25:56
-modified: 2026-12-14T20:25:56
+modified: 2026-12-24T10:08:01
 tags:
   - t/todo/task
-  - c/todo/task/planned
+  - c/todo/task/done
 cssclasses:
   - custom_todo-note
   - custom_todo-task
-status: open
+status: done
 priority: normal
 projects: "[[[[IPC17_terminal-agent-visual-signals]]]]"
 source: /Users/cs/local/code/apps/terminal-agent-visual-signals/tests/test_configure.py#test_decline_enable_exits_cleanly
@@ -54,11 +54,14 @@ Every box must be true before work restarts.
 
 ## Acceptance Criteria
 
-- [ ] configure.sh exits with a non-zero status and a clear message when stdin reaches end of input at any prompt, or when stdin is not a terminal and no input is piped.
-- [ ] run_bash starts each command in its own session and kills the whole process group on timeout; a test proves no child of a timed-out command survives.
-- [ ] tests/run-isolated.sh reaps the detached process group after a normal finish too, not only on signals.
-- [ ] test_decline_enable_exits_cleanly creates a user.conf in the isolated HOME first, or asserts the new end-of-input behaviour instead.
-- [ ] After a full isolated run, `ps -Ao ppid=,command= | rg '^\s*1\s+(/bin/bash \./configure\.sh|tail -3)$'` prints nothing.
+- [x] configure.sh exits with a non-zero status and a clear message when stdin reaches end of input at any prompt, or when stdin is not a terminal and no input is piped.
+- [x] run_bash starts each command in its own session and kills the whole process group on timeout; a test proves no child of a timed-out command survives.
+- [x] tests/run-isolated.sh reaps the detached process group after a normal finish too, not only on signals.
+- [x] test_decline_enable_exits_cleanly creates a user.conf in the isolated HOME first, or asserts the new end-of-input behaviour instead.
+- [x] After a full isolated run, `ps -Ao ppid=,command= | rg '^\s*1\s+(/bin/bash \./configure\.sh|tail -3)$'` prints nothing.
+
+**Done 2026-12-24** (branch `fix/leaking-tests`). A helper command also ends with an interrupted run and leaves nothing in the
+background. The wizard cannot finish on macOS for two other reasons: see `docs/BUG_REFERENCE.md`.
 
 ## Implementation Plan
 
