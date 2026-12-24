@@ -21,8 +21,9 @@ _TAVS_FENCE_END="# <<< tavs shell integration <<<"
 # file beside the old one and rename it over, so that a reader keeps the file it opened.
 _tavs_replace_file() {
     local next="$2.tavs-new.$$"
-    if cp "$1" "$next" && mv -f "$next" "$2"; then return 0; fi
+    if [[ ! -d "$2" ]] && cp "$1" "$next" && mv -f "$next" "$2"; then return 0; fi
     rm -f "$next"
+    cli_error "Could not replace $2"
     return 1
 }
 
@@ -33,7 +34,10 @@ _tavs_copy_ordinary_helper_files() {
         portable_observation.py portable_intent.py portable_records.py portable_record_io.py \
         portable_render.py portable_renderer.py portable_ownership.py portable_policy.py \
         portable_device_writer.py portable_process_identity.py portable_lock_state.py; do
-        [[ ! -L "$destination/$file" && ! -d "$destination/$file" ]] || return 1
+        if [[ -L "$destination/$file" || -d "$destination/$file" ]]; then
+            cli_error "A link or folder stands in the place of a file: $destination/$file"
+            return 1
+        fi
         _tavs_replace_file "$TAVS_ROOT/src/core/$file" "$destination/$file" || return 1
     done
     chmod +x "$destination/portable_helper.py"

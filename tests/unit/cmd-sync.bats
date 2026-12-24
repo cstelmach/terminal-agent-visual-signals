@@ -42,7 +42,8 @@ sync_fixture() {
     local target file
     for target in "$CACHE" "$MARKET"; do
         for file in "${FILES[@]}" src/core/organizer-state.sh src/core/visual-restrictions-state.sh \
-            src/core/helper-selection.sh src/core/portable_metadata.py src/cli/cmd-recover.sh; do
+            src/core/helper-selection.sh src/core/portable_metadata.py src/cli/cmd-recover.sh \
+            src/wizard/configure.sh src/wizard/configure-utilities.sh src/agents/claude/statusline-bridge.sh; do
             cmp "$REPO_ROOT/$file" "$target/$file"
         done
         for file in tavs src/agents/claude/trigger.sh src/agents/codex/trigger.sh \
@@ -62,12 +63,40 @@ sync_fixture() {
 }
 
 @test "a hook that is reading a script during the sync keeps the file it opened" {
-    exec 8< "$CACHE/src/core/trigger.sh" 7< "$MARKET/src/agents/claude/trigger.sh"
+    printf 'stale\n' > "$CACHE/src/core/portable_helper.py"
+    exec 8< "$CACHE/src/core/trigger.sh" 7< "$MARKET/src/agents/claude/trigger.sh" \
+        6< "$CACHE/src/core/portable_helper.py" 5< "$HOME/.tavs/shellrc"
     sync_fixture
     [ "$(cat <&8)" = stale ]
     [ "$(cat <&7)" = stale ]
-    exec 8<&- 7<&-
+    [ "$(cat <&6)" = stale ]
+    [ "$(cat <&5)" = 'old installed shellrc' ]
+    exec 8<&- 7<&- 6<&- 5<&-
     [ -z "$(find "$CACHE" "$MARKET" "$HOME/.tavs" -name '*.tavs-new.*')" ]
+}
+
+@test "sync publishes modules before the scripts that need them and the hook routes last" {
+    mkdir -p "$TEST_DIR/bin"
+    cat > "$TEST_DIR/bin/mv" <<MOVE
+#!/bin/bash
+printf '%s\\n' "\${@: -1}" >> "$TEST_DIR/order"
+exec /bin/mv "\$@"
+MOVE
+    chmod +x "$TEST_DIR/bin/mv"
+    PATH="$TEST_DIR/bin:$PATH" sync_fixture
+    python3 - "$TEST_DIR/order" "$CACHE" "$MARKET" <<'PY'
+import sys
+from pathlib import Path
+lines = Path(sys.argv[1]).read_text().splitlines()
+for target in (str(Path(p).resolve()) for p in sys.argv[2:]):
+    order = [line[len(target) + 1:] for line in lines if line.startswith(target + "/")]
+    trigger = order.index("src/core/trigger.sh")
+    modules = [i for i, f in enumerate(order) if f.startswith(("src/core/", "src/config/")) and i != trigger]
+    adapters = [i for i, f in enumerate(order) if f.startswith("src/agents/") and f.endswith("/trigger.sh")]
+    assert max(modules) < trigger < min(adapters), order
+    assert max(adapters) < order.index("src/agents/claude/hooks.json"), order
+    assert order[-1] == "hooks/hooks.json", order[-3:]
+PY
 }
 
 @test "a sync started from a plugin copy is refused and changes no other copy" {
@@ -271,14 +300,24 @@ HELPER
     mkdir -p "$TEST_DIR/bin"
     cat > "$TEST_DIR/bin/cp" <<'COPY'
 #!/bin/bash
-case "$1" in */src/agents/codex/trigger.sh) exit 43 ;; esac
+case "$1" in */src/agents/codex/trigger.sh) printf 'half a scr' > "$2"; exit 43 ;; esac
 exec /bin/cp "$@"
 COPY
     chmod +x "$TEST_DIR/bin/cp"
-    export CLI_DIR="$REPO_ROOT/src/cli" TAVS_ROOT="$REPO_ROOT" TAVS_VERSION=3.0.0
-    run env PATH="$TEST_DIR/bin:$PATH" bash -c 'source "$CLI_DIR/cmd-sync.sh"; cmd_sync'
+    run env PATH="$TEST_DIR/bin:$PATH" bash "$REPO_ROOT/tavs" sync
     [ "$status" -ne 0 ]
     [[ "$output" != *'Plugin cache synced'* ]]
+    [[ "$output" == *"$CACHE/src/agents/codex/trigger.sh"* ]]
+    [ "$(cat "$CACHE/src/agents/codex/trigger.sh")" = stale ]
+    [ -z "$(find "$CACHE" "$MARKET" -name '*.tavs-new.*')" ]
+}
+
+@test "sync refuses a folder in the place of a file and names it" {
+    mkdir -p "$CACHE/src/config/defaults.conf"
+    run bash "$REPO_ROOT/tavs" sync
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"$CACHE/src/config/defaults.conf"* && "$output" != *'Plugin cache synced'* ]]
+    [ -z "$(ls -A "$CACHE/src/config/defaults.conf")" ]
 }
 
 @test "sync reports portable ordinary support separately from native controls" {
@@ -365,4 +404,5 @@ HELPER
     [ "$status" -eq 1 ]
     [ "$(cat "$HOME/.tavs/user.conf")" = 'user preferences 43' ]
     [[ "$output" != *'Plugin cache synced'* ]]
+    [[ "$output" == *"$CACHE/src/core/helper-selection.sh"* ]]
 }

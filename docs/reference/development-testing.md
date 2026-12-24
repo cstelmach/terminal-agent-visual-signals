@@ -9,12 +9,13 @@ When developing TAVS, changes need to be deployed to the plugin cache before the
 ### Update Plugin Cache (One-Liner)
 
 ```bash
-# Copy all core files from repo to plugin cache (auto-detect version)
-CACHE=$(ls -d "$HOME/.claude/plugins/cache/terminal-agent-visual-signals/tavs/"* 2>/dev/null | tail -1)
-cp src/core/*.sh "$CACHE/src/core/" && cp src/config/*.conf "$CACHE/src/config/" 2>/dev/null; echo "Cache updated"
+# From the source repository: copies to every account's plugin cache and marketplace
+./tavs sync; echo "exit code $?"
 ```
 
-Prefer `./tavs sync`: the one-liner only reaches the default account.
+Never copy files into a plugin folder by hand: running sessions read these scripts while bash is
+still executing them, and the other accounts keep the old files. `tavs sync` replaces each file by
+rename, modules first and `hooks/hooks.json` last.
 
 ### Multiple Claude Accounts (claude-lbi)
 
@@ -68,18 +69,7 @@ bash -c 'source src/core/theme-config-loader.sh && load_agent_config claude && e
 The plugin cache is where Claude Code actually loads the code from:
 
 ```bash
-CACHE_BASE=$(ls -d "$HOME/.claude/plugins/cache/terminal-agent-visual-signals/tavs/"* 2>/dev/null | tail -1)
-REPO_BASE="~/.claude/hooks/terminal-agent-visual-signals"
-
-# All core files (recommended — ensures consistency)
-cp "$REPO_BASE/src/core/"*.sh "$CACHE_BASE/src/core/"
-
-# Config files
-mkdir -p "$CACHE_BASE/src/config"
-cp "$REPO_BASE/src/config/defaults.conf" "$CACHE_BASE/src/config/"
-
-# Agent adapters (if modified)
-cp "$REPO_BASE/src/agents/claude/trigger.sh" "$CACHE_BASE/src/agents/claude/"
+./tavs sync
 ```
 
 ### 4. Test in Claude Code
