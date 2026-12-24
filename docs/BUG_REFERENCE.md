@@ -1,7 +1,7 @@
 # Bug Reference
 
-Last Updated: 2026-12-23 (Europe/Vienna)
-Version: 2.01
+Last Updated: 2026-12-24 (Europe/Vienna)
+Version: 2.02
 
 ## Resting sessions show as working
 
@@ -40,7 +40,30 @@ comes from a variable. Prevention: test path texts under `/bin/bash`.
 ## `tavs sync` could break a hook that was running
 
 It overwrote scripts in place while bash was reading them piece by piece. It now writes a new file
-and renames it over the old one.
+and renames it over the old one. It also published scripts before the modules they need; now modules
+come first, then `core/trigger.sh`, the adapters, and `hooks/hooks.json` last. A failed copy names
+its file. The wizard and the StatusLine bridge were never copied; they are now.
+
+## Every hook started the app twice for an answer that was always no
+
+`helper-selection.sh` asked the installed app for two abilities before it chose the Python helper.
+The installed build has neither, and under load the two starts cost a hook 0.7 s of waiting. The app
+is now asked only when the organizer's switch exists (`~/.tavs/organizer.enabled`, or the file
+`TAVS_ORGANIZER_SWITCH` names). `tests/run-isolated.sh` sets the variable to an existing file,
+because many tests use a stand-in for the app.
+
+## Test runs left processes behind, and the wizard asked forever without input
+
+At the end of its input the configuration wizard took the default answer again and again, and
+`configure.sh --reset` took it for a yes and deleted `user.conf`. A test ran into this, its time
+limit ended only the outer shell, and four wizard loops used more than a core for days (December
+2026). The wizard now stops with a message and changes nothing. `run_bash` and `run_zsh` start a
+process group and end all of it at the time limit; `tests/run-isolated.sh` ends what a finished run
+left in its group. Prevention: a command with a time limit gets a process group of its own.
+
+Still open: on macOS the wizard cannot finish. `configure-step-backgrounds.sh` uses `${name,,}`,
+which bash 3.2 does not know, and the faces step offers an empty list of themes.
+`terminal-detection.sh` has the same syntax on a path that only terminals unknown to TAVS reach.
 
 ## Isolated tests bind owned PTYs to the caller's terminal
 
