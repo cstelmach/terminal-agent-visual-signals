@@ -36,6 +36,8 @@ detached_pgid=$(cat "$test_root/pgid")
 trap 'kill -TERM -- "-$detached_pgid" 2>/dev/null; exit 130' INT TERM HUP ALRM
 while [[ ! -f "$test_root/status" ]]; do sleep 0.2; done
 trap - INT TERM HUP ALRM
+# What the command left running in the background ends with it
+kill -TERM -- "-$detached_pgid" 2>/dev/null || true
 status=$(cat "$test_root/status")
 
 # Retain the owned directory so failures and background-worker evidence remain inspectable.

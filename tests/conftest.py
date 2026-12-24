@@ -6,6 +6,7 @@ Uses subprocess to invoke bash scripts and verify their output.
 """
 
 import os
+import signal
 import subprocess
 import tempfile
 from pathlib import Path
@@ -85,6 +86,26 @@ def clean_env():
     })
 
 
+def _run_shell(shell: str, command: str, env: dict, cwd: Path, timeout: float) -> subprocess.CompletedProcess:
+    """Run a command as a process group of its own; at the time limit the whole pipeline ends, not only the shell."""
+    process = subprocess.Popen(
+        [shell, '-c', command],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=_subprocess_env(env),
+        cwd=PROJECT_ROOT if cwd is None else cwd,
+        start_new_session=True
+    )
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except BaseException:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+        raise
+    return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
+
+
 def run_bash(command: str, env: dict = None, cwd: Path = None, timeout: float = 5.0) -> subprocess.CompletedProcess:
     """
     Run a bash command and return the result.
@@ -98,19 +119,7 @@ def run_bash(command: str, env: dict = None, cwd: Path = None, timeout: float = 
     Returns:
         CompletedProcess with stdout, stderr, returncode
     """
-    env = _subprocess_env(env)
-    if cwd is None:
-        cwd = PROJECT_ROOT
-
-    result = subprocess.run(
-        ['bash', '-c', command],
-        capture_output=True,
-        text=True,
-        env=env,
-        cwd=cwd,
-        timeout=timeout
-    )
-    return result
+    return _run_shell('bash', command, env, cwd, timeout)
 
 
 def run_zsh(command: str, env: dict = None, cwd: Path = None, timeout: float = 5.0) -> subprocess.CompletedProcess:
@@ -129,19 +138,7 @@ def run_zsh(command: str, env: dict = None, cwd: Path = None, timeout: float = 5
     Returns:
         CompletedProcess with stdout, stderr, returncode
     """
-    env = _subprocess_env(env)
-    if cwd is None:
-        cwd = PROJECT_ROOT
-
-    result = subprocess.run(
-        ['zsh', '-c', command],
-        capture_output=True,
-        text=True,
-        env=env,
-        cwd=cwd,
-        timeout=timeout
-    )
-    return result
+    return _run_shell('zsh', command, env, cwd, timeout)
 
 
 def run_in_both_shells(command: str, env: dict = None, cwd: Path = None) -> dict:
