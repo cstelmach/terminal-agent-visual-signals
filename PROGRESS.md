@@ -723,3 +723,17 @@ sessions; no process of ours is left over from tests.
   minutes. Below about 200 single tests still gave clear answers.
 - **A heredoc inside a heredoc with the same end marker,** and wrapping old paragraphs by script. Both were undone at once;
   write edit scripts with their own marker and touch only your own text.
+
+### Rollout, 24 December 08:18 to 08:21
+
+1. **The open test passed.** The load never fell below 150, so the person allowed the 22 tests of `cmd-sync.bats` one at a
+   time: `ok=22 not_ok=0 of 22`, each on its first try, at a load of 400. Script: `sync-tests-one-by-one.sh` beside
+   `verify.sh`.
+2. **Merged** `docs/board-specs` (`042c851`) and `fix/true-states` (`479cd21`) into `main`. Code and tests on `main` equal the
+   tested branch.
+3. **Synced** from `main`, 08:19:31 to 08:20:33, exit code 0, ten copies. `compare-copies.sh main` (new, beside `verify.sh`)
+   finds every copy equal to `main`, apart from three files that `tavs sync` does not copy yet: the wizard's helpers, the
+   StatusLine bridge and `user.conf.template`. The second repair adds them. No leftovers.
+4. **Before the rollout, 08:19:** 1 session at rest shown as working, 4 busy ones shown otherwise, 23 right, 7 just changed.
+5. **Live hooks work with the new files:** 14 observations in the first half minute.
+6. The live check runs at 09:22 and 09:27, result in `verify/after-sync.txt`. **Not pushed.**
