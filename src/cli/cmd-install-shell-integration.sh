@@ -30,10 +30,11 @@ _tavs_replace_file() {
 _tavs_copy_ordinary_helper_files() {
     local destination="$1" file
     mkdir -p "$destination" || return 1
-    for file in helper-selection.sh portable_helper.py portable_context.py portable_metadata.py \
-        portable_observation.py portable_intent.py portable_records.py portable_record_io.py \
-        portable_render.py portable_renderer.py portable_ownership.py portable_policy.py \
-        portable_device_writer.py portable_process_identity.py portable_lock_state.py; do
+    # Each file after those it imports: hooks start portable_helper.py while the files change
+    for file in portable_policy.py portable_render.py portable_metadata.py portable_process_identity.py \
+        portable_records.py portable_ownership.py portable_context.py portable_device_writer.py \
+        portable_record_io.py portable_intent.py portable_observation.py portable_renderer.py \
+        portable_lock_state.py portable_helper.py helper-selection.sh; do
         if [[ -L "$destination/$file" || -d "$destination/$file" ]]; then
             cli_error "A link or folder stands in the place of a file: $destination/$file"
             return 1

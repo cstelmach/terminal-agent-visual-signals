@@ -43,9 +43,14 @@ sync_fixture() {
     for target in "$CACHE" "$MARKET"; do
         for file in "${FILES[@]}" src/core/organizer-state.sh src/core/visual-restrictions-state.sh \
             src/core/helper-selection.sh src/core/portable_metadata.py src/cli/cmd-recover.sh \
-            src/wizard/configure.sh src/wizard/configure-utilities.sh src/agents/claude/statusline-bridge.sh; do
+            src/agents/claude/statusline-bridge.sh; do
             cmp "$REPO_ROOT/$file" "$target/$file"
         done
+        # Nothing of these folders may be forgotten
+        while IFS= read -r file; do
+            cmp "$REPO_ROOT/$file" "$target/$file"
+        done < <(cd "$REPO_ROOT" && find src/core src/cli src/config src/wizard src/shell src/install \
+            -type f ! -name '*.pyc' ! -name '*.md')
         for file in tavs src/agents/claude/trigger.sh src/agents/codex/trigger.sh \
             src/agents/gemini/trigger.sh src/core/trigger.sh src/install/install-gemini.sh src/install/install.sh; do
             [ -x "$target/$file" ]
@@ -94,6 +99,8 @@ for target in (str(Path(p).resolve()) for p in sys.argv[2:]):
     modules = [i for i, f in enumerate(order) if f.startswith(("src/core/", "src/config/")) and i != trigger]
     adapters = [i for i, f in enumerate(order) if f.startswith("src/agents/") and f.endswith("/trigger.sh")]
     assert max(modules) < trigger < min(adapters), order
+    helper = order.index("src/core/portable_helper.py")
+    assert all(order.index(f) <= helper for f in order if f.startswith("src/core/portable_")), order
     assert max(adapters) < order.index("src/agents/claude/hooks.json"), order
     assert order[-1] == "hooks/hooks.json", order[-3:]
 PY

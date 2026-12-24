@@ -88,7 +88,7 @@ EOF
         if [[ "$_TAVS_HELPER_BACKEND" == native ]]; then
             cli_success "Plugin cache synced. Submit a prompt to test."
         else
-            cli_info "Portable ordinary helper selected; native organizer/focus/recovery require the companion."
+            cli_info "Portable ordinary helper selected; native organizer/focus/recovery require the companion and the organizer switch."
             cli_success "Plugin cache synced."
         fi
     else
@@ -135,8 +135,13 @@ _sync_to_target() {
     echo "  To:   $target_dir"
     echo ""
 
+    # No hook reads these two
+    _sync_folder src/cli sh || return 1
+    _sync_folder src/wizard sh || return 1
+
     _sync_folder src/config conf || return 1
-    echo "  Synced src/config/*.conf"
+    _sync_folder src/config template || return 1
+    echo "  Synced src/config/*.conf (+ template)"
 
     # Theme files
     if [[ -d "$target_dir/src/themes" ]]; then
@@ -150,9 +155,6 @@ _sync_to_target() {
     _sync_folder src/core sh || return 1
     _sync_folder src/core txt || return 1
     echo "  Synced src/core/*.sh (+ data and ordinary helper modules)"
-
-    _sync_folder src/cli sh || return 1
-    _sync_folder src/wizard sh || return 1
 
     # Entry points, then the hook routes
     local file
