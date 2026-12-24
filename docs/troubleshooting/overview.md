@@ -93,7 +93,7 @@ Wrong faces appearing (e.g., round brackets instead of square for Claude).
 
 **Solution 1: Update plugin cache**
 ```bash
-claude plugin update tavs@terminal-agent-visual-signals
+claude plugin update tavs@terminal-agent-visual-signals  # keeps the cached copy while the version is the same
 # Or, from the source repository:
 ./tavs sync
 ```
@@ -358,7 +358,7 @@ zsh -c 'source src/core/theme-config-loader.sh && echo "TAVS_TITLE_FORMAT=$TAVS_
 
 **If issue persists after updating:**
 ```bash
-claude plugin update tavs@terminal-agent-visual-signals
+claude plugin update tavs@terminal-agent-visual-signals  # keeps the cached copy while the version is the same
 # Or, from the source repository:
 ./tavs sync
 ```
@@ -380,7 +380,7 @@ grep "ENABLE_SUBAGENT" ~/.tavs/user.conf
 
 **Solution 1: Update plugin cache**
 ```bash
-claude plugin update tavs@terminal-agent-visual-signals
+claude plugin update tavs@terminal-agent-visual-signals  # keeps the cached copy while the version is the same
 # Or, from the source repository:
 ./tavs sync
 ```

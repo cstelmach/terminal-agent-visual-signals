@@ -440,7 +440,9 @@ Visible Ghostty effects and Linux runtime support remain unverified.
 ## Shared ordinary helper selection and core routing
 
 `src/core/helper-selection.sh` serves Bash 3.2 and zsh. Ordinary hooks select the native candidate
-only when both exact organizer and managed-output schemas are supported. Otherwise they select
+only when the organizer switch exists (`~/.tavs/organizer.enabled`, or the file named by
+`TAVS_ORGANIZER_SWITCH`) and both exact organizer and managed-output schemas are supported. Without
+the switch they never start the companion. Otherwise they select
 the adjacent executable Python 3 ordinary helper after its distinct capability check. Selection
 precedes stdin consumption and remains fixed for that hook. Failed operations return their original
 status; they cannot change backend, reparse payloads or emit raw terminal output.

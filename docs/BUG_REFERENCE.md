@@ -42,7 +42,7 @@ comes from a variable. Prevention: test path texts under `/bin/bash`.
 It overwrote scripts in place while bash was reading them piece by piece. It now writes a new file
 and renames it over the old one. It also published scripts before the modules they need; now modules
 come first, then `core/trigger.sh`, the adapters, and `hooks/hooks.json` last. A failed copy names
-its file. The wizard and the StatusLine bridge were never copied; they are now.
+its file. The wizard, the StatusLine bridge and the settings template were never copied before.
 
 ## Every hook started the app twice for an answer that was always no
 
@@ -63,7 +63,8 @@ left in its group. Prevention: a command with a time limit gets a process group 
 
 Still open: on macOS the wizard cannot finish. `configure-step-backgrounds.sh` uses `${name,,}`,
 which bash 3.2 does not know, and the faces step offers an empty list of themes.
-`terminal-detection.sh` has the same syntax on a path that only terminals unknown to TAVS reach.
+`terminal-detection.sh` has the same syntax in two places: for terminals unknown to TAVS, and in the
+background query of the dynamic colour mode.
 
 ## Isolated tests bind owned PTYs to the caller's terminal
 

@@ -249,8 +249,8 @@ TAVSApp --validate-config --organizer-capabilities
 # Supported output: tavs-organizer-schema=1
 ```
 
-An unsupported helper leaves metadata coverage unavailable; basic fixed-state signaling
-continues. Tests must select their source-built executable with `TAVS_TEST_HELPER_BIN`.
+Hooks ask only while the organizer switch `~/.tavs/organizer.enabled` exists. An unsupported helper
+leaves metadata coverage unavailable; basic fixed-state signaling continues. Tests must select their source-built executable with `TAVS_TEST_HELPER_BIN`.
 
 `organizer-intake.swift` decodes at most 1 MiB of JSON and exports only existing permission,
 transcript-path, session/thread-ID and directory fields plus an opaque metadata context.
