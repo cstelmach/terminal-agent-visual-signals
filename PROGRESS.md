@@ -749,3 +749,18 @@ sessions; no process of ours is left over from tests.
 - **Spec "Attention":** reviewed (21 findings, all adopted), merged into `main` with the other specs.
 - **For the public release:** other users keep their old plugin copy while the version stays 3.0.0, so a push alone reaches
   nobody who has TAVS installed. `interactive_pick` in `cli-utils.sh` asks forever at the end of its input, like the wizard did.
+
+### The rollout is proven, 24 December 09:27
+
+| Look | At rest, but shown as working | Busy, but shown as resting | Right rows written since the sync |
+|---|---|---|---|
+| 08:19, before the sync | 1 | 4 | |
+| 09:22 | **0** | 5 | 26 |
+| 09:27 | **0** | 3 | 30 |
+
+The goal was 0 in two looks with at least 10 right rows. **The second column is not a fault:** each of the sessions looked at
+had ended its turn and still ran a background command, two of them for more than an hour, and one was the lead session itself.
+Claude Code calls that `busy`. TAVS has no picture for it yet; the titles bring 🟨 ⏳. The spec's live check would have
+reported these sessions as errors; corrected (version 1.5).
+
+Next: ask the person about the push of `main`.

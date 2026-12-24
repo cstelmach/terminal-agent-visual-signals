@@ -10,8 +10,8 @@ measurements: `/Volumes/external/agent-data/reports/2026-12-23/tavs-board-discov
 
 | Order | Piece | Where | State |
 |---|---|---|---|
-| 1 | True states: resting sessions no longer show as working | branch `fix/true-states` | built and reviewed; goes live when the open tests pass, then `main` is pushed |
-| 2 | Repairs: tests that leak processes, hooks that no longer ask the old app | own small branches | after 1 (CLAUDE.md is corrected) |
+| 1 | True states: resting sessions no longer show as working | merged | live since 2026-12-24, proven after an hour |
+| 2 | Repairs: tests that leak processes, hooks that no longer ask the old app | `fix/leaking-tests`, `fix/faster-hooks` | built and reviewed; merged when the full tests have passed |
 | 3 | [Aligned titles](specs/aligned-titles_2026-12-23/SPEC.md) | own specex chain | spec reviewed; starts after 2 |
 | 4 | [Session board in the menu bar](specs/session-board_2026-12-23/SPEC.md) | own specex chain | spec reviewed; starts after phase 4 of the titles |
 | 5 | [Attention](specs/attention_2026-12-24/SPEC.md) (decisions below) | own specex chain | spec reviewed; starts after 4 |
