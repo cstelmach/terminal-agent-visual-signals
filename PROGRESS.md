@@ -764,3 +764,28 @@ Claude Code calls that `busy`. TAVS has no picture for it yet; the titles bring 
 reported these sessions as errors; corrected (version 1.5).
 
 Next: ask the person about the push of `main`.
+
+### Push and both repairs live, 24 December until 10:15
+
+1. **Pushed** `main` (`4405bed`) at 10:06 after the person's yes. The name of one private tool in the specs is known and accepted.
+2. **Full tests of both repairs, 09:14 to 09:33, load 16 to 68:** nothing fails only on the branch. All Bats files pass; three had one
+   failure each that passed alone, and the three whole files passed on a second run. Python: 601 pass, 2 fail (time limits
+   that fail on the old code too, where 7 fail). No process was left behind.
+3. **Merged** `fix/leaking-tests` (`d0e34c4`) and `fix/faster-hooks` (`f3d5f3e`), **synced** 10:07:15 to 10:07:22, exit code 0. All ten
+   copies equal `main` without an exception, for the first time.
+4. **Live, 10:07:** 34 of 34 sessions right, none wrong in either direction.
+5. **Measured:** choosing the helper takes a hook 41 ms instead of 63 ms (median of 15 runs in turn, load 41).
+6. **The titles chain is ready:** worktree `aligned-titles`, branch `feat/aligned-titles`. The person starts it.
+
+**What did not work:** a measuring script whose shell variable Perl replaced by nothing. It printed two equal, plausible times (7 ms)
+for a command that had failed. Print what was measured beside the time; here the missing helper name gave it away.
+
+**Cleanup list** (nothing deleted, needs the person's yes): the worktrees `true-states`, `leaking-tests` and `faster-hooks` once
+both repairs have run for a few days; the review copies in
+`/Volumes/external/agent-data/retained/terminal-agent-visual-signals/review-leaking-tests_claude_0655/` (17 MB).
+
+### Next steps
+
+1. The person starts the titles chain; at the end of its Phase 4 the lead session reviews, merges and syncs (needs a yes).
+2. Then the worktree `session-board` and the board chain, after it "Attention".
+3. The lead session writes the specs "Breaks and study", "Other agents" and "Public release" in that order.
