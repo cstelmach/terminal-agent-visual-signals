@@ -4,25 +4,28 @@
 # ==============================================================================
 # What a whole Claude Code hook costs here and in another checkout, for example main: the adapter, the real helper, the
 # title, the board record and the timers, on a real terminal of its own, with a status line's signal file. Each round
-# starts the same hook of both checkouts at the same moment, so that both meet the same load.
+# starts the same hook of both checkouts at the same moment, now one first and now the other, so that both meet the same
+# load.
 #
 # "elapsed" is what a session waits for its terminal, and needs a calm Mac. "processor" is the time the hook and its
 # processes computed; it hardly depends on the load.
 #
 # Usage (absolute paths; 50 rounds are the measure of the aligned-titles spec, goal G6):
-#   TAVS_TEST_HELPER_BIN=<TAVSApp> tests/run-isolated.sh tests/bench/hook-cost.sh <other checkout> [rounds]
+#   TAVS_TEST_HELPER_BIN=<TAVSApp> tests/run-isolated.sh tests/bench/hook-cost.sh <other checkout> [rounds] [seconds]
+# It ends after so many rounds or seconds (50 and 300), whichever comes first, and says how many rounds its numbers are
+# from. A round takes 2 to 3 seconds on a calm Mac and 25 at a load of 80.
 # ==============================================================================
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 if [[ -z "${TAVS_TEST_ROOT:-}" || ! -x "${1:-}/src/agents/claude/trigger.sh" ]]; then
-    echo "Usage: tests/run-isolated.sh tests/bench/hook-cost.sh <other checkout> [rounds]" >&2
+    echo "Usage: tests/run-isolated.sh tests/bench/hook-cost.sh <other checkout> [rounds] [seconds]" >&2
     exit 2
 fi
 
-python3 -I - "$HERE" "$1" "${2:-50}" <<'PYTHON'
+python3 -I - "$HERE" "$1" "${2:-50}" "${3:-300}" <<'PYTHON'
 import json, os, pty, statistics, subprocess, sys, time
 
-here, other, rounds = sys.argv[1], sys.argv[2], int(sys.argv[3])
+here, other, rounds, limit = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 root = os.environ["TAVS_TEST_ROOT"]
 SESSION = "0a1b2c3d-0000-4000-8000-000000000001"
 HOOKS = [("session start", "SessionStart", ["reset"], {"source": "startup"}),
@@ -49,10 +52,11 @@ def environment(name, terminal):
     return env, base
 
 
-def fire(checkouts, event, arguments, extra):
+def fire(checkouts, event, arguments, extra, number=0):
     """The hook of each checkout, started together: seconds elapsed and computed, by checkout."""
     started, result = {}, {}
-    for name, (path, env, base) in checkouts.items():
+    for name in sorted(checkouts, reverse=bool(number % 2)):
+        path, env, base = checkouts[name]
         text = json.dumps({"session_id": SESSION, "cwd": base + "/web-shop", "hook_event_name": event, **extra})
         with open(base + "/payload", "w") as file:
             file.write(text)
@@ -72,11 +76,14 @@ def measure():
     terminal = os.ttyname(0)
     checkouts = {name: (path, *environment(name, terminal)) for name, path in (("here", here), ("other", other))}
     times = {hook[0]: {"here": [], "other": []} for hook in HOOKS}
+    begin = time.monotonic()
     for number in range(rounds + 1):
         for title, event, arguments, extra in HOOKS:
-            for name, pair in fire(checkouts, event, arguments, extra).items():
+            for name, pair in fire(checkouts, event, arguments, extra, number).items():
                 if number:  # the first round only fills the caches
                     times[title][name].append(pair)
+        if number and time.monotonic() - begin > limit:
+            break
     record = f"{root}/here/home/.cache/tavs/board/{os.path.basename(terminal)}.env"
     recorded = os.path.exists(record)
     fire(checkouts, "SessionEnd", ["reset", "session-end"], {"reason": "other"})
@@ -100,7 +107,8 @@ with open(root + "/hook-cost.json") as file:
     result = json.load(file)
 if not result["recorded"]:
     sys.exit("No board record was written here, so its cost is not in these numbers.")
-print(f"{'median of ' + str(rounds):16} {'elapsed, ms':>28} {'processor, ms':>28}")
+done = len(result["times"][HOOKS[0][0]]["here"])
+print(f"{'median of ' + str(done):16} {'elapsed, ms':>28} {'processor, ms':>28}")
 print(f"{'':16} {'here':>8} {'other':>8} {'more':>10} {'here':>8} {'other':>8} {'more':>10}")
 for title, times in result["times"].items():
     line = f"{title:16}"
