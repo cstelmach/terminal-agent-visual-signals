@@ -28,9 +28,10 @@ SH
 _account() { mkdir -p "$HOME/$1/plugins/cache/terminal-agent-visual-signals/tavs/3.0.0"; }
 # _list <file in $LISTS> <"sample number:status">...: Claude Code's answer
 _list() {
-    local file="$1" entry entries=""; shift
+    local file="$1" entry entries="" session; shift
     for entry in "$@"; do
-        entries+=",{\"pid\":10${entry%:*},\"sessionId\":\"0a1b2c3d-0000-4000-8000-000000000${entry%:*}\",\"kind\":\"interactive\",\"cwd\":\"/x/web-shop\",\"status\":\"${entry#*:}\"}"
+        session=$(sed -n 's/^session=//p' "$SAMPLES"/*/"ttys${entry%:*}.env")
+        entries+=",{\"pid\":10${entry%:*},\"sessionId\":\"$session\",\"kind\":\"interactive\",\"cwd\":\"/x/web-shop\",\"status\":\"${entry#*:}\"}"
     done
     printf '[{"sessionId":"no-process","kind":"background","state":"done"}%s]\n' "$entries" > "$LISTS/$file"
 }
@@ -69,6 +70,16 @@ _slept() { cat "$LISTS/slept" 2>/dev/null | tr '\n' ' '; }
     [ "$status" -eq 0 ]
     [[ "$output" == *'perhaps a background command'*ttys112* ]]
     [ -z "$(_slept)" ]
+}
+
+@test "a record of another session in the same process is no record of this one" {
+    cp "$SAMPLES"/valid/* "$BOARD/"
+    sed -i '' 's/^session=.*/session=ffffffff-0000-4000-8000-000000000107/' "$BOARD/ttys107.env"
+    _list default 107:idle 101:waiting
+    _check
+    echo "$output"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'1 session has no record'* ]]
 }
 
 @test "every account with TAVS is asked for itself, and one without an answer is named" {

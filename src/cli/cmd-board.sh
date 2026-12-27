@@ -34,7 +34,7 @@ change in progress, so it counts only when a second look 30 seconds later shows 
 
 Listed, but no difference:
   - busy for Claude Code, finished for TAVS: perhaps a background command still runs
-  - no record: no hook of that session has run since the last "tavs sync"
+  - no record: no hook of that session has written one since the last "tavs sync"
 
 Exit status: 0 no difference, 1 differences, 2 something could not be checked.
 HELP
@@ -147,6 +147,9 @@ def look(folders):
     found = {"agree": {}, "perhaps": {}, "differ": {}, "unknown": {}, "no record": {}}
     for pid, session in sessions.items():
         record, status = records.get(pid), session.get("status")
+        # The process can have started another session since, or its number belong to another process by now
+        if record and record.get("session") != session.get("sessionId"):
+            record = None
         verdict = judge(status, record["state"]) if record else "no record"
         found[verdict][pid, status, record and record["state"]] = (session, record)
     return found, silent
@@ -160,7 +163,7 @@ def show(sessions):
     """One line per session: its terminal when a record names it, session id, project, and what each side says."""
     for (_, status, state), (session, record) in sorted(sessions.items(), key=lambda entry: str(entry[1][1] or "")):
         place = f"{record['tty'][5:]:9} " if record else ""
-        project = record["project"] if record else os.path.basename(session.get("cwd") or "")
+        project = record.get("project", "") if record else os.path.basename(session.get("cwd") or "")
         line = f"  {place}{str(session.get('sessionId'))[:8]:8}  {CONTROL.sub(' ', project):24}"
         if record:
             minutes = max(0, int(time.time()) - int(record["since"])) // 60
@@ -202,7 +205,7 @@ if found["unknown"]:
     print(f"\n{count(found['unknown'], 'has', 'have')} a status this check does not know:")
     show(found["unknown"])
 for folder in silent:
-    print(f"\nNo answer from Claude Code for the account folder {folder.replace(HOME, '~', 1)}: its sessions are not "
+    print(f"\nNo answer from Claude Code for the account folder {folder.replace(os.path.realpath(HOME), '~', 1)}: its sessions are not "
           "checked.")
 if listed and not compared:
     print("\nNothing could be compared.")
