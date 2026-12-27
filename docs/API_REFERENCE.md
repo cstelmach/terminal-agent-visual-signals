@@ -1,7 +1,7 @@
 # Recovery and managed output API
 
-Last Updated: 2026-12-19 (Europe/Vienna)
-Version: 1.93
+Last Updated: 2026-12-27 (Europe/Vienna)
+Version: 1.94
 
 ## Prompt cache signal
 
@@ -131,6 +131,57 @@ the dialog's icon.
 or notification followed within 90 s), so the dialog's colour and icon stay until the next prompt.
 The `PermissionRequest` hook fires for `AskUserQuestion` in the `default`, `acceptEdits` and
 `bypassPermissions` modes alike.
+
+## The terminal's record and `tavs board check`
+
+`src/core/board-record.sh` writes `$HOME/.cache/tavs/board/ttysNNN.env`, one file per terminal, for
+the menu bar board and the check below. Folder 0700, file 0600, `key=value` lines, replaced whole
+by a rename; only a newer delivery time is written in place. The value is everything after the
+first `=`. Every key is always there, empty when unknown; readers ignore keys they do not know.
+A sample of every situation, and of files a reader must refuse, stands in
+[`tests/fixtures/board-records/`](../tests/fixtures/board-records/README.md).
+
+| Key | Value |
+|-----|-------|
+| `v` | `1`; another version is refused |
+| `at` | delivery time of the newest hook, milliseconds; an older hook does not write |
+| `tty`, `agent` | `/dev/ttysNNN`, the same number as in the file's name; `claude`, `codex`, `gemini` or `opencode` |
+| `session` | session id, empty for an agent that gives none |
+| `pid`, `started` | the agent's process and its start, unix seconds. A record whose process is gone is dead |
+| `state` | `processing`, `subagent`, `compacting`, `tool_error`, `background`, `permission`, `question`, `error`, `complete`, `idle` or `reset` |
+| `waits` | what the session waits for: `question`, `permission`, `error`, `checkpoint`, `questions`, `auto`, `final`, or empty |
+| `since` | start of `waits`, or without one of `state`, unix seconds. `complete`, `idle` and `reset` count as one state |
+| `eyes`, `cache`, `usage` | texts as a title shows them: `🟥 💬`, `🔋56m`, `🍫381k`. `cache` and `usage` need claude-statusband's file |
+| `project`, `worktree`, `name` | the repository's folder, the linked worktree's folder, the worktree or session name; at most 256 bytes each |
+| `cwd` | the hook's folder |
+| `agents` | number of running subagents |
+| `prompted` | `1` once the session had a prompt since its start or resume, else `0` |
+| `written` | time of writing, unix seconds |
+
+The record does not depend on the title settings. In an eye mode other than `waits` a turn that
+leaves only background shells counts as `complete`, because no worker would ever end `background`.
+
+`tavs board check` (`src/cli/cmd-board.sh`, read-only) compares the records with
+`claude agents --json`, asked in every account folder that has a TAVS plugin copy, all at once and
+for at most 60 seconds. It joins the two by process id:
+
+| Claude Code says | fits `state` | else |
+|------------------|--------------|------|
+| `busy` | `processing`, `subagent`, `compacting`, `tool_error`, `background` | `complete`, `idle`, `reset`: listed apart as "perhaps a background command", no difference |
+| `waiting` | `permission`, `question` | difference |
+| `idle`, `shell` | `complete`, `idle`, `reset`, `error`, `background` | difference |
+
+A difference counts only when a second look 30 seconds later shows the same one. Sessions without
+a record are named and are no difference: none of their hooks has run since the last `tavs sync`.
+
+| Exit status | Meaning |
+|-------------|---------|
+| 0 | no difference |
+| 1 | at least one difference |
+| 2 | something could not be checked: no `claude` or `python3` command, an account without an answer, an unknown status, or no record at all |
+
+**Known limit:** no hook reports that a permission was granted. While an approved command runs for
+more than 30 seconds, the check names that session (`busy` against `permission`).
 
 ## Private managed-output failure diagnostics
 
