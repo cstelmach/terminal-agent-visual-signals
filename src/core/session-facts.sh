@@ -92,19 +92,22 @@ tavs_facts_load() {
     _tavs_facts_split
 }
 
-tavs_usage_load() {
-    local tokens=0 percent window="${CONTEXT_WINDOW_SIZE:-${TAVS_CONTEXT_WINDOW_SIZE:-200000}}" last
-    _TAVS_USAGE=""
-    # claude-statusband's file first: it costs no process
-    if [[ "${_TAVS_CACHE_PINNED:-0}" == 1 ]] || tavs_cache_load; then tokens="$_TAVS_CACHE_TOKENS"; fi
-    if (( tokens > 0 && window > 0 )); then
-        percent=$(( tokens * 100 / window ))
-    else
-        load_context_data
-        tokens="${TAVS_CONTEXT_TOKENS:-0}" percent="${TAVS_CONTEXT_PCT:-0}"
-        [[ "$tokens" =~ ^[0-9]{1,12}$ && "$percent" =~ ^[0-9]{1,3}$ ]] && (( tokens > 0 )) || return 0
-    fi
+# The usage's text for a number of tokens and, when known, the share of the window they fill in percent
+_tavs_usage_text() {
+    local tokens="$1" percent="${2:-}" window="${CONTEXT_WINDOW_SIZE:-${TAVS_CONTEXT_WINDOW_SIZE:-200000}}" last
+    [[ -n "$percent" ]] || percent=$(( window > 0 ? tokens * 100 / window : 0 ))
     last=$(( ${#TAVS_CONTEXT_FOOD_21[@]} - 1 )) percent=$(( percent / 5 ))
     (( percent <= last )) || percent="$last"
     _TAVS_USAGE="${TAVS_CONTEXT_FOOD_21[$percent]}$(( (tokens + 500) / 1000 ))k"
+}
+
+tavs_usage_load() {
+    _TAVS_USAGE=""
+    # claude-statusband's file first: it costs no process
+    if [[ "${_TAVS_CACHE_PINNED:-0}" == 1 ]] || tavs_cache_load; then
+        if (( _TAVS_CACHE_TOKENS > 0 )); then _tavs_usage_text "$_TAVS_CACHE_TOKENS"; return 0; fi
+    fi
+    load_context_data
+    [[ "${TAVS_CONTEXT_TOKENS:-}" =~ ^[1-9][0-9]{0,11}$ && "${TAVS_CONTEXT_PCT:-}" =~ ^[0-9]{1,3}$ ]] || return 0
+    _tavs_usage_text "$TAVS_CONTEXT_TOKENS" "$TAVS_CONTEXT_PCT"
 }

@@ -122,6 +122,12 @@ _tavs_timers_supersede() {
     return 0
 }
 
+# The board's record for a state (board-record.sh)
+_tavs_record() {
+    type tavs_record_write &>/dev/null && tavs_record_write "$1"
+    return 0
+}
+
 # The main worker function
 unified_timer_worker() {
     local tty_device="$1"
@@ -216,6 +222,7 @@ unified_timer_worker() {
                 _tavs_cache_phase "$tty_device" reset
                 return 0
             fi
+            _tavs_record reset
             continue
         fi
 
@@ -278,6 +285,7 @@ unified_timer_worker() {
             [[ "$fade_result" == 3 ]] && return 0
             [[ "$fade_result" == 0 ]] && last_fade_token="$fade_token"
         fi
+        if [[ $current_stage -eq 0 ]]; then _tavs_record complete; else _tavs_record idle; fi
     done
 }
 
@@ -425,6 +433,7 @@ _tavs_cache_phase() {
                 title=$(compose_title "$title_state" "$base_title")
             fi
             _tavs_cache_restore "$base" "$last_stage" "$title"
+            _tavs_record "$base"
             return 0
         fi
         tavs_cache_eval "$(date +%s)"
@@ -471,6 +480,7 @@ _tavs_cache_phase() {
                 last_title="" last_token="" fails=$(( fails + 1 ))
             fi
         fi
+        _tavs_record "$base"
         if (( SECONDS - checked >= 300 )); then
             local check=0
             _tavs_managed_check_context || check=$?
@@ -580,7 +590,9 @@ _tavs_background_start() {
 # and starts nothing.
 _tavs_cache_restart() {
     _tavs_timers_supersede || return 0
-    [[ -n "$1" ]] && _tavs_cache_start "$1" "${2:-}"
+    [[ -n "$1" ]] || return 0
+    _tavs_record "$1"
+    _tavs_cache_start "$1" "${2:-}"
     return 0
 }
 

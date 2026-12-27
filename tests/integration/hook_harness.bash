@@ -30,7 +30,7 @@ case "$1" in
     --validate-config)
         if [[ "$2" == --managed-output-capabilities ]]; then printf 'tavs-managed-output-schema=1\n'
         else printf 'tavs-organizer-schema=1\n'; fi ;;
-    --organizer-context) printf 'fixture-context\n' ;;
+    --organizer-context) printf '{"observedAt":%s.5,"producer":{"pid":4242,"startSeconds":1798390000}}' "$(date +%s)" | base64 ;;
     --organizer-intake)
         python3 -I -c '
 import os, sys, time
@@ -58,10 +58,20 @@ HELPER
     chmod +x "$TAVS_TEST_HELPER_BIN"
 }
 
+# A real terminal of the test's own (TTY_FILE), for what TAVS does only for a /dev/ttysNNN. Nothing ever writes to it.
+harness_terminal() {
+    python3 -I -c 'import os, pty, time; m, s = pty.openpty(); print(os.ttyname(s), flush=True); time.sleep(900)' \
+        > "$TEST_HOME/terminal" 3>&- 2>/dev/null &
+    TERMINAL_PID=$!
+    _until 100 test -s "$TEST_HOME/terminal" || return 1
+    TTY_FILE=$(cat "$TEST_HOME/terminal")
+}
+
 # Ends every timer the hooks left: a background process holds Bats's fd 3 and keeps the run waiting.
 harness_teardown() {
     local pid
     for pid in $(awk '{ print $1 }' "$TAVS_TMP_DIR"/timers.* 2>/dev/null); do kill "$pid" 2>/dev/null || true; done
+    [[ -z "${TERMINAL_PID:-}" ]] || kill "$TERMINAL_PID" 2>/dev/null || true
 }
 
 # _conf <eye mode> [more lines]: a user.conf with the compact face and a format that shows every part tested here

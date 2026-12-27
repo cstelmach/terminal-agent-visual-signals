@@ -60,6 +60,7 @@ source "$CORE_DIR/subagent-counter.sh"  # Subagent tracking
 source "$CORE_DIR/session-icon.sh"     # Session icon per terminal tab
 source "$CORE_DIR/dir-icon.sh"        # Dir icon read (get_dir_icon) — assign needs registry via _load_identity_modules
 source "$CORE_DIR/context-data.sh"    # Context window data for title tokens
+source "$CORE_DIR/board-record.sh"    # The terminal's record for the board
 
 # Source iTerm2-specific title detection if applicable
 [[ "$TERM_PROGRAM" == "iTerm.app" && -f "$CORE_DIR/title-iterm2.sh" ]] && \
@@ -316,6 +317,7 @@ case "$STATE" in
 
         # The render first: a stale Stop (a newer hook owns the terminal) ends no timer, starts none
         _tavs_timers_supersede || exit 0
+        _tavs_record "$_tavs_end"
         # Neither an API error nor background work fades: their timers keep the prompt cache's minutes, and end a
         # session "at work" that has only shells left
         if [[ "$_tavs_end" != complete ]]; then
@@ -342,6 +344,7 @@ case "$STATE" in
             should_send_title "idle" && set_tavs_title "idle_1"
             set_state_background_image "idle"
             _tavs_timers_supersede || exit 0
+            _tavs_record idle
             ( unified_timer_worker "$TTY_DEVICE" idle ) </dev/null >/dev/null 2>&1 &
             _tavs_timer_register "$!"
             disown 2>/dev/null || true
@@ -407,6 +410,7 @@ case "$STATE" in
         if [[ "${2:-}" == "session-end" ]]; then
             # The session's end ends every timer it supersedes, and its own prompt mark (P.11, R26)
             _tavs_cache_restart ""
+            tavs_record_remove
             tavs_cache_clear_prompt
         else
             # A resumed session's warm prompt cache gets its clock

@@ -149,12 +149,16 @@ tavs_cache_load() {
     return 0
 }
 
-# In eye mode "waits" a checkpoint counts after a turn only once the file was written after the turn's end, or 15 s
-# after it: until then the file can still hold the checkpoint from before the turn. Else the seconds left until it
-# counts go into _TAVS_CHECKPOINT_WAIT. The other eye modes take the file as it is.
+# A checkpoint counts after a turn only once the file was written after the turn's end, or 15 s after it: until then the
+# file can still hold the checkpoint from before the turn. Else the seconds left until it counts go into
+# _TAVS_CHECKPOINT_WAIT. So for the board's record; of the eye modes only "waits" asks, the others take the file as it is.
 _tavs_checkpoint_counts() {
-    [[ -n "$_TAVS_CACHE_CHECKPOINT" ]] && type tavs_waits_mode &>/dev/null && type tavs_turn_read &>/dev/null || return 0
-    tavs_waits_mode && tavs_turn_read && [[ -n "$_TAVS_TURN_ENDED" ]] || return 0
+    type tavs_waits_mode &>/dev/null && tavs_waits_mode || return 0
+    _tavs_checkpoint_settled "$1"
+}
+_tavs_checkpoint_settled() {
+    [[ -n "$_TAVS_CACHE_CHECKPOINT" ]] && type tavs_turn_read &>/dev/null || return 0
+    tavs_turn_read && [[ -n "$_TAVS_TURN_ENDED" ]] || return 0
     (( _TAVS_CACHE_WRITTEN > _TAVS_TURN_ENDED || $1 * 1000 >= _TAVS_TURN_ENDED + 15000 )) && return 0
     _TAVS_CHECKPOINT_WAIT=$(( _TAVS_TURN_ENDED / 1000 + 16 - $1 ))
     return 1

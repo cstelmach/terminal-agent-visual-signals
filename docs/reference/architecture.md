@@ -432,6 +432,21 @@ overtaken; every other hook reads them there with `tavs_facts_load`. So a `cd` d
 from outside any repository keeps the last one. A linked worktree is one whose git folder differs from the common one:
 submodules and bare repositories do not count as worktrees.
 
+### board-record.sh (The Terminal's Record)
+
+`$HOME/.cache/tavs/board/ttysNNN.env` says what a terminal's session does: state, what it waits for and since when, the eyes,
+cache, usage, project, worktree, name, and the agent's process. The keys and a sample of every situation stand in
+`tests/fixtures/board-records/`. It does not depend on the title settings. A hook writes it after the helper has answered
+that no newer hook owns the terminal; the idle worker writes it when a state, an eye or the cache's minutes change; the
+session's end removes it if it is still that session's.
+
+The new file `ttysNNN.env.new` is the lock too, as git's `index.lock`: made only where none is, then renamed over the record.
+So a write costs one process and nothing has to be unlocked. A hook that would write the same text only notes its delivery
+time, in place and without a process: without it, an older hook that finishes last would find an old time and write its
+older state. A hook that waits for the lock judges only the times; whether anything is left to write is decided under the
+lock, because only there the record stands still. A lock that stays for two seconds without a new record belonged to a
+writer that died.
+
 ### terminal-osc-sequences.sh (OSC Functions)
 
 Terminal escape sequence functions:
