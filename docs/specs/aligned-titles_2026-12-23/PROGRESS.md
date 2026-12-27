@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-27 18:29
+**Last Updated:** 2026-12-27 19:02
 
 ---
 
@@ -14,7 +14,7 @@
 | Field | Value |
 |-------|-------|
 | Agent Model | claude-opus-5-6 |
-| Lead session | 73d06435 (since 2026-12-27 17:50); before it ae62e64f |
+| Lead session | 773962ee (since 2026-12-27 18:42); before it 73d06435, ae62e64f |
 
 ---
 
@@ -22,9 +22,9 @@
 
 | Phase | Status | Started | Completed | Commit | Tests | Duration | Notes |
 |-------|--------|---------|-----------|--------|-------|----------|-------|
-| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | 7989631 | full run open | | done but for the full run, which now runs on 402290e |
-| Phase 2: Dialogs and true eyes | In Progress | 2026-12-27 17:50 | | 402290e | 22 new pass, full run open | | built; full run waits for a calm Mac |
-| Phase 3: Session facts | Not Started | | | | | | |
+| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | 7989631 | full run open | | done but for the full run, which waits on 4aaa145 |
+| Phase 2: Dialogs and true eyes | In Progress | 2026-12-27 17:50 | | 402290e | 22 new pass, full run open | | built; the same full run |
+| Phase 3: Session facts | In Progress | 2026-12-27 18:45 | | 4aaa145 | 9 new pass, full run open | | built; the same full run |
 | Phase 4: The record and the check | Not Started | | | | | | ends with the interim landing |
 | Phase 5: Columns | Not Started | | | | | | |
 | Phase 6: Reliable delivery | Not Started | | | | | | |
@@ -38,6 +38,43 @@
 ## Log
 
 _(Most recent first)_
+
+### Phase 3: Session facts, 2026-12-27 19:02: built, the full run is open
+
+**The prompt again named the spec "Attention".** Its condition does not hold (no `~/.cache/tavs/board/`, the app is the build of
+3 October), so the work went on here.
+
+**Done**
+- `60c88dc`: a title with quotes or backslashes is loaded as it was saved. A single quote at its end is no longer cut off, and the save
+  no longer uses `echo`, because that of zsh reads backslashes.
+- `4aaa145`: `src/core/session-facts.sh`: `tavs_facts_take`, `tavs_facts_load`, `tavs_usage_load`. Phase 5 only has to use them.
+
+**Tests:** `session-facts.bats` 8 of 8 (also in a C locale with an umlaut), ten rounds of a title in both shells. The files around the
+change all pass: `open-dialogs`, `true-eyes`, `eye-modes-unchanged`, `title-order`, `hook-observations`, `counter-integrity`,
+`test_title*`. In `test_trigger.py` the time limits of 0.5 s fail at a load of 70 to 100, in the same number on `main` (6 of 7 in two
+rounds each).
+**Scope:** the 3 planned files, plus `turn-state.sh` (the store, see below) and `hook_harness.bash` (`FIXTURE_CWD`).
+
+**Decisions, open to a veto**
+- The facts stand in the turn file, not in the record as section 3 of the spec says. A prompt that a newer hook has overtaken writes no
+  record, so its folder and a `/rename` would be lost for the whole turn. The record copies them in Phase 4.
+- Git is asked at a session's start, and at a prompt only when the folder has changed.
+- `_detect_worktree` is not reused: it needs three git calls and takes a submodule for a worktree.
+- A hidden bare repository (`notes/.bare`) gives the name of its folder (`notes`).
+- The usage comes from claude-statusband's file when there is one (no process), else as before from the bridge or the transcript.
+- The record's key `worktree` holds the folder's name, as the shared samples show; the mark `⎇` is only the title's.
+
+**Observations, not touched**
+- `dir-icon.sh` shows a submodule with two flags, as if it were a worktree (same cause as above).
+- Whole hooks at a load of 85, 12 rounds, medians, branch and `main`: start 1553 and 1515 ms, prompt 1385 and 1302, tool result 1048 and
+  1057, turn's end 1214 and 1066. The turn's end could break G6 (10 ms) on a calm Mac. Phase 4 measures it there
+  (`/Volumes/external/agent-data/scratch/tavs/aligned-titles/cost.sh`, through `tests/run-isolated.sh`).
+
+**Next steps**
+1. Phase 4: The record and the check.
+2. When `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-4aaa145.txt` ends with `done` and nothing fails only on the
+   branch, set Phases 1 to 3 to DONE. If nothing runs any more (`verify/pid`), start it again with the command of the entry of 16:59.
+3. On a calm Mac: 🟫 at a real start (see the entry below), and the cost of a hook.
 
 ### Handoff, 2026-12-27 18:29: Phase 2 built, one full run open for both phases
 
