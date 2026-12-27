@@ -84,6 +84,19 @@ class PortableContextTests(unittest.TestCase):
         self.assertFalse(result["verifiedAgent"])
         self.assertEqual(result["producer"], generation(43))
 
+    def test_an_agent_without_a_terminal_inside_a_session_is_nested(self):
+        def nested(agents, devices):
+            values = {pid: dict(self.values[43], parentPID=pid+1, device=device)
+                      for pid, device in enumerate(devices, 44)}
+            return context.nested("claude", 44, lookup=values.get, commands=[],
+                                  executable=lambda pid: "/opt/claude/versions/2.1.9" if pid in agents else "/bin/sh")
+        none = 2**32-1
+        self.assertTrue(nested({45, 47}, [none, none, none, 123]))
+        self.assertFalse(nested({45}, [123, 123, 123]))
+        # An agent without a terminal below a program that is no agent: that program shows it
+        self.assertFalse(nested({45}, [none, none, 123]))
+        self.assertFalse(nested({47}, [none, none, none, 123]))
+
     def test_missing_foreground_is_explicit_uncorrelated_context(self):
         self.values[43]["foregroundGroup"] = 0
         value = self.capture()

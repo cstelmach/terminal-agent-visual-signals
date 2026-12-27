@@ -71,6 +71,24 @@ def matches_provider(provider, path, commands):
         return False
 
 
+def nested(provider, caller, lookup=inspect, executable=executable_path, commands=()):
+    """A hook of an agent without a terminal inside the tool call of an agent that has one. The terminal found from that
+    hook is the outer session's, which goes on working: it is not the inner one's to paint."""
+    pid, inner = caller, False
+    for _ in range(16):
+        source = lookup(pid)
+        if source is None:
+            return False
+        path = executable(pid)
+        # A running session can be of an older version than the command in PATH
+        if matches_provider(provider, path, commands) or f"/{provider}/versions/" in (path or ""):
+            if source["device"] != 2**32-1:
+                return inner
+            inner = True
+        pid = source["parentPID"]
+    return False
+
+
 def capture(provider, caller, event=None, response_id=None, lookup=inspect, executable=executable_path,
             commands=None, clock=time.time):
     if provider not in PROVIDERS or type(caller) is not int or not 0 < caller <= 2**31-1:

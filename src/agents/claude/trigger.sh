@@ -39,4 +39,7 @@ else
     _tavs_organizer_intake claude "$PPID" || :
 fi
 
+# A session without a terminal inside another one's tool call (claude -p): the terminal is the outer session's
+[[ "${TAVS_HOOK_NESTED:-}" != 1 ]] || exit 0
+
 exec "$SCRIPT_DIR/../../core/trigger.sh" "${_tavs_args[@]}" </dev/null

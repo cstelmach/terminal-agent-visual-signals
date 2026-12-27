@@ -147,7 +147,7 @@ class PortableHelperTests(unittest.TestCase):
         parts = result[1].split(b"\0")
         self.assertEqual(parts[::2][:-1], [b"TAVS_PERMISSION_MODE", b"TAVS_TRANSCRIPT_PATH", b"TAVS_SESSION_ID",
                                          b"TAVS_CWD", b"TAVS_SESSION_TITLE", b"TAVS_HOOK_AGENT_ID", b"TAVS_HOOK_TOOL",
-                                         b"TAVS_HOOK_SOURCE", b"TAVS_HOOK_BACKGROUND", b"TAVS_AGENT_PID",
+                                         b"TAVS_HOOK_SOURCE", b"TAVS_HOOK_BACKGROUND", b"TAVS_HOOK_NESTED", b"TAVS_AGENT_PID",
                                          b"TAVS_AGENT_STARTED", b"TAVS_DELIVERED_MS",
                                          b"TAVS_ORGANIZER_CONTEXT", b"TAVS_ORGANIZER_INTAKE"])
         values = dict(zip(parts[::2], parts[1::2]))

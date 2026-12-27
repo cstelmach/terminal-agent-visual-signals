@@ -25,7 +25,7 @@ _tavs_organizer_intake() {
     unset _TAVS_HELPER_CHECKED _TAVS_HELPER_BIN _TAVS_HELPER_BACKEND
     unset _TAVS_HOOK_PAYLOAD TAVS_ORGANIZER_INTAKE TAVS_ORGANIZER_CONTEXT
     unset TAVS_SESSION_TITLE TAVS_HOOK_AGENT_ID TAVS_HOOK_TOOL TAVS_HOOK_SOURCE TAVS_HOOK_BACKGROUND \
-        TAVS_AGENT_PID TAVS_AGENT_STARTED TAVS_DELIVERED_MS
+        TAVS_HOOK_NESTED TAVS_AGENT_PID TAVS_AGENT_STARTED TAVS_DELIVERED_MS
     if _tavs_organizer_helper; then selected=1; fi
     while IFS= read -r -d '' key && IFS= read -r -d '' value; do
         case "$key" in
@@ -34,7 +34,7 @@ _tavs_organizer_intake() {
             TAVS_SESSION_ID) session="$value" ;;
             TAVS_CWD) cwd="$value" ;;
             TAVS_SESSION_TITLE|TAVS_HOOK_AGENT_ID|TAVS_HOOK_TOOL|TAVS_HOOK_SOURCE|TAVS_HOOK_BACKGROUND|\
-            TAVS_AGENT_PID|TAVS_AGENT_STARTED|TAVS_DELIVERED_MS) export "$key=$value" ;;
+            TAVS_HOOK_NESTED|TAVS_AGENT_PID|TAVS_AGENT_STARTED|TAVS_DELIVERED_MS) export "$key=$value" ;;
             TAVS_ORGANIZER_CONTEXT) context="$value" ;;
             TAVS_ORGANIZER_INTAKE) [[ "$value" == 1 ]] && valid=1 ;;
             TAVS_LEGACY_METADATA_INTAKE) [[ "$value" == 1 ]] && legacy=1 ;;
