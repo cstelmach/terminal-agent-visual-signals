@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-27 19:46
+**Last Updated:** 2026-12-27 21:02
 
 ---
 
@@ -14,7 +14,7 @@
 | Field | Value |
 |-------|-------|
 | Agent Model | claude-opus-5-6 |
-| Lead session | 773962ee (since 2026-12-27 18:42); before it 73d06435, ae62e64f |
+| Lead session | 0d324610 (since 2026-12-27 19:49); before it 773962ee, 73d06435, ae62e64f |
 
 ---
 
@@ -22,10 +22,10 @@
 
 | Phase | Status | Started | Completed | Commit | Tests | Duration | Notes |
 |-------|--------|---------|-----------|--------|-------|----------|-------|
-| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | 7989631 | full run open | | done but for the full run, which waits on 0f70180 |
+| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | 7989631 | full run open | | done but for the full run, which runs on 4f82d1f |
 | Phase 2: Dialogs and true eyes | In Progress | 2026-12-27 17:50 | | 402290e | 22 new pass, full run open | | built; the same full run |
 | Phase 3: Session facts | In Progress | 2026-12-27 18:45 | | 4aaa145 | 9 new pass, full run open | | built; the same full run |
-| Phase 4: The record and the check | In Progress | 2026-12-27 19:02 | | 0f70180 | 9 new pass | | the record is built; `tavs board check` and the cost of a hook are open; ends with the interim landing |
+| Phase 4: The record and the check | In Progress | 2026-12-27 19:02 | | 4f82d1f | 19 new pass, full run open | | built and reviewed twice, findings repaired; open: the full run, then the interim landing |
 | Phase 5: Columns | Not Started | | | | | | |
 | Phase 6: Reliable delivery | Not Started | | | | | | |
 | Phase 7: Preset, tools and docs | Not Started | | | | | | |
@@ -38,6 +38,79 @@
 ## Log
 
 _(Most recent first)_
+
+### Handoff, 2026-12-27 21:02: Phase 4 is built and reviewed, the full run decides about the landing
+
+**The prompt again named the spec "Attention".** Its start condition does not hold (no `~/.cache/tavs/board/`, the app is the build
+of 3 October), so the work went on here.
+
+**Done**
+- `204d6b3` `tavs board check` (`src/cli/cmd-board.sh`): asks all accounts at once (4 s instead of 49 s one after another), joins by
+  process id and session id. Tried with real sessions: a prompt, a finished turn, a background command, a wrong record.
+- `173bdb9` `tests/bench/hook-cost.sh`: elapsed and processor time of whole hooks on a terminal of its own, against another checkout.
+- `docs/API_REFERENCE.md`: the record's keys and the command.
+- Two reviews of `c344e53..173bdb9`. Claude: request changes, 5 important, 10 minor. Codex: 20 findings, read from the code only.
+  Repaired in `ab52c60`, `1b0e4f8`, `8aa3364`, `77fa714`, `4f82d1f`.
+
+**What the first real run of the check found, both also on `main`**
+- `ae5415e` **An end of a turn could be refused.** For 400 ms after the last working state a lower one was refused. Under load the hooks of a
+  short turn overlap, `Stop` fell into that time and the tab stayed orange. No end of a turn is refused any more.
+- `7913922` **At `/exit` the record stayed**, because `claude` is gone before its last hook looks for the terminal. Now the session's id finds it.
+
+**Review findings, repaired** (each with a test, unless it says so)
+
+| Finding | Repair |
+|---|---|
+| Sessions with old routes stay red after a "No" with a comment | the permission routes end in `batch`; without it no dialog is tracked |
+| A wake-up prompt forgets a subagent's open prompt (seen in Claude Code: 27 s after it opened) | the intake marks such prompts as `wakeup` |
+| A late prompt removes a newer dialog; a late hook of a session replaced by `/clear` takes the terminal back | both compared by time, under the lock |
+| An API error whose render is late stays on "working" | up to three more tries |
+| `claude -p` in a tool call paints the outer terminal, removes its record | `TAVS_HOOK_NESTED`; also seen with a real nested session |
+| git at every hook without stored facts; the record stays on `tool_error`; a dead lock costs seconds | facts kept once; the restoration writes the record; the lock's age decides |
+| Small, without a test of their own: a dialog's record counts subagents, no second bell, an unreadable payload closes the main agent's dialogs, times in the turn file are checked, milliseconds for agents without an intake | |
+
+**Not adopted:** three hooks within a millisecond can set the record's time back (needs a lock per hook, heals at the next one); a late hook
+that writes the record of an ended session (readers drop a record whose process is gone); shells alone as `background` (decided before); a
+permission hook that starts later than its own answer (known limit in BUG_REFERENCE, heals at the next batch); the app's own intake (board chain).
+
+**Tests of the last state:** `open-dialogs` 13, `true-eyes` 11, `board-record` 13, `cmd-board` 6, `eye-modes-unchanged` 2, `session-facts` 8,
+`hook-observations` 26, `title-order` 1, `counter-integrity` 3: all pass. `cache-worker` 39 of 42: "during the idle fade" and "the session's end
+ends its timer" fail alone on `main` too (2 of 2); "after the idle stages" passed alone once of two here and twice on `main`.
+
+**Settled:** 🟫 shows at a real start (3 of 3, after about 4 s), then 🟧 and 🟩.
+**Scope:** 8 of 8 planned files, plus the files of the repairs above (intake, adapter, routes, turn state, facts).
+
+**Decisions, open to a veto**
+- `since` goes on over a tool error's flash (4.3 says "start of the state"), else the board would show a new start after each failed command.
+- A session inside another one's tool call shows nothing at all, also no "finished".
+- The pool (lab hosts) cannot run these tests: they need macOS.
+
+**For Phase 6** (measured at a load of 80 to 160)
+- A hook's delivery time is taken after TAVS's own start. A bare Python hook lags 0.08 s (median), 0.5 s at most; the real adapter lagged about
+  3 s at an end of a turn and 9 s at a wake-up prompt. Two hooks can swap their order that way. The start time of the hook's process would be exact.
+- A lost render of a permission prompt is not repeated without a warm cache. After `/exit` the terminal keeps its last colour when `claude` is gone first.
+
+**For other chains:** the app's intake has to print `TAVS_HOOK_NESTED` and `wakeup` too. OpenCode's bridge calls the core without naming itself,
+so its record says `claude` (roadmap, piece 7).
+
+**What did not work**
+- A Codex review in a read-only sandbox cannot start `run-isolated.sh`, and its last message file failed ("Bad file descriptor"). The findings
+  stand in `events.jsonl`; copied to `/Volumes/external/agent-data/reports/2026-12-27/tavs-aligned-titles_review-phases-1-4_codex-findings_2040.md`.
+- **The external drive was gone from 20:31:32 to 20:32:40** (system log: "removed disk"). It ended the full run that had just started.
+  `verify-commit.sh` is now read as a whole before it runs.
+
+**Next steps**
+1. Read `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-4f82d1f.txt` and `hook-cost-4f82d1f.txt` beside it. Good is a last line
+   `done`, nothing that fails only on the branch, and at most 10 ms more per hook (G6). No `done` and nothing in `verify/pid`: start it again:
+   `python3 -c "import subprocess; subprocess.Popen(['/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/verify-commit.sh','4f82d1f'],start_new_session=True,cwd='/tmp',stdin=subprocess.DEVNULL)"`
+2. If G6 fails: the unchanged case first. `tavs_record_write` puts the whole record together (4 to 6 ms) only to find that it is the same.
+3. A short review of `173bdb9..HEAD` (the repairs), then set Phases 1 to 4 to DONE.
+4. Interim landing (approved: review, merge, sync without asking; ask before every push): merge `main`, `--no-ff` into `main`, `tavs sync` from the
+   main checkout, `tavs board check` after some minutes and after an hour. Note the synced commit first (`c344e53`) for the way back.
+5. Then Phase 5, and tell the person that the board chain can start.
+
+**To clean up later** (nothing deleted): `/tmp/tavs-chk*`, `/tmp/tavs-micro.*`, `/tmp/tavs-*.sh`, `/tmp/tavs-*.txt`, `/tmp/tavs-*.py`, the scratch folder's
+`phase4/`, `/Volumes/external/agent-data/scratch/tavs/aligned-titles-review-claude-2027/`, and the lists below.
 
 ### Handoff, 2026-12-27 19:46: Phase 4, the record is built, the check is next
 
