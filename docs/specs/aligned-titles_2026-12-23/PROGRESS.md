@@ -14,7 +14,7 @@
 | Field | Value |
 |-------|-------|
 | Agent Model | claude-opus-5-6 |
-| Lead session | ae62e64f |
+| Lead session | 73d06435 (since 2026-12-27 17:50); before it ae62e64f |
 
 ---
 
@@ -38,6 +38,26 @@
 ## Log
 
 _(Most recent first)_
+
+### Phase 2, first check, 2026-12-27 17:57: "No" with a comment fires only `PostToolBatch`
+
+Lead session 73d06435. Claude Code 2.1.358, scratch sessions with a logging hook only
+(`/Volumes/external/agent-data/scratch/tavs/aligned-titles/phase2/probe/`, `events.jsonl`; driver `lib.sh`, `start.sh`).
+
+| Answer | What fires |
+|---|---|
+| Plain "No", main agent | `Interrupt` (source `user`, reason `permission_denied`); the turn ends, no `Stop` |
+| "No" with a comment (Tab) | no `PostToolUse`, no `PostToolUseFailure`: only `PostToolBatch`; the turn goes on |
+| The same in a subagent | `PostToolBatch` with that subagent's `agent_id` |
+| Two parallel calls, first refused, second approved | `PostToolUse` of the second, then one `PostToolBatch` for both |
+| A question answered | `PostToolUse` of `AskUserQuestion`, then `PostToolBatch` |
+
+So the route for `PostToolBatch` is needed (design below in PLAN.md, "First check"). It closes that agent's pairs. The adapter leaves
+before any helper starts when no terminal has an open dialog, because the event fires after every batch of tools.
+Not tried: a plain "No" to a subagent's prompt.
+
+The run also named this session's prompt mismatch: it asked for the spec "Attention", whose own condition says to stop (no record
+folder, no board app). This chain comes first, so the work went on here.
 
 ### Handoff, 2026-12-27 16:59: Phase 1 built, its full test run is open
 
