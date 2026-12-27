@@ -421,6 +421,13 @@ changed under a lock of its own and only when something changes. `tavs_turn_gate
 a dialog is open, hooks of other agents and tools update their counters and leave, so the dialog keeps its colour, title
 and timer. A `StopFailure` with an `agent_id` is that subagent's end. `PostToolBatch` closes its agent's dialogs, because a
 refusal with a comment sends no other hook; the adapter ends it before any process starts when the session has no dialog open.
+Dialogs are tracked only when the permission route ends in `batch`, which says that the session has the `PostToolBatch` route
+too: a session keeps the routes it started with. A prompt closes the dialogs that opened before it. One that nobody typed (a
+`<task-notification>` or an `<agent-message>`, `TAVS_HOOK_SOURCE=wakeup`) leaves the subagents' dialogs, because Claude Code
+sends it while they wait. A late hook of a session that `/clear` or `/branch` has replaced on the terminal changes nothing.
+
+A session without a terminal inside another session's tool call (`claude -p`) is not that terminal's session: the intake
+says so with `TAVS_HOOK_NESTED=1`, and the adapter ends the hook.
 
 ### session-facts.sh (Project, Worktree, Name and Usage)
 
@@ -428,7 +435,8 @@ What a session works on, for titles and for the board: the project (the reposito
 repository's), the worktree's folder, a name (the worktree, else the session's own name after its last ` · `) and the size
 of the context (`🍫381k`). `tavs_facts_take` asks git once, at a session's start and at a prompt from another folder. The
 hook that begins a session or a turn stores the facts in the second line of `turn.<tty>`, before anything can find it
-overtaken; every other hook reads them there with `tavs_facts_load`. So a `cd` during a turn changes nothing, and a prompt
+overtaken; every other hook reads them there with `tavs_facts_load`. A session without them (older than this file, or after
+macOS has cleaned `/tmp`) takes them once from its next hook's folder. So a `cd` during a turn changes nothing, and a prompt
 from outside any repository keeps the last one. A linked worktree is one whose git folder differs from the common one:
 submodules and bare repositories do not count as worktrees.
 
@@ -749,7 +757,7 @@ A workflow checkpoint's tinted situation in the signal file (at the worker's sta
   the cache phase takes over: the situation's colour and {CHECKPOINT} until the next hook,
   past cold too; the base background returns when the situation ends
 
-PermissionRequest (permission; AskUserQuestion: permission question):
+PermissionRequest (permission batch; AskUserQuestion: permission question batch):
   1. Red background and permission title (the question dialog: its own red and icon)
   2. Cache warm: the cache phase starts with base permission or question (only red tints,
      the title's {CACHE} keeps counting while the prompt hides the status line)

@@ -1,7 +1,29 @@
 # Bug Reference
 
 Last Updated: 2026-12-27 (Europe/Vienna)
-Version: 2.05
+Version: 2.06
+
+## A waiting prompt loses its colour to an automatic prompt, or keeps it after the answer
+
+Two ways in which the open dialogs of `turn-state.sh` went wrong, both found by review before they were live. Claude Code
+sends `UserPromptSubmit` by itself when background work ends, also while a background subagent's permission prompt is on the
+screen (measured with 2.1.358). TAVS took it for a typed prompt, forgot the dialog and turned green. And a session that
+started before the `PostToolBatch` route keeps its old routes: after a refusal with a comment it would have stayed red for the
+rest of the turn. Now only a typed prompt closes a subagent's dialog, and dialogs are tracked only when the permission
+route says that `PostToolBatch` comes too. Known limit: a permission hook that starts later than its own answer opens the
+dialog again until the next batch of tools or the turn's end. Prevention: `tests/integration/open-dialogs.bats`, also with old routes.
+
+## An API error stays on "working" when its render is late
+
+A render that passes its 100 ms limit is lost. After an ordinary turn the idle fade paints again, but an API error and
+background work do not fade. Their lost render is now repeated up to three times, a second apart, until a newer hook owns the
+terminal. Prevention: "an API error whose render passes its time limit" in `tests/integration/true-eyes.bats`.
+
+## A Claude session inside another one paints the outer session's terminal
+
+`claude -p` in a tool call has no terminal of its own. Its hooks looked further up, found the outer session's and painted it;
+its end would also have removed the outer session's record. The intake now recognises such a hook (an agent without a
+terminal below an agent that has one), and the Claude adapter ends it. Prevention: "a session inside another one's tool call".
 
 ## The end of a turn is refused and the tab stays orange
 

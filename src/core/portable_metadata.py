@@ -63,6 +63,15 @@ def _lenient(values, key, limit):
     return value
 
 
+def _source(event, values):
+    """Where a session's start or a prompt comes from: wakeup for a prompt that nobody typed (background work ended)."""
+    if event == "SessionStart":
+        return _lenient(values, "source", 32)
+    prompt = values.get("prompt")
+    typed = not isinstance(prompt, str) or not prompt.startswith(("<task-notification>", "<agent-message"))
+    return "" if typed or event != "UserPromptSubmit" else "wakeup"
+
+
 def _background(tasks):
     """What still runs after a turn: none, shell (only shells: a development server never ends) or work."""
     if not isinstance(tasks, list):
@@ -128,7 +137,7 @@ def decode_intake(data, provider):
         "TAVS_SESSION_TITLE": _lenient(values, "session_title", 256),
         "TAVS_HOOK_AGENT_ID": _lenient(values, "agent_id", 128),
         "TAVS_HOOK_TOOL": _lenient(values, "tool_name", 128),
-        "TAVS_HOOK_SOURCE": _lenient(values, "source", 32) if event == "SessionStart" else "",
+        "TAVS_HOOK_SOURCE": _source(event, values),
         "TAVS_HOOK_BACKGROUND": _background(values.get("background_tasks")) if event == "Stop" else "",
     })
     return fields, event, response

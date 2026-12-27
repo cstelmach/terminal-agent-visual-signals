@@ -52,6 +52,57 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
     _shows '🟧 🟧' refused
 }
 
+@test "a session that started before the PostToolBatch route tracks no dialog: nothing would end a refused one" {
+    FIXTURE_ROUTES="$TEST_HOME/old-routes.json"
+    jq 'del(.hooks.PostToolBatch) | (.hooks.PermissionRequest[].hooks[].command) |= sub(" batch$"; "")' \
+        "$REPO_ROOT/hooks/hooks.json" > "$FIXTURE_ROUTES"
+    _fire UserPromptSubmit
+    _fire PermissionRequest '"tool_name":"Bash"'
+    _shows '🟥 🟥' prompt
+    _fire PostToolBatch '"tool_calls":[]'
+    _fire PostToolUse '"tool_name":"Read"'
+    _shows '🟧 🟧' "the turn went on"
+}
+
+@test "a prompt that nobody typed, and one that comes late, leave the dialogs that still wait" {
+    _fire UserPromptSubmit
+    _fire PermissionRequest "\"tool_name\":\"Bash\",$SUB"
+    _fire PermissionRequest '"tool_name":"Bash"'
+    _fire Stop '"background_tasks":[{"type":"subagent"},{"type":"shell"}]'
+    # A background command ended (measured: it comes while the subagent's prompt is on the screen)
+    _leaves UserPromptSubmit '"prompt":"<task-notification>\n<task-id>x</task-id>"'
+    _leaves Stop '"background_tasks":[{"type":"subagent"}]'
+    _shows '🟥 🟥' "the subagent's prompt"
+    _fire PostToolUse "\"tool_name\":\"Bash\",$SUB"
+    _shows '🟨 ⏳' answered
+    # The prompt's hook asks git first and can be overtaken
+    local now=$(( $(date +%s) * 1000 ))
+    FIXTURE_MS=$(( now + 900 )) _fire PermissionRequest '"tool_name":"AskUserQuestion"'
+    FIXTURE_MS=$(( now + 100 )) _fire UserPromptSubmit
+    FIXTURE_MS=$(( now + 1000 )) _leaves PostToolUse "\"tool_name\":\"Read\",$SUB"
+    _shows '🟥 💬' question
+}
+
+@test "a late hook of a session that /clear has replaced changes nothing" {
+    local now=$(( $(date +%s) * 1000 )) other=0a1b2c3d-0000-4000-8000-000000000002
+    FIXTURE_MS=$now _fire UserPromptSubmit
+    FIXTURE_MS=$(( now + 200 )) FIXTURE_SESSION=$other _fire SessionStart '"source":"clear"'
+    FIXTURE_MS=$(( now + 300 )) FIXTURE_SESSION=$other _fire UserPromptSubmit
+    FIXTURE_MS=$(( now + 400 )) FIXTURE_SESSION=$other _fire PermissionRequest '"tool_name":"AskUserQuestion"'
+    FIXTURE_MS=$(( now + 100 )) _leaves Stop '"background_tasks":[]'
+    FIXTURE_MS=$(( now + 150 )) _leaves PermissionRequest '"tool_name":"Bash"'
+    FIXTURE_MS=$(( now + 500 )) FIXTURE_SESSION=$other _fire PostToolUse '"tool_name":"AskUserQuestion"'
+    _shows '🟧 🟧' answered
+}
+
+@test "a session inside another one's tool call leaves its terminal and its record alone" {
+    _fire UserPromptSubmit
+    FIXTURE_NESTED=1 FIXTURE_SESSION=0a1b2c3d-0000-4000-8000-000000000002 _leaves SessionStart '"source":"startup"'
+    FIXTURE_NESTED=1 FIXTURE_SESSION=0a1b2c3d-0000-4000-8000-000000000002 _leaves SessionEnd '"reason":"other"'
+    _fire PostToolUse '"tool_name":"Bash"'
+    _shows '🟧 🟧' "the outer session"
+}
+
 @test "two prompts of one tool need two answers; a result from before a prompt does not answer it" {
     _fire UserPromptSubmit
     local now=$(( $(date +%s) * 1000 ))

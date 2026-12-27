@@ -38,14 +38,14 @@ _tavs_turn_file() {
 
 tavs_turn_read() {
     local tty="" session="" prompted="" began="" ended="" after="" dialogs="" facts=""
-    _TAVS_TURN_OWNER="" _TAVS_TURN_SESSION="${TAVS_SESSION_ID:-}" _TAVS_TURN_PROMPTED=1 _TAVS_TURN_BEGAN=0
+    _TAVS_TURN_OWNER="" _TAVS_TURN_OWNER_BEGAN=0 _TAVS_TURN_SESSION="${TAVS_SESSION_ID:-}" _TAVS_TURN_PROMPTED=1 _TAVS_TURN_BEGAN=0
     _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none _TAVS_TURN_DIALOGS="" _TAVS_TURN_FACTS=""
     [[ "$_TAVS_TURN_SESSION" =~ $_TAVS_TURN_SESSION_RE ]] || _TAVS_TURN_SESSION=-
     _tavs_turn_file
-    [[ -f "$_TAVS_TURN_FILE" && ! -L "$_TAVS_TURN_FILE" ]] || return 1
+    [[ -f "$_TAVS_TURN_FILE" && ! -L "$_TAVS_TURN_FILE" && -O "$_TAVS_TURN_FILE" ]] || return 1
     { read -r tty session prompted began ended after dialogs; IFS= read -r facts; } 2>/dev/null < "$_TAVS_TURN_FILE" || true
     [[ "$tty" == "${TTY_SAFE:-}" && "$prompted" == [01] && "$began" =~ $_TAVS_TURN_NUMBER_RE ]] || return 1
-    _TAVS_TURN_OWNER="$session"
+    _TAVS_TURN_OWNER="$session" _TAVS_TURN_OWNER_BEGAN="$began"
     # Another session on this terminal starts afresh; a call without a session (by hand) acts on the line there is
     [[ "$_TAVS_TURN_SESSION" == - || "$_TAVS_TURN_SESSION" == "$session" ]] || return 1
     _TAVS_TURN_SESSION="$session" _TAVS_TURN_PROMPTED="$prompted" _TAVS_TURN_BEGAN="$began" _TAVS_TURN_DIALOGS="$dialogs"
@@ -55,26 +55,34 @@ tavs_turn_read() {
     return 0
 }
 
+# A hook of time $1 is a late one of a session that another one has replaced on this terminal (/clear, /branch)
+_tavs_turn_overtaken() {
+    [[ -n "$_TAVS_TURN_OWNER" && "$_TAVS_TURN_OWNER" != "$_TAVS_TURN_SESSION" ]] && (( $1 < _TAVS_TURN_OWNER_BEGAN ))
+}
+
 _tavs_turn_row() {
     _TAVS_TURN_ROW="${TTY_SAFE:-unknown} $_TAVS_TURN_SESSION $_TAVS_TURN_PROMPTED $_TAVS_TURN_BEGAN"
     _TAVS_TURN_ROW+=" ${_TAVS_TURN_ENDED:--} $_TAVS_TURN_AFTER${_TAVS_TURN_DIALOGS:+ $_TAVS_TURN_DIALOGS}"
 }
 
-# Applies one event to the line read: <event> <time, ms> <agent> <tool> [what is left after the turn]
+# Applies one event to the line read: <event> <time, ms> <agent> <tool> [what is left after the turn, or a prompt's source]
 _tavs_turn_next() {
     local event="$1" ms="$2" agent="$3" tool="$4" entry rest kept="" closed=0 kind=permission
     case "$event" in
         start)
             # A session's start that a prompt has overtaken changes nothing
             (( ms < _TAVS_TURN_BEGAN )) && return 0
-            _TAVS_TURN_PROMPTED=0 _TAVS_TURN_BEGAN="$ms" _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none _TAVS_TURN_DIALOGS=""
-            _TAVS_TURN_FACTS="${_TAVS_FACTS_TAKEN:-}"
-            return 0 ;;
+            _TAVS_TURN_PROMPTED=0 _TAVS_TURN_BEGAN="$ms" _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none
+            _TAVS_TURN_FACTS="${_TAVS_FACTS_TAKEN:-}" ;;
         prompt)
+            (( ms < _TAVS_TURN_BEGAN )) && return 0
             _TAVS_TURN_PROMPTED=1
             [[ -n "$_TAVS_TURN_ENDED" ]] && (( ms < _TAVS_TURN_ENDED )) && return 0
-            _TAVS_TURN_BEGAN="$ms" _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none _TAVS_TURN_DIALOGS=""
-            _TAVS_TURN_FACTS="${_TAVS_FACTS_TAKEN:-}"
+            _TAVS_TURN_BEGAN="$ms" _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none
+            _TAVS_TURN_FACTS="${_TAVS_FACTS_TAKEN:-}" ;;
+        facts)
+            # Without a start and a prompt seen: 0 as the turn's begin says that nothing is known of it
+            [[ -n "$_TAVS_TURN_FACTS" ]] || _TAVS_TURN_FACTS="${_TAVS_FACTS_TAKEN:-}"
             return 0 ;;
         end)
             (( ms < _TAVS_TURN_BEGAN )) && return 0
@@ -92,12 +100,16 @@ _tavs_turn_next() {
         return 0
     fi
     for entry in $_TAVS_TURN_DIALOGS; do
+        [[ "${entry%%:*}" =~ $_TAVS_TURN_NUMBER_RE ]] || continue
         rest="${entry#*:}" rest="${rest#*:}"
         case "$event" in
             # One result closes one dialog of its agent and tool, the oldest, unless that opened later
             result) [[ "$closed" == 0 && "$rest" == "$agent:$tool" ]] && (( ${entry%%:*} <= ms )) && { closed=1; continue; } ;;
             batch) [[ "${rest%%:*}" == "$agent" ]] && (( ${entry%%:*} <= ms )) && continue ;;
             agent-end|end) [[ "${rest%%:*}" == "$agent" ]] && continue ;;
+            # Only somebody who sees no dialog can type a prompt; one that nobody typed leaves the subagents' dialogs.
+            # Its hook asks git first, so a dialog can have opened since
+            start|prompt) (( ${entry%%:*} <= ms )) && [[ "${5:-}" != wakeup || "${rest%%:*}" == main ]] && continue ;;
         esac
         kept+="${kept:+ }$entry"
     done
@@ -105,12 +117,18 @@ _tavs_turn_next() {
     return 0
 }
 
-# The event applied to the line as it is under the lock, written whole by a rename. The folder must be the user's own.
+# The event applied to the line as it is under the lock, written whole by a rename; "over" empties the file of a session
+# that has ended. The folder must be the user's own.
 _tavs_turn_write() (
     umask 077
     [[ -n "${TTY_SAFE:-}" && -O "${_TAVS_TURN_FILE%/*}" && ! -L "${_TAVS_TURN_FILE%/*}" ]] || exit 1
     exec 9>> "$_TAVS_TURN_FILE.lock" && _tavs_lock_fd9 || exit 1
     tavs_turn_read || true
+    ! _tavs_turn_overtaken "$2" || exit 0
+    if [[ "$1" == over ]]; then
+        [[ "$_TAVS_TURN_OWNER" != "$_TAVS_TURN_SESSION" ]] || (( $2 < _TAVS_TURN_BEGAN )) || : > "$_TAVS_TURN_FILE"
+        exit 0
+    fi
     _tavs_turn_next "$@"
     _tavs_turn_row
     printf '%s\n%s\n' "$_TAVS_TURN_ROW" "$_TAVS_TURN_FACTS" > "$_TAVS_TURN_FILE.$$" && mv -f "$_TAVS_TURN_FILE.$$" "$_TAVS_TURN_FILE"
@@ -170,6 +188,10 @@ tavs_turn_gate() {
     [[ "${TAVS_AGENT:-}" == claude && -z "${TAVS_SESSION_ID:-}" ]] && known=0
     tavs_turn_read || true
     before="$_TAVS_TURN_DIALOGS"
+    if [[ "$known" == 1 && "$state:$arg" != reset:session-end && "${TAVS_DELIVERED_MS:-}" =~ $_TAVS_TURN_NUMBER_RE ]] \
+        && _tavs_turn_overtaken "$TAVS_DELIVERED_MS"; then
+        return 1
+    fi
     # A subagent's API error is its end (no SubagentStop follows it), its Esc closes its dialogs
     if [[ "$agent" != main && "$state" == complete ]]; then
         if [[ "$arg" == failed ]]; then state=subagent-stop arg=""; else state=processing arg=batch; fi
@@ -183,14 +205,16 @@ tavs_turn_gate() {
                     tavs_cache_clear_prompt
                     return 1
                 fi
-                [[ -z "$_TAVS_TURN_OWNER" ]] || : > "$_TAVS_TURN_FILE"
+                [[ -z "$_TAVS_TURN_OWNER" ]] || _tavs_turn_write over "${TAVS_DELIVERED_MS:-$(get_time_ms)}" || true
                 return 0 ;;
             reset:*) [[ "${TAVS_HOOK_SOURCE:-}" == compact ]] || { tavs_facts_take start; _tavs_turn_apply start main ""; return 0; } ;;
-            processing:new-prompt) tavs_facts_take prompt; _tavs_turn_apply prompt main ""; return 0 ;;
+            processing:new-prompt) tavs_facts_take prompt; _tavs_turn_apply prompt main "" "${TAVS_HOOK_SOURCE:-}"
+                [[ -n "$_TAVS_TURN_DIALOGS" ]] || return 0 ;;
             permission:notify) ;;
             permission:*)
-                # Only Claude Code names the tool; without it nothing is tracked
-                [[ -n "$tool" ]] || return 0
+                # Only Claude Code names the tool, and only a session with the PostToolBatch route tells every answer:
+                # without both nothing is tracked
+                [[ -n "$tool" && "${TAVS_HOOK_BATCH:-}" == 1 ]] || return 0
                 _tavs_turn_apply open "$agent" "$tool"
                 [[ " $_TAVS_TURN_DIALOGS " == *":$agent:$tool "* ]]; return ;;
             processing:batch) _tavs_turn_apply batch "$agent" "" ;;
@@ -200,6 +224,9 @@ tavs_turn_gate() {
             complete:interrupted) _tavs_turn_apply end main "" none ;;
             complete:*) _tavs_turn_apply end main "" "${TAVS_HOOK_BACKGROUND:-none}" ;;
         esac
+    elif [[ "$state:$arg" == processing:batch ]]; then
+        # A payload over 1 MB, a large result for example: it answers what the main agent asked before
+        _tavs_turn_apply batch main ""
     fi
 
     # A dialog is open: the hook's counters change, the terminal keeps showing the newest dialog
@@ -211,7 +238,11 @@ tavs_turn_gate() {
         esac
         top="${_TAVS_TURN_DIALOGS##* }" top="${top#*:}" top="${top%%:*}"
         read_session_state || true
-        [[ "$SESSION_STATE" == "$top" && "$state" != permission ]] && return 1
+        if [[ "$SESSION_STATE" == "$top" && "$state" != permission ]]; then
+            # The record counts the subagents also while the dialog holds the terminal
+            case "$state" in subagent-*) ! type _tavs_record &>/dev/null || _tavs_record "$top" ;; esac
+            return 1
+        fi
         [[ "$top" == question ]] || top=""
         _tavs_turn_show permission "$top"
         return 0
@@ -228,13 +259,14 @@ tavs_turn_gate() {
             case "$SESSION_STATE" in error|background) return 1 ;; esac ;;
         reset:*)
             # After a compaction the session is where it was before
-            if [[ "$_TAVS_TURN_PROMPTED" == 1 && -z "$_TAVS_TURN_ENDED" ]]; then
+            if [[ "$_TAVS_TURN_PROMPTED" == 1 && -z "$_TAVS_TURN_ENDED" ]] && (( _TAVS_TURN_BEGAN > 0 )); then
                 ! tavs_waits_mode || _tavs_turn_show processing
             elif [[ "$_TAVS_TURN_AFTER" == failed ]] || { tavs_waits_mode && tavs_turn_background; }; then
                 _tavs_turn_show complete resume
             fi ;;
         processing:batch)
-            [[ "$closed" == 1 ]] || return 1
+            # Also when the prompt's own hook, still on its way, has not painted it yet
+            [[ -n "$before" ]] || return 1
             if [[ -n "$_TAVS_TURN_ENDED" ]]; then _tavs_turn_show complete resume; else _tavs_turn_show processing; fi ;;
         processing:*|tool_error:*)
             if [[ "$known" == 1 && -n "$_TAVS_TURN_ENDED" ]]; then

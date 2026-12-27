@@ -162,6 +162,12 @@ class PortableContextTests(unittest.TestCase):
         self.assertEqual(fields(hook_event_name="SessionStart", source="compact")["TAVS_HOOK_SOURCE"], "compact")
         self.assertEqual(fields(hook_event_name="Interrupt", source="user")["TAVS_HOOK_SOURCE"], "")
 
+    def test_a_prompt_that_nobody_typed_is_a_wake_up(self):
+        for prompt, source in (("<task-notification>\n<task-id>x", "wakeup"), ("<agent-message from=\"a\">x", "wakeup"),
+                               ("Go on with <task-notification>", ""), (7, "")):
+            data = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": prompt}).encode()
+            self.assertEqual(metadata.decode_intake(data, "claude")[0]["TAVS_HOOK_SOURCE"], source)
+
     def test_background_work_of_a_stop_is_one_word(self):
         shell, work = {"type": "shell"}, {"type": "workflow"}
         for tasks, word in (([], "none"), ([shell, shell], "shell"), ([shell, work], "work"),

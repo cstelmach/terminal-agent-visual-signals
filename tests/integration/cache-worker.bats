@@ -477,7 +477,7 @@ def routes(event, name):
         if hit:
             out += [h["command"].split("trigger.sh ", 1)[1] for h in entry["hooks"]]
     return out
-for name, want in (("AskUserQuestion", ["permission question"]), ("Bash", ["permission"]), ("Edit", ["permission"])):
+for name, want in (("AskUserQuestion", ["permission question batch"]), ("Bash", ["permission batch"]), ("Edit", ["permission batch"])):
     got = routes("PermissionRequest", name)
     assert got == want, (sys.argv[1], name, got)
 assert routes("Notification", "permission_prompt") == ["permission notify"], routes("Notification", "permission_prompt")
