@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-27 22:45
+**Last Updated:** 2026-12-27 22:59
 
 ---
 
@@ -22,10 +22,10 @@
 
 | Phase | Status | Started | Completed | Commit | Tests | Duration | Notes |
 |-------|--------|---------|-----------|--------|-------|----------|-------|
-| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | 7989631 | full run open | | done but for the full run, which runs on 644153e |
-| Phase 2: Dialogs and true eyes | In Progress | 2026-12-27 17:50 | | 402290e | 22 new pass, full run open | | built; the same full run |
-| Phase 3: Session facts | In Progress | 2026-12-27 18:45 | | 4aaa145 | 9 new pass, full run open | | built; the same full run |
-| Phase 4: The record and the check | In Progress | 2026-12-27 19:02 | | 644153e | 23 new pass, full run open | | the repairs are reviewed too, findings repaired; open: the full run, the cost of a hook, then the interim landing |
+| Phase 1: Facts and intake | DONE | 2026-12-27 16:52 | 2026-12-27 22:59 | 7989631 | full run good | | the full run of 644153e |
+| Phase 2: Dialogs and true eyes | DONE | 2026-12-27 17:50 | 2026-12-27 22:59 | a8a87b4 | full run good | | 402290e, repaired in a8a87b4; the same full run |
+| Phase 3: Session facts | DONE | 2026-12-27 18:45 | 2026-12-27 22:59 | 4aaa145 | full run good | | the same full run |
+| Phase 4: The record and the check | In Progress | 2026-12-27 19:02 | | 644153e | full run good | | open: G6, a hook seems to cost more than the 10 ms allowed; then the interim landing |
 | Phase 5: Columns | In Progress | 2026-12-27 22:21 | | bbba07d | 3 new pass | | widths, padding and cutting are built and measured (G1, G3 hold); open: the composer, the tokens, the worker's time-out |
 | Phase 6: Reliable delivery | Not Started | | | | | | |
 | Phase 7: Preset, tools and docs | Not Started | | | | | | |
@@ -38,6 +38,32 @@
 ## Log
 
 _(Most recent first)_
+
+### The full run is good, the cost of a hook is not, 2026-12-27 22:59
+
+**Full run of `644153e`:** `done` at 22:56, 18 minutes. 1704 good in the first pass, nothing fails only on the branch. Repeated alone, up to three
+tries: five of `test_trigger.py` (a time limit of 0.5 s for a hook) fail three times here and on `main`, the others pass on both. Phases 1 to 3
+are DONE with it.
+
+**G6 (at most 10 ms more per hook) does not hold as far as one can see.** Three benches side by side, against `main`, 9 rounds together
+instead of 50, because a hook took 3 to 8 s; the load rose from 27 to 68 meanwhile. Median of the differences, in brackets the middle half:
+
+| Hook | more processor time, ms | more elapsed, ms |
+|---|---|---|
+| session start | +56 (25 to 69) | +86 (-21 to 171) |
+| prompt | +46 (30 to 51) | +170 (64 to 488) |
+| tool result | +12 (-3 to 23) | -61 (-196 to 81) |
+| the same again | +24 (17 to 72) | +175 (-81 to 304) |
+| turn's end | +11 (-3 to 22) | +69 (-18 to 193) |
+
+Processor time grows with the load too, so on a calm Mac the numbers are smaller; for start and prompt the sign is certain, the size is not.
+
+**Next steps** (they replace steps 1 to 3 of the entry below)
+1. Find where start and prompt spend the time before anything lands: count the processes each hook starts here and on `main` (that does not
+   depend on the load). Suspects: `git rev-parse` at a start, `lockf` and `mv` of the turn file, `mv` of the record, the second walk through the
+   parent processes in `nested()`, reading new modules. For "the same again": the record is put together only to find that it is the same.
+2. Measure again with 50 rounds at a load below 30, one bench at a time: three at once load the Mac themselves.
+3. When G6 holds, or the person accepts the cost: Phase 4 DONE, then the interim landing as described below.
 
 ### Handoff, 2026-12-27 22:45: the repairs are reviewed, the full run is on, the columns are half built
 
