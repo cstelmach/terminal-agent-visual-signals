@@ -422,9 +422,11 @@ a dialog is open, hooks of other agents and tools update their counters and leav
 and timer. A `StopFailure` with an `agent_id` is that subagent's end. `PostToolBatch` closes its agent's dialogs, because a
 refusal with a comment sends no other hook; the adapter ends it before any process starts when the session has no dialog open.
 Dialogs are tracked only when the permission route ends in `batch`, which says that the session has the `PostToolBatch` route
-too: a session keeps the routes it started with. A prompt closes the dialogs that opened before it. One that nobody typed (a
-`<task-notification>` or an `<agent-message>`, `TAVS_HOOK_SOURCE=wakeup`) leaves the subagents' dialogs, because Claude Code
-sends it while they wait. A late hook of a session that `/clear` or `/branch` has replaced on the terminal changes nothing.
+too: a session keeps the routes it started with. A prompt closes the main agent's dialogs that opened before it, and leaves the
+subagents': a person can type while one is on the screen, and Claude Code sends prompts of its own. A subagent that is
+stopped while it asks sends no hook. The prompt that reports it (`<task-notification>`, `TAVS_HOOK_SOURCE=task:<agent id>`)
+closes its dialogs, and a turn's end whose `background_tasks` lists no subagent and no workflow closes all. A late hook of a
+session that `/clear` or `/branch` has replaced on the terminal changes nothing.
 
 A session without a terminal inside another session's tool call (`claude -p`) is not that terminal's session: the intake
 says so with `TAVS_HOOK_NESTED=1`, and the adapter ends the hook.

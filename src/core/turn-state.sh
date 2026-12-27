@@ -75,8 +75,8 @@ _tavs_turn_next() {
             _TAVS_TURN_PROMPTED=0 _TAVS_TURN_BEGAN="$ms" _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none
             _TAVS_TURN_FACTS="${_TAVS_FACTS_TAKEN:-}" ;;
         prompt)
-            (( ms < _TAVS_TURN_BEGAN )) && return 0
             _TAVS_TURN_PROMPTED=1
+            (( ms < _TAVS_TURN_BEGAN )) && return 0
             [[ -n "$_TAVS_TURN_ENDED" ]] && (( ms < _TAVS_TURN_ENDED )) && return 0
             _TAVS_TURN_BEGAN="$ms" _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none
             _TAVS_TURN_FACTS="${_TAVS_FACTS_TAKEN:-}" ;;
@@ -106,10 +106,12 @@ _tavs_turn_next() {
             # One result closes one dialog of its agent and tool, the oldest, unless that opened later
             result) [[ "$closed" == 0 && "$rest" == "$agent:$tool" ]] && (( ${entry%%:*} <= ms )) && { closed=1; continue; } ;;
             batch) [[ "${rest%%:*}" == "$agent" ]] && (( ${entry%%:*} <= ms )) && continue ;;
-            agent-end|end) [[ "${rest%%:*}" == "$agent" ]] && continue ;;
-            # Only somebody who sees no dialog can type a prompt; one that nobody typed leaves the subagents' dialogs.
-            # Its hook asks git first, so a dialog can have opened since
-            start|prompt) (( ${entry%%:*} <= ms )) && [[ "${5:-}" != wakeup || "${rest%%:*}" == main ]] && continue ;;
+            agent-end|end) [[ "$agent" == all || "${rest%%:*}" == "$agent" ]] && continue ;;
+            # Both hooks ask git first, so a dialog can have opened since
+            start) (( ${entry%%:*} <= ms )) && continue ;;
+            # A prompt can be typed while a subagent's dialog is on the screen. The one that reports a subagent's end closes
+            # that agent's: stopped while it asked, it sends no hook of its own
+            prompt) (( ${entry%%:*} <= ms )) && [[ "${rest%%:*}" == main || "task:${rest%%:*}" == "${5:-}" ]] && continue ;;
         esac
         kept+="${kept:+ }$entry"
     done
@@ -180,6 +182,7 @@ _tavs_turn_show() {
 
 tavs_turn_gate() {
     local state="$1" arg="${2:-}" agent="${TAVS_HOOK_AGENT_ID:-}" tool="${TAVS_HOOK_TOOL:-}" before top known=1 closed=0
+    local whose=main count=0
     agent="${agent//[!A-Za-z0-9_-]/_}" tool="${tool//[!A-Za-z0-9_.-]/_}"
     agent="${agent:-main}"
     _TAVS_DIALOG_CLOSED=0
@@ -222,11 +225,16 @@ tavs_turn_gate() {
             subagent-stop:*) _tavs_turn_apply agent-end "$agent" "" ;;
             complete:failed) _tavs_turn_apply end main "" failed ;;
             complete:interrupted) _tavs_turn_apply end main "" none ;;
-            complete:*) _tavs_turn_apply end main "" "${TAVS_HOOK_BACKGROUND:-none}" ;;
+            complete:*)
+                # A list without a subagent or a workflow: nobody is left who could wait for an answer
+                case "${TAVS_HOOK_BACKGROUND:-}" in none|shell) whose=all ;; esac
+                _tavs_turn_apply end "$whose" "" "${TAVS_HOOK_BACKGROUND:-none}" ;;
         esac
     elif [[ "$state:$arg" == processing:batch ]]; then
-        # A payload over 1 MB, a large result for example: it answers what the main agent asked before
-        _tavs_turn_apply batch main ""
+        # A payload over 1 MB, a large result for example. It answers what the main agent asked before, unless it can be a
+        # subagent's: then the dialog waits for the next hook that says whose it is
+        { read -r count < "$SUBAGENT_COUNT_FILE"; } 2>/dev/null || true
+        [[ "$count" == [1-9]* ]] || _tavs_turn_apply batch main ""
     fi
 
     # A dialog is open: the hook's counters change, the terminal keeps showing the newest dialog
@@ -240,7 +248,7 @@ tavs_turn_gate() {
         read_session_state || true
         if [[ "$SESSION_STATE" == "$top" && "$state" != permission ]]; then
             # The record counts the subagents also while the dialog holds the terminal
-            case "$state" in subagent-*) ! type _tavs_record &>/dev/null || _tavs_record "$top" ;; esac
+            case "$state" in subagent-*) ! type _tavs_record &>/dev/null || _tavs_record "$top" count ;; esac
             return 1
         fi
         [[ "$top" == question ]] || top=""

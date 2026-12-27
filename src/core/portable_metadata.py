@@ -4,6 +4,7 @@
 import fcntl
 import json
 import os
+import re
 import select
 import stat
 import sys
@@ -64,12 +65,15 @@ def _lenient(values, key, limit):
 
 
 def _source(event, values):
-    """Where a session's start or a prompt comes from: wakeup for a prompt that nobody typed (background work ended)."""
+    """Where a session's start comes from, and for a prompt that Claude Code writes when background work ends task:<id>. A
+    subagent's id there is its agent_id."""
     if event == "SessionStart":
         return _lenient(values, "source", 32)
     prompt = values.get("prompt")
-    typed = not isinstance(prompt, str) or not prompt.startswith(("<task-notification>", "<agent-message"))
-    return "" if typed or event != "UserPromptSubmit" else "wakeup"
+    if event != "UserPromptSubmit" or not isinstance(prompt, str):
+        return ""
+    task = re.match(r"<task-notification>\s*<task-id>([A-Za-z0-9_-]{1,64})</task-id>", prompt)
+    return "task:" + task[1] if task else ""
 
 
 def _background(tasks):

@@ -15,7 +15,8 @@
 # delivery time and leaves.
 #
 # Public functions (Bash 3.2; no process unless something changes):
-#   tavs_record_write <state>  the record of a terminal that shows this state (a state of the state table)
+#   tavs_record_write <state> [count]  the record of a terminal that shows this state (a state of the state table); with
+#                              "count" only the number of subagents has changed
 #   tavs_record_remove         at the session's end: removes the record, if it is still this session's
 # ==============================================================================
 
@@ -161,6 +162,11 @@ tavs_record_write() {
     # Bash 3.2 has no clock without a process: the delivery's time and the seconds this script runs since then
     now=$(( TAVS_DELIVERED_MS / 1000 + SECONDS )) moment=$(( TAVS_DELIVERED_MS / 1000 ))
     [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" != 1 ]] || moment="$now"
+    if [[ "${2:-}" == count ]]; then
+        # The record keeps its time: an older hook that comes last can still end its state
+        _tavs_record_read && _tavs_record_same && [[ "$_TAVS_RECORD_OLD_STATE" == "$state" ]] || return 0
+        local TAVS_DELIVERED_MS="$_TAVS_RECORD_OLD_AT"
+    fi
     { read -r agents < "$SUBAGENT_COUNT_FILE"; } 2>/dev/null || true
     [[ "$agents" =~ $_TAVS_RECORD_NUMBER_RE ]] || agents=0
     tavs_facts_load

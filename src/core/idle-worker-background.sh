@@ -126,7 +126,7 @@ _tavs_timers_supersede() {
 
 # The board's record for a state (board-record.sh)
 _tavs_record() {
-    type tavs_record_write &>/dev/null && tavs_record_write "$1"
+    type tavs_record_write &>/dev/null && tavs_record_write "$@"
     return 0
 }
 

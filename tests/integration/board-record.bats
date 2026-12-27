@@ -119,6 +119,24 @@ _equals() {
     _says state complete
 }
 
+@test "a subagent's start or stop during a dialog changes only the count: the answer before it still counts" {
+    local now=$(( $(date +%s) * 1000 ))
+    FIXTURE_MS=$now _fire UserPromptSubmit
+    FIXTURE_MS=$(( now + 100 )) _fire PermissionRequest '"tool_name":"AskUserQuestion"'
+    FIXTURE_MS=$(( now + 500 )) _fire SubagentStart "$SUB"
+    _says state question; _says agents 1; _says at "$(( now + 100 ))"
+    FIXTURE_MS=$(( now + 400 )) _fire PostToolUse '"tool_name":"AskUserQuestion"'
+    _says state processing; _says agents 1
+}
+
+@test "a session that starts with a prompt had one, also when the prompt's hook is the older of the two" {
+    local now=$(( $(date +%s) * 1000 ))
+    FIXTURE_MS=$(( now + 100 )) _fire SessionStart '"source":"startup"'
+    FIXTURE_MS=$(( now + 50 )) _fire UserPromptSubmit
+    FIXTURE_MS=$(( now + 200 )) _fire SubagentStart "$SUB"
+    _says prompted 1
+}
+
 @test "a turn that ends right after its last hook is finished: the grace period does not refuse it" {
     _fire UserPromptSubmit
     FIXTURE_FRESH=1 _fire Stop '"background_tasks":[]'

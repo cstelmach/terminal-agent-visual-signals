@@ -1,17 +1,26 @@
 # Bug Reference
 
 Last Updated: 2026-12-27 (Europe/Vienna)
-Version: 2.06
+Version: 2.07
 
 ## A waiting prompt loses its colour to an automatic prompt, or keeps it after the answer
 
-Two ways in which the open dialogs of `turn-state.sh` went wrong, both found by review before they were live. Claude Code
-sends `UserPromptSubmit` by itself when background work ends, also while a background subagent's permission prompt is on the
-screen (measured with 2.1.358). TAVS took it for a typed prompt, forgot the dialog and turned green. And a session that
-started before the `PostToolBatch` route keeps its old routes: after a refusal with a comment it would have stayed red for the
-rest of the turn. Now only a typed prompt closes a subagent's dialog, and dialogs are tracked only when the permission
-route says that `PostToolBatch` comes too. Known limit: a permission hook that starts later than its own answer opens the
-dialog again until the next batch of tools or the turn's end. Prevention: `tests/integration/open-dialogs.bats`, also with old routes.
+Ways in which the open dialogs of `turn-state.sh` went wrong, all found by review before they were live, and measured with
+Claude Code 2.1.358:
+
+- `UserPromptSubmit` comes while a background subagent's permission prompt is on the screen: Claude Code sends it by itself
+  when background work ends, and a person can type then. TAVS forgot the dialog and turned orange. No prompt closes a
+  subagent's dialog now, unless it reports that subagent's end.
+- A subagent that is stopped while it asks (by Claude, or with the person's keys) sends no hook, so its dialog stayed. The
+  prompt that reports it closes it, and so does a turn's end with no subagent and no workflow left.
+- A session that started before the `PostToolBatch` route keeps its old routes: after a refusal with a comment it would have
+  stayed red for the rest of the turn. Dialogs are tracked only when the permission route says that `PostToolBatch` comes too.
+- A hook's payload over 1 MB cannot be read. A subagent's large result closed the main agent's open question. While a
+  subagent runs, such a payload now closes nothing.
+
+Known limits: a permission hook that starts later than its own answer opens the dialog again until that agent's next batch of
+tools, or until a turn ends with no agent left. A `permission_prompt` notification that is overtaken by the answer paints red
+until the next tool result. Prevention: `tests/integration/open-dialogs.bats`, also with old routes.
 
 ## An API error stays on "working" when its render is late
 
@@ -23,7 +32,8 @@ terminal. Prevention: "an API error whose render passes its time limit" in `test
 
 `claude -p` in a tool call has no terminal of its own. Its hooks looked further up, found the outer session's and painted it;
 its end would also have removed the outer session's record. The intake now recognises such a hook (an agent without a
-terminal below an agent that has one), and the Claude adapter ends it. Prevention: "a session inside another one's tool call".
+terminal below an agent that has one), and the Claude adapter ends it. Known limits: only on macOS, and only for Claude inside
+Claude, not for `claude -p` below another agent. Prevention: "a session inside another one's tool call".
 
 ## The end of a turn is refused and the tab stays orange
 

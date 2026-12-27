@@ -64,6 +64,39 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
     _shows '🟧 🟧' "the turn went on"
 }
 
+@test "a subagent stopped while it asks sends no hook: the prompt that names it, or an end with no agent left, closes its dialog" {
+    # Measured, for TaskStop and for the person's keys. A person can also type while the subagent's prompt is on the screen
+    _fire UserPromptSubmit
+    _fire SubagentStart "$SUB"
+    _fire PermissionRequest "\"tool_name\":\"Bash\",$SUB"
+    _leaves UserPromptSubmit '"prompt":"and then the tests"'
+    _leaves Stop '"background_tasks":[{"type":"subagent"},{"type":"shell"}]'
+    _leaves UserPromptSubmit '"prompt":"<task-notification>\n<task-id>b7</task-id>"'
+    _fire UserPromptSubmit '"prompt":"<task-notification>\n<task-id>a1</task-id>\n<status>killed</status>"'
+    _shows '🟧 🟧' "the prompt that names it"
+    _fire PermissionRequest "\"tool_name\":\"Bash\",$SUB"
+    _fire Stop '"background_tasks":[{"type":"shell"}]'
+    _shows '🟨 ⏳' "only a shell is left"
+    _fire UserPromptSubmit
+    _fire PermissionRequest "\"tool_name\":\"Bash\",$SUB"
+    # A list that is missing proves nothing
+    _leaves Stop
+    _fire Stop '"background_tasks":[]'
+    _shows '🟩 🟩' "nothing is left"
+}
+
+@test "a payload too large to read closes the main agent's dialog, but not while a subagent runs that it can be from" {
+    local large
+    large=$(printf '%1100000s' x)
+    _fire UserPromptSubmit
+    _fire SubagentStart "$SUB"
+    _fire PermissionRequest '"tool_name":"AskUserQuestion"'
+    _leaves PostToolBatch "\"tool_calls\":[\"$large\"],$SUB"
+    _leaves SubagentStop "$SUB"
+    _fire PostToolBatch "\"tool_calls\":[\"$large\"]"
+    _shows '🟧 🟧' "its own"
+}
+
 @test "a prompt that nobody typed, and one that comes late, leave the dialogs that still wait" {
     _fire UserPromptSubmit
     _fire PermissionRequest "\"tool_name\":\"Bash\",$SUB"
@@ -149,7 +182,7 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
     _shows '🟧 🟧' "none runs"
 }
 
-@test "the turn's end closes the main agent's dialogs, not a background subagent's; a prompt closes all" {
+@test "the turn's end closes the main agent's dialogs, not a background subagent's" {
     _fire UserPromptSubmit
     _fire PermissionRequest '"tool_name":"Bash"'
     _fire Interrupt '"reason":"permission_denied"'
@@ -159,9 +192,6 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
     _leaves Stop '"background_tasks":[{"type":"subagent"}]'
     _fire PostToolUse "\"tool_name\":\"Bash\",$SUB"
     _shows '🟨 ⏳' "back to the background work"
-    _fire PermissionRequest "\"tool_name\":\"Bash\",$SUB"
-    _fire UserPromptSubmit
-    _shows '🟧 🟧' "a new prompt"
 }
 
 @test "the end of a session that /clear has replaced leaves the new one alone" {
