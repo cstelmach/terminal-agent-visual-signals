@@ -284,12 +284,9 @@ case "$STATE" in
         ;;
 
     complete)
-        # Esc and an API error end the turn for good: no later hook would repeat a refused change. "resume" shows
-        # again how the turn ended (after a dialog of a background subagent, or a compaction).
-        case "${2:-}" in
-            interrupted|failed|resume) ;;
-            *) [[ "${_TAVS_DIALOG_CLOSED:-0}" == 1 ]] || should_change_state "$STATE" || { _tavs_cache_hold; exit 0; } ;;
-        esac
+        # The end of a turn is never refused by the grace period: no later hook would repeat it. Under load the hooks
+        # of a short turn run side by side, and the last working state is then written just before this one. "resume"
+        # shows again how the turn ended (after a dialog of a background subagent, or a compaction).
         [[ "${2:-}" == resume ]] || reset_subagent_count  # Reset subagent tracking on complete
 
         # An API error waits for the person (the calm red of a question); background work goes on (eye mode "waits")

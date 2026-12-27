@@ -119,6 +119,12 @@ _equals() {
     _says state complete
 }
 
+@test "a turn that ends right after its last hook is finished: the grace period does not refuse it" {
+    _fire UserPromptSubmit
+    FIXTURE_FRESH=1 _fire Stop '"background_tasks":[]'
+    _says state complete
+}
+
 @test "clear in both orders, a branch and a session in two terminals leave one right record per terminal" {
     local now=$(( $(date +%s) * 1000 )) first="$TTY_FILE"
     FIXTURE_MS=$now _fire SessionStart '"source":"startup"'

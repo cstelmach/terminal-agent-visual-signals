@@ -1,7 +1,16 @@
 # Bug Reference
 
 Last Updated: 2026-12-27 (Europe/Vienna)
-Version: 2.04
+Version: 2.05
+
+## The end of a turn is refused and the tab stays orange
+
+A state of lower priority was refused for 400 ms after the last one was written. On a loaded Mac the hooks of a short turn run
+side by side: `processing` was written late, `Stop` came within those 400 ms and was refused. The tab never turned green; only
+the idle notification about a minute later could repair it. Esc and API errors were already exempt, for the same reason; now
+every end of a turn is. A `Stop` that a newer hook has overtaken still changes nothing. Found on 2026-12-27 with the first live
+run of `tavs board check` (load 120): the prompt's hook ran 9 s late and the turn's end 3 s late. Prevention: "a turn that ends
+right after its last hook is finished" in `tests/integration/board-record.bats`, and `tavs board check`.
 
 ## A user title with a quote or a backslash grows at every hook
 
