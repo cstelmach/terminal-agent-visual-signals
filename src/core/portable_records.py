@@ -205,7 +205,7 @@ def decode(data, kind, now):
             event = value.get("event")
             if event is not None and (not isinstance(event, str) or event not in {
                     "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest",
-                    "Notification", "Stop", "SessionStart", "SessionEnd", "PreCompact", "SubagentStart",
+                    "Notification", "Stop", "StopFailure", "Interrupt", "SessionStart", "SessionEnd", "PreCompact", "SubagentStart",
                     "SubagentStop", "permission_prompt", "idle_prompt", "agent-turn-complete"}):
                 raise ValueError("Invalid agent observation event")
             if value.get("responseID") is not None:

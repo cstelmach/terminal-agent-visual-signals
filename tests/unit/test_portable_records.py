@@ -176,6 +176,8 @@ class PortableRecordTests(unittest.TestCase):
                        {"tty": "/dev/tty"}, {"tty": "/dev//tty"}, {"tty": "/dev/../ttys043"}]:
             with self.subTest(change=change), self.assertRaises(ValueError):
                 parse(dict(intent, **change), "intent")
+        for event in ("Interrupt", "StopFailure"):
+            self.assertEqual(parse(dict(observation, event=event), "observation")["event"], event)
         with self.assertRaises(ValueError):
             parse(dict(observation, event="untrusted-event"), "observation")
         for change in [{"provider": []}, {"state": {}}, {"event": []}]:

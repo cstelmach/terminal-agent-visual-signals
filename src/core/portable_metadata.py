@@ -49,7 +49,29 @@ def reject_constant(_):
 
 PROVIDERS = {"claude", "codex", "gemini", "opencode", "unknown"}
 EVENTS = {"UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest",
-          "Stop", "SessionStart", "SessionEnd", "PreCompact", "SubagentStart", "SubagentStop"}
+          "Stop", "StopFailure", "Interrupt", "SessionStart", "SessionEnd", "PreCompact", "SubagentStart",
+          "SubagentStop"}
+
+
+def _lenient(values, key, limit):
+    """A field whose bad value only empties itself: too long, or with a character that no title may carry."""
+    value = values.get(key)
+    if (not isinstance(value, str)
+            or any(unicodedata.category(char) in {"Cc", "Cs", "Cf"} and char != "\u200d" for char in value)
+            or len(value.encode("utf-8")) > limit):
+        return ""
+    return value
+
+
+def _background(tasks):
+    """What still runs after a turn: none, shell (only shells: a development server never ends) or work."""
+    if not isinstance(tasks, list):
+        return ""
+    kinds = {task.get("type") if isinstance(task, dict) and isinstance(task.get("type"), str) else None
+             for task in tasks}
+    if None in kinds:
+        return ""
+    return "work" if kinds - {"shell"} else "shell" if kinds else "none"
 
 
 def _metadata(data, provider):
@@ -80,7 +102,7 @@ def _metadata(data, provider):
         "TAVS_SESSION_ID": string("thread-id" if provider == "codex" else "session_id", 512),
         "TAVS_CWD": string("cwd"),
     }
-    return fields, string
+    return fields, string, values
 
 
 def decode_metadata(data, provider):
@@ -88,7 +110,7 @@ def decode_metadata(data, provider):
 
 
 def decode_intake(data, provider):
-    fields, string = _metadata(data, provider)
+    fields, string, values = _metadata(data, provider)
     event, response = None, None
     if provider == "codex":
         if string("type", 128) == "agent-turn-complete":
@@ -102,6 +124,13 @@ def decode_intake(data, provider):
             kind = string("notification_type", 128)
             if kind in {"permission_prompt", "idle_prompt"}:
                 event = kind
+    fields.update({
+        "TAVS_SESSION_TITLE": _lenient(values, "session_title", 256),
+        "TAVS_HOOK_AGENT_ID": _lenient(values, "agent_id", 128),
+        "TAVS_HOOK_TOOL": _lenient(values, "tool_name", 128),
+        "TAVS_HOOK_SOURCE": _lenient(values, "source", 32) if event == "SessionStart" else "",
+        "TAVS_HOOK_BACKGROUND": _background(values.get("background_tasks")) if event == "Stop" else "",
+    })
     return fields, event, response
 
 

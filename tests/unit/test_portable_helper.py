@@ -139,15 +139,26 @@ class PortableHelperTests(unittest.TestCase):
 
     def test_intake_uses_complete_fixed_order_and_keeps_body_out_of_context(self):
         payload = json.dumps({"session_id": "session-43", "hook_event_name": "Stop", "prompt": "private-body"}).encode()
-        with patch("portable_helper.read_input", return_value=payload), patch("portable_helper.capture", return_value=self.context):
+        producer = {"pid": 43, "startSeconds": int(self.context["observedAt"])-1, "startMicroseconds": 0}
+        correlated = dict(self.context, schema=1, producer=producer, device=123)
+        with patch("portable_helper.read_input", return_value=payload), patch("portable_helper.capture", return_value=correlated):
             result = helper.run(["helper", "--organizer-intake", "claude", str(os.getpid())], self.environment)
         self.assertEqual(result[0], 0)
         parts = result[1].split(b"\0")
         self.assertEqual(parts[::2][:-1], [b"TAVS_PERMISSION_MODE", b"TAVS_TRANSCRIPT_PATH", b"TAVS_SESSION_ID",
-                                         b"TAVS_CWD", b"TAVS_ORGANIZER_CONTEXT", b"TAVS_ORGANIZER_INTAKE"])
-        decoded = decode_context(parts[9].decode(), time.time())
+                                         b"TAVS_CWD", b"TAVS_SESSION_TITLE", b"TAVS_HOOK_AGENT_ID", b"TAVS_HOOK_TOOL",
+                                         b"TAVS_HOOK_SOURCE", b"TAVS_HOOK_BACKGROUND", b"TAVS_AGENT_PID",
+                                         b"TAVS_AGENT_STARTED", b"TAVS_DELIVERED_MS",
+                                         b"TAVS_ORGANIZER_CONTEXT", b"TAVS_ORGANIZER_INTAKE"])
+        values = dict(zip(parts[::2], parts[1::2]))
+        decoded = decode_context(values[b"TAVS_ORGANIZER_CONTEXT"].decode(), time.time())
         self.assertNotIn("private-body", str(decoded))
-        self.assertEqual(parts[11], b"1")
+        self.assertEqual(values[b"TAVS_ORGANIZER_INTAKE"], b"1")
+        self.assertEqual([int(values[name]) for name in (b"TAVS_AGENT_PID", b"TAVS_AGENT_STARTED", b"TAVS_DELIVERED_MS")],
+                         [producer["pid"], producer["startSeconds"], int(self.context["observedAt"]*1000)])
+        with patch("portable_helper.read_input", return_value=payload), patch("portable_helper.capture", return_value=self.context):
+            parts = helper.run(["helper", "--organizer-intake", "claude", str(os.getpid())], self.environment)[1].split(b"\0")
+        self.assertEqual(dict(zip(parts[::2], parts[1::2]))[b"TAVS_AGENT_PID"], b"")
 
     def test_bad_payload_does_not_emit_any_success_marker_or_exception_text(self):
         with patch("portable_helper.read_input", return_value=b'{"session_id": 43, "prompt":"private-body"}'):

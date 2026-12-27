@@ -132,6 +132,32 @@ class PortableContextTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 metadata.decode_intake(json.dumps({"turn-id": value}).encode(), "codex")
 
+    def test_hook_fields_arrive_and_a_bad_one_empties_only_itself(self):
+        def fields(**payload):
+            return metadata.decode_intake(json.dumps({"session_id": "session-43", **payload}).encode(), "claude")[0]
+        good = fields(hook_event_name="PostToolUse", session_title="Käse 👩\u200d💻 = 1", agent_id="agent-43", tool_name="Bash")
+        self.assertEqual([good[name] for name in ("TAVS_SESSION_TITLE", "TAVS_HOOK_AGENT_ID", "TAVS_HOOK_TOOL")],
+                         ["Käse 👩\u200d💻 = 1", "agent-43", "Bash"])
+        limits = {"session_title": ("TAVS_SESSION_TITLE", 256), "agent_id": ("TAVS_HOOK_AGENT_ID", 128),
+                  "tool_name": ("TAVS_HOOK_TOOL", 128)}
+        for key, (name, limit) in limits.items():
+            self.assertEqual(fields(**{key: "x"*limit})[name], "x"*limit)
+            for bad in (43, None, "x"*(limit+1), "line\nbreak", "nul\0", "\u202eright-to-left", "\ud800"):
+                with self.subTest(key=key, bad=bad):
+                    result = fields(cwd="/owned", **{key: bad})
+                    self.assertEqual((result[name], result["TAVS_CWD"]), ("", "/owned"))
+        self.assertEqual(fields(hook_event_name="SessionStart", source="compact")["TAVS_HOOK_SOURCE"], "compact")
+        self.assertEqual(fields(hook_event_name="Interrupt", source="user")["TAVS_HOOK_SOURCE"], "")
+
+    def test_background_work_of_a_stop_is_one_word(self):
+        shell, work = {"type": "shell"}, {"type": "workflow"}
+        for tasks, word in (([], "none"), ([shell, shell], "shell"), ([shell, work], "work"),
+                            ([{"type": "subagent"}], "work"), (None, ""), ("shell", ""), ([43], ""), ([{}], "")):
+            with self.subTest(tasks=tasks):
+                for event, expected in (("Stop", word), ("SubagentStop", "")):
+                    data = json.dumps({"hook_event_name": event, "background_tasks": tasks}).encode()
+                    self.assertEqual(metadata.decode_intake(data, "claude")[0]["TAVS_HOOK_BACKGROUND"], expected)
+
 
 @unittest.skipUnless(sys.platform == "darwin", "Owned macOS foreground proof and native schema")
 class PortableContextPTYTests(fixture.OwnedPTYFixture, unittest.TestCase):
