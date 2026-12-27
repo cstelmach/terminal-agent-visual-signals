@@ -16,8 +16,9 @@ State file format: key="value" pairs, one per line.
 Values are escaped to prevent control character injection.
 """
 
+import os
 import tempfile
-from conftest import run_bash, PROJECT_ROOT
+from conftest import run_bash, run_zsh, PROJECT_ROOT
 
 
 class TestGetTitleStateFile:
@@ -237,6 +238,25 @@ class TestReadTitleStateValueIntegration:
             )
             assert result.returncode == 0
             assert "USER_BASE:Test Project" in result.stdout
+
+    def test_quotes_and_backslashes_survive_ten_rounds(self):
+        """What the save escapes, the load has to undo, or each round adds a backslash."""
+        title = r'a "b" \"c\\ d\n ' + "'e' \"'"
+        for run in (run_bash, run_zsh):
+            with tempfile.TemporaryDirectory() as tmpdir:
+                result = run(
+                    f'''
+                    export TTY_SAFE="test" _TAVS_TMP_DIR="{tmpdir}"
+                    source src/core/title-state-persistence.sh
+                    TITLE_USER_BASE=$TITLE TITLE_LAST_SET=$TITLE TITLE_LOCKED=false SESSION_ID=abc12345
+                    for i in 1 2 3 4 5 6 7 8 9 10; do save_title_state; load_title_state; done
+                    printf '%s|%s' "$TITLE_USER_BASE" "$TITLE_LAST_SET"
+                    ''',
+                    env={**os.environ, "TITLE": title},
+                    cwd=PROJECT_ROOT,
+                    timeout=60
+                )
+            assert result.stdout == f"{title}|{title}", run.__name__
 
 
 class TestClearTitleState:

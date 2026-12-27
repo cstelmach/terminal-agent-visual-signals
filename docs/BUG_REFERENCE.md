@@ -1,7 +1,14 @@
 # Bug Reference
 
 Last Updated: 2026-12-27 (Europe/Vienna)
-Version: 2.03
+Version: 2.04
+
+## A user title with a quote or a backslash grows at every hook
+
+`title-state-persistence.sh` escaped quotes and backslashes when it saved a title and never undid that when it loaded one.
+Each round doubled the backslashes, and a single quote at the end of a title was cut off. The load now undoes exactly what
+the save does, in one pass. The save uses `printf`, because the `echo` of zsh reads backslashes. Prevention: ten rounds in
+both shells in `tests/test_title_state_persistence.py`.
 
 ## A background subagent takes an open dialog's colour and title
 
