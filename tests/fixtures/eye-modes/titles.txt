@@ -1,0 +1,66 @@
+compact mirror processing: Ǝ[🟧 🟧]E ❄️ 0% 0a1b2c3d base
+compact mirror permission: Ǝ[🟥 🟥]E ❄️ 0% 0a1b2c3d base
+compact mirror dialog: Ǝ[🟥 🟥]E ❄️ 💬 0% 0a1b2c3d base
+compact mirror complete: Ǝ[🟩 🟩]E ❄️ 🔖 0% 0a1b2c3d base
+compact mirror compacting: Ǝ[🟦 🟦]E ❄️ 0% 0a1b2c3d base
+compact mirror reset: Ǝ[⚪ ⚪]E ❄️ 🔖 0% 0a1b2c3d base
+compact mirror final: Ǝ[— —]E 0% 0a1b2c3d base
+compact mirror idle_1: Ǝ[🟪 🟪]E ❄️ 🔖 0% 0a1b2c3d base
+compact mirror idle_5: Ǝ[🟪 🟪]E ❄️ 🔖 0% 0a1b2c3d base
+compact mirror subagent: Ǝ[🟨 🟨]E ❄️ 0% 0a1b2c3d base
+compact mirror tool_error: Ǝ[🟥 🟥]E ❄️ 0% 0a1b2c3d base
+compact true processing: Ǝ[🟧 💧]E ❄️ 0% 0a1b2c3d base
+compact true permission: Ǝ[🟥 💧]E ❄️ 0% 0a1b2c3d base
+compact true dialog: Ǝ[🟥 💧]E ❄️ 💬 0% 0a1b2c3d base
+compact true complete: Ǝ[🟩 💧]E ❄️ 🔖 0% 0a1b2c3d base
+compact true compacting: Ǝ[🟦 💧]E ❄️ 0% 0a1b2c3d base
+compact true reset: Ǝ[⚪ 💧]E ❄️ 🔖 0% 0a1b2c3d base
+compact true final: Ǝ[— —]E 0% 0a1b2c3d base
+compact true idle_1: Ǝ[🟪 💧]E ❄️ 🔖 0% 0a1b2c3d base
+compact true idle_5: Ǝ[🟪 💧]E ❄️ 🔖 0% 0a1b2c3d base
+compact true subagent: Ǝ[🟨 💧]E ❄️ 0% 0a1b2c3d base
+compact true tool_error: Ǝ[🟥 💧]E ❄️ 0% 0a1b2c3d base
+compact false processing: Ǝ[🟧 🟧]E ❄️ 0% 0a1b2c3d base
+compact false permission: Ǝ[🟥 🟥]E ❄️ 0% 0a1b2c3d base
+compact false dialog: Ǝ[🟥 🟥]E ❄️ 💬 0% 0a1b2c3d base
+compact false complete: Ǝ[🟩 🟩]E ❄️ 🔖 0% 0a1b2c3d base
+compact false compacting: Ǝ[🟦 🟦]E ❄️ 0% 0a1b2c3d base
+compact false reset: Ǝ[⚪ ⚪]E ❄️ 🔖 0% 0a1b2c3d base
+compact false final: Ǝ[— —]E 0% 0a1b2c3d base
+compact false idle_1: Ǝ[🟪 🟪]E ❄️ 🔖 0% 0a1b2c3d base
+compact false idle_5: Ǝ[🟪 🟪]E ❄️ 🔖 0% 0a1b2c3d base
+compact false subagent: Ǝ[🟨 🟨]E ❄️ 0% 0a1b2c3d base
+compact false tool_error: Ǝ[🟥 🟥]E ❄️ 0% 0a1b2c3d base
+standard mirror processing: 🟠 ❄️ 0% 0a1b2c3d base
+standard mirror permission: 🔴 ❄️ 0% 0a1b2c3d base
+standard mirror dialog: 🔴 ❄️ 💬 0% 0a1b2c3d base
+standard mirror complete: 🟢 ❄️ 🔖 0% 0a1b2c3d base
+standard mirror compacting: 🔄 ❄️ 0% 0a1b2c3d base
+standard mirror reset: ⚪ ❄️ 🔖 0% 0a1b2c3d base
+standard mirror final: ⚪ 0% 0a1b2c3d base
+standard mirror idle_1: 🟣 ❄️ 🔖 0% 0a1b2c3d base
+standard mirror idle_5: 🟣 ❄️ 🔖 0% 0a1b2c3d base
+standard mirror subagent: 🔀 ❄️ 0% 0a1b2c3d base
+standard mirror tool_error: ❌ ❄️ 0% 0a1b2c3d base
+standard true processing: 🟠 ❄️ 0% 0a1b2c3d base
+standard true permission: 🔴 ❄️ 0% 0a1b2c3d base
+standard true dialog: 🔴 ❄️ 💬 0% 0a1b2c3d base
+standard true complete: 🟢 ❄️ 🔖 0% 0a1b2c3d base
+standard true compacting: 🔄 ❄️ 0% 0a1b2c3d base
+standard true reset: ⚪ ❄️ 🔖 0% 0a1b2c3d base
+standard true final: ⚪ 0% 0a1b2c3d base
+standard true idle_1: 🟣 ❄️ 🔖 0% 0a1b2c3d base
+standard true idle_5: 🟣 ❄️ 🔖 0% 0a1b2c3d base
+standard true subagent: 🔀 ❄️ 0% 0a1b2c3d base
+standard true tool_error: ❌ ❄️ 0% 0a1b2c3d base
+standard false processing: 🟠 ❄️ 0% 0a1b2c3d base
+standard false permission: 🔴 ❄️ 0% 0a1b2c3d base
+standard false dialog: 🔴 ❄️ 💬 0% 0a1b2c3d base
+standard false complete: 🟢 ❄️ 🔖 0% 0a1b2c3d base
+standard false compacting: 🔄 ❄️ 0% 0a1b2c3d base
+standard false reset: ⚪ ❄️ 🔖 0% 0a1b2c3d base
+standard false final: ⚪ 0% 0a1b2c3d base
+standard false idle_1: 🟣 ❄️ 🔖 0% 0a1b2c3d base
+standard false idle_5: 🟣 ❄️ 🔖 0% 0a1b2c3d base
+standard false subagent: 🔀 ❄️ 0% 0a1b2c3d base
+standard false tool_error: ❌ ❄️ 0% 0a1b2c3d base
