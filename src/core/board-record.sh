@@ -199,8 +199,23 @@ _tavs_record_ours() {
     _tavs_record_read && _tavs_record_same && (( _TAVS_RECORD_OLD_AT <= TAVS_DELIVERED_MS ))
 }
 
+# At /exit the agent is often gone before its last hook looks for the terminal, and a hook has no other way to it. Then
+# the session's id names the record, if the process in it has ended: a session can go on in another terminal.
+_tavs_record_find() {
+    [[ -n "$_TAVS_RECORD_SESSION" ]] || return 1
+    for _TAVS_RECORD_FILE in "$HOME"/.cache/tavs/board/ttys*.env; do
+        _tavs_record_read && [[ "$_TAVS_RECORD_OLD_SESSION" == "$_TAVS_RECORD_SESSION" ]] || continue
+        kill -0 "$_TAVS_RECORD_OLD_PID" 2>/dev/null && continue
+        TTY_DEVICE="${_TAVS_RECORD_FILE##*/}" TTY_DEVICE="/dev/${TTY_DEVICE%.env}"
+        TAVS_AGENT_PID="$_TAVS_RECORD_OLD_PID" TAVS_AGENT_STARTED=0
+        return 0
+    done
+    return 1
+}
+
 tavs_record_remove() {
     local _TAVS_RECORD_SESSION="${TAVS_SESSION_ID:-}"
+    [[ -n "${TTY_DEVICE:-}" ]] || _tavs_record_find || return 0
     _tavs_record_begin && _tavs_record_ours || return 0
     (
         trap '' HUP INT TERM

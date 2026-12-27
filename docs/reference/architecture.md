@@ -438,7 +438,9 @@ submodules and bare repositories do not count as worktrees.
 cache, usage, project, worktree, name, and the agent's process. The keys and a sample of every situation stand in
 `tests/fixtures/board-records/`. It does not depend on the title settings. A hook writes it after the helper has answered
 that no newer hook owns the terminal; the idle worker writes it when a state, an eye or the cache's minutes change; the
-session's end removes it if it is still that session's.
+session's end removes it if it is still that session's. At `/exit` the agent is often gone before its last hook looks for the
+terminal; then the session's id names the record. After a crash it stays, so readers drop a record whose process is gone.
+`tavs board check` compares the records with Claude Code's own list ([API](../API_REFERENCE.md#the-terminals-record-and-tavs-board-check)).
 
 The new file `ttysNNN.env.new` is the lock too, as git's `index.lock`: made only where none is, then renamed over the record.
 So a write costs one process and nothing has to be unlocked. A hook that would write the same text only notes its delivery

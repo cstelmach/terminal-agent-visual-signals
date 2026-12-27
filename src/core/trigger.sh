@@ -97,8 +97,11 @@ debug_log_title_trace() {
 # Log this invocation
 debug_log_invocation "$@"
 
-# Exit silently if no TTY available
-[[ -z "$TTY_DEVICE" ]] && exit 0
+# Exit silently if no TTY available. A session's end still removes the session's record.
+if [[ -z "$TTY_DEVICE" ]]; then
+    [[ "$1:${2:-}" != reset:session-end ]] || tavs_record_remove
+    exit 0
+fi
 
 # What the hook means for its session's turn and open dialogs, and whether it may touch the terminal at all: a
 # hook that leaves does so before the observation, so that the shown state's timer keeps the terminal.

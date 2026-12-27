@@ -157,6 +157,18 @@ _equals() {
     _says session "$SESSION"
 }
 
+@test "at /exit the agent is often gone before its last hook finds the terminal: the session's id names the record" {
+    _fire UserPromptSubmit
+    _exit() { TTY_FILE="" _fire SessionEnd '"reason":"prompt_input_exit"'; }
+    # A process that still runs: the same session goes on in another terminal
+    sed -i '' "s/^pid=.*/pid=$$/" "$RECORD"; _exit; _says session "$SESSION"
+    # No process has this number
+    sed -i '' "s/^pid=.*/pid=99999999/" "$RECORD"
+    FIXTURE_SESSION=$OTHER _exit; _says session "$SESSION"
+    _exit
+    [ ! -e "$RECORD" ]
+}
+
 @test "since is the begin of what is waited for, else of the state, and rest is one state" {
     local now=$(( $(date +%s) * 1000 - 600000 ))
     FIXTURE_MS=$now _fire UserPromptSubmit
