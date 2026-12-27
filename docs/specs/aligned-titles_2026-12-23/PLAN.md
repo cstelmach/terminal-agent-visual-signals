@@ -54,28 +54,60 @@
 
 ## Phase 2: Dialogs and true eyes
 
+Design worked out on 2026-12-27 from the code and the payloads of Phase 1; nothing of it is built yet.
+
+### First check, before any code
+What fires when the person answers a permission prompt with "No" and Claude goes on in the same turn? If neither
+`Interrupt` nor a `PostToolUse` of that tool comes, the pair of 4.5 would stay and the window would stay red while the
+session works. Try "No" and "No" with a comment (Tab) in a scratch session (`probe/` of Phase 1, `--permission-mode default`).
+If nothing fires, the fix is a route for `PostToolBatch` (documented: runs when a whole batch of tool calls is
+resolved): it removes that agent's pairs. It costs one more hook per batch, so take it only if needed.
+
 ### Implementation Steps
-1. `session-state.sh`: the set of open dialogs, one file per terminal (`dialogs.<tty>`, lines `agent_id<TAB>tool`,
-   newest last), changed under a lock of its own.
-2. `trigger.sh`: the table of 4.5 before the observation; new states `error` and `background` (observed as
-   `complete`); a `SessionStart` from a compaction keeps the state; a tool error only flashes; the `prompted` mark.
-3. `src/agents/claude/trigger.sh`, both `hooks.json`: `StopFailure` passes `failed` instead of `interrupted`.
-4. `face-selection.sh`, `cache-signal.sh`: eye mode `waits` with the order of 4.1 rule 1; a checkpoint counts after a
-   turn only once the file is newer than the turn's end, or after 15 s.
-5. `idle-worker-background.sh`: `error` and `background` do not fade; a shell-only background ends after 30 minutes.
+1. **`src/core/turn-state.sh` (new; `session-state.sh` is long enough).** One file per terminal, `$_TAVS_TMP_DIR/turn.<tty>`, with
+   `session`, `prompted` (0 or 1), `ended` (delivery time in ms, empty while a turn runs), `after` (`none`, `shell`, `work`,
+   `failed`) and one line per open dialog: time, tool, agent. Read with builtins; changed under a lock like the state table's;
+   written only when something changes. Without a file a session counts as prompted. Another session id starts it afresh.
+2. **`trigger.sh`, before the observation, never for synthetic calls:**
+
+   | Hook | Effect |
+   |---|---|
+   | `StopFailure` with an `agent_id` | is that subagent's end: `subagent-stop` (no `SubagentStop` follows it) |
+   | `PermissionRequest` | opens its pair; without a tool name (other agents) nothing is tracked, as today |
+   | tool result | closes its pair, only if delivered after it; a main agent's result older than the turn's end leaves |
+   | subagent's stop | closes its pairs; when that closed the shown dialog, the working state is painted again |
+   | end of a turn | closes the main agent's pairs, notes `ended` and `after` |
+   | prompt, `SessionStart` (not `compact`), session's end | clears all; an end that names another session leaves |
+   | dialogs still open | counters are updated; if another kind of dialog is on top now, it is painted, else leave |
+   | `idle` over `error` or `background` | leaves |
+3. **Two new states in the state row, `error` and `background`** (observed as `complete`, priority 20). `error` applies in every eye
+   mode with the face of `complete`. `background`, the untouched title at a tool error, the kept state at a compaction
+   and "a subagent's hook after the turn's end leaves" apply only in mode `waits`, because G5 protects the other modes.
+   After a manual `/compact` at rest the state found is `compacting`, so "keeps the state it finds" (4.1 rule 4) has to mean the
+   state from before the compaction: working while a turn runs, else resting.
+4. **`src/agents/claude/trigger.sh`, both `hooks.json`:** `StopFailure` passes `failed` instead of `interrupted`.
+5. **Eyes:** one function `tavs_waits_eyes <title state>` sets both eyes and `waits` in the order of 4.1 rule 1; `get_compact_face`
+   uses it in mode `waits`, the record (Phase 4) always. Rule 2 belongs into `tavs_cache_eval`: in mode `waits` a checkpoint that does not
+   count yet is treated as none, so icon, tint and eyes agree. `tavs_cache_load` must read `written`.
+6. **Titles:** `error` and `background` use the per-state formats of `complete`; `{CHECKPOINT}` is empty in mode `waits`.
+7. **`idle-worker-background.sh`:** the cache phase accepts `error` (like `question`) and `background`; in mode `waits` its token holds the eyes
+   too. `background` with only shells becomes `complete` 30 minutes after `ended`, also without a signal file.
 
 ### Files to Create/Modify
-- `src/core/trigger.sh`, `session-state.sh`, `face-selection.sh`, `cache-signal.sh`, `idle-worker-background.sh`,
-  `title-management.sh`, `src/config/defaults.conf`, `src/agents/claude/trigger.sh`, `src/agents/claude/hooks.json`,
-  `hooks/hooks.json`
+- `src/core/turn-state.sh` (new), `trigger.sh`, `session-state.sh` (priorities, shared lock), `face-selection.sh`, `cache-signal.sh`,
+  `idle-worker-background.sh`, `title-management.sh`, `src/config/defaults.conf`, `src/agents/claude/trigger.sh`,
+  `src/agents/claude/hooks.json`, `hooks/hooks.json`
 
 ### Tests to Write
-- `tests/integration/true-eyes.bats` (new): every row and rule of 4.1, every event of 4.5, through the adapter.
-- `tests/unit/title-order.bats` (new): G8, one title per row, sorted as macOS sorts.
-- `tests/integration/eye-modes-unchanged.bats` (new): G5, titles of the other modes against samples from `main`.
+- `tests/integration/true-eyes.bats` (new): every row and rule of 4.1, every event of 4.5, through the adapter. The stand-in
+  helper of `cache-worker.bats` prints only the session id: let the new one call `portable_metadata.decode_intake`.
+- `tests/unit/title-order.bats` (new): G8, one title per row, sorted with `localizedStandardCompare` (`osascript -l JavaScript`).
+- `tests/integration/eye-modes-unchanged.bats` (new): G5, titles of the other modes against samples from `main`. Take the samples
+  before the first change.
 
 ### Definition of Done
 - [ ] The seven acceptance criteria of SPEC Phase 2
+- [ ] A subagent's API error during a turn leaves the title, the colour and the other subagents' count alone
 
 ## Phase 3: Session facts
 

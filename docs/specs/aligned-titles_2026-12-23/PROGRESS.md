@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-27 16:36
+**Last Updated:** 2026-12-27 16:59
 
 ---
 
@@ -22,7 +22,7 @@
 
 | Phase | Status | Started | Completed | Commit | Tests | Duration | Notes |
 |-------|--------|---------|-----------|--------|-------|----------|-------|
-| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | | | | |
+| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | 7989631 | full run open | | code and facts done |
 | Phase 2: Dialogs and true eyes | Not Started | | | | | | |
 | Phase 3: Session facts | Not Started | | | | | | |
 | Phase 4: The record and the check | Not Started | | | | | | ends with the interim landing |
@@ -38,6 +38,38 @@
 ## Log
 
 _(Most recent first)_
+
+### Handoff, 2026-12-27 16:59: Phase 1 built, its full test run is open
+
+**Done:** the fields of 4.4 and the events `Interrupt` and `StopFailure` (`7989631`); the facts below; the design of Phase 2 in
+PLAN.md.
+
+**Tests:** the four new or changed Python tests failed before the code and pass now. `hook-observations.bats`: every line shown passes (the
+output was cut to its end). Timing-dependent tests of `test_portable_helper.py` fail at a load above 100, on `main` too (3 of 3
+in one round there, 0 of 3 on the branch). **The full suites have not run on `7989631`:** the run waited for a calm Mac and was
+stopped at 16:58, when macOS could not create a swapfile (0.73 GiB free; a CleanMyMac process had grown to 59 GB and ended
+by itself; 25 GB were free afterwards).
+
+**Next steps**
+1. When the Mac is calm, start the full run. It detaches, waits for a load below 40 and compares with `main`:
+   ```bash
+   S=/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify
+   python3 -c "import subprocess; subprocess.Popen(['$S/verify-commit.sh','7989631'],start_new_session=True,stdin=subprocess.DEVNULL)"
+   cat $S/summary-7989631.txt      # good: a last line "done" and nothing that fails only on the branch
+   ```
+   It uses the worktree `aligned-titles-verify`, so work can go on here meanwhile.
+2. Phase 2, beginning with its "First check".
+
+**What did not work**
+- `fd` over the whole scratch drive: it did not end within two minutes. Name the TAVS folder.
+- Measuring renders below this session's terminal: the helper finds the wrong process. Detach first, as `run-isolated.sh` does.
+- A line with a variable called `token` beside a constant stops the secret scan. It carries a `gitleaks:allow` comment now.
+
+**For the board chain:** the app's list of known events lacks `Interrupt` and `StopFailure` too
+(`terminal-visual-state.swift`), so it would refuse those observations.
+
+**To clean up later** (nothing deleted): the worktree `aligned-titles-verify` and
+`/Volumes/external/agent-data/scratch/tavs/aligned-titles/`.
 
 ### Phase 1, the facts, 2026-12-27 16:52
 
