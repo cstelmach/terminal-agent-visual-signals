@@ -47,6 +47,7 @@ source "$CORE_DIR/mute-gate.sh"
 source "$CORE_DIR/theme-config-loader.sh"
 source "$CORE_DIR/session-state.sh"
 source "$CORE_DIR/turn-state.sh"          # Open dialogs, the running turn, work left after it
+source "$CORE_DIR/session-facts.sh"       # Project, worktree, name and usage of the session
 source "$CORE_DIR/terminal-osc-sequences.sh"
 source "$CORE_DIR/spinner.sh"
 source "$CORE_DIR/palette-mode-helpers.sh"

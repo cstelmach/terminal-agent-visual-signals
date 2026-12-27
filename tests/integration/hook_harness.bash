@@ -5,6 +5,7 @@
 #   _fire <event> [extra JSON fields]  every command routed for the event, e.g. _fire Stop '"background_tasks":[]'
 #   _title, _bg                        the last title and the last background rendered
 #   FIXTURE_MS                         the hook's delivery time in milliseconds (default: now)
+#   FIXTURE_CWD                        the session's folder at this hook (default: $TEST_HOME/web-shop)
 #   FIXTURE_FRESH=1                    the state before this hook is younger than the grace period of 0.4 s; without it
 #                                      it is older, however fast the hooks follow each other here
 # Files in $RUNTIME_DIR: renders ("background|title" per render), observed (one state per observation), bells.
@@ -100,7 +101,7 @@ _age_state() {
 _fire() {
     local event="$1" extra="${2:-}" value="" command
     _age_state
-    local field re='^$'
+    local field re='^$' folder="${FIXTURE_CWD:-$TEST_HOME/web-shop}"
     case "$event" in
         PermissionRequest|PreToolUse|PostToolUse|PostToolUseFailure) field=tool_name ;;
         Notification) field=notification_type ;;
@@ -113,8 +114,8 @@ _fire() {
         [[ "$extra" =~ $re ]] && value="${BASH_REMATCH[1]}"
     fi
     while IFS= read -r command; do
-        printf '{"session_id":"%s","cwd":"%s","hook_event_name":"%s"%s}' "${FIXTURE_SESSION:-$SESSION}" "$TEST_HOME/web-shop" \
-            "$event" "${extra:+,$extra}" | (cd "$TEST_HOME/web-shop" && HOME="$TEST_HOME" CFFIXED_USER_HOME="$TEST_HOME" \
+        printf '{"session_id":"%s","cwd":"%s","hook_event_name":"%s"%s}' "${FIXTURE_SESSION:-$SESSION}" "$folder" \
+            "$event" "${extra:+,$extra}" | (cd "$folder" && HOME="$TEST_HOME" CFFIXED_USER_HOME="$TEST_HOME" \
             ZDOTDIR="$TEST_HOME" TTY_DEVICE="$TTY_FILE" /bin/bash "$REPO_ROOT/src/agents/claude/trigger.sh" $command 3>&- 2>> "$TEST_HOME/stderr")
     done < <(_routes "$event" "$value")
     return 0

@@ -422,6 +422,16 @@ a dialog is open, hooks of other agents and tools update their counters and leav
 and timer. A `StopFailure` with an `agent_id` is that subagent's end. `PostToolBatch` closes its agent's dialogs, because a
 refusal with a comment sends no other hook; the adapter ends it before any process starts when the session has no dialog open.
 
+### session-facts.sh (Project, Worktree, Name and Usage)
+
+What a session works on, for titles and for the board: the project (the repository's folder, in a linked worktree the main
+repository's), the worktree's folder, a name (the worktree, else the session's own name after its last ` · `) and the size
+of the context (`🍫381k`). `tavs_facts_take` asks git once, at a session's start and at a prompt from another folder. The
+hook that begins a session or a turn stores the facts in the second line of `turn.<tty>`, before anything can find it
+overtaken; every other hook reads them there with `tavs_facts_load`. So a `cd` during a turn changes nothing, and a prompt
+from outside any repository keeps the last one. A linked worktree is one whose git folder differs from the common one:
+submodules and bare repositories do not count as worktrees.
+
 ### terminal-osc-sequences.sh (OSC Functions)
 
 Terminal escape sequence functions:

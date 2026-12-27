@@ -16,6 +16,7 @@
 #   after     what is left after the turn: none, shell (only background shells), work (a background subagent or
 #             workflow) or failed (an API error ended it)
 #   dialog    <opened, ms>:<permission|question>:<agent id, or main>:<tool>, the newest last
+# and a second line with the session's facts (session-facts.sh), taken by the hook that began the turn or the session.
 # Without a file (macOS cleans /tmp) a session counts as prompted, with no turn's end and no dialog.
 #
 # Times are the hooks' delivery times: hooks run side by side, so an older one can come last.
@@ -36,18 +37,19 @@ _tavs_turn_file() {
 }
 
 tavs_turn_read() {
-    local tty="" session="" prompted="" began="" ended="" after="" dialogs=""
+    local tty="" session="" prompted="" began="" ended="" after="" dialogs="" facts=""
     _TAVS_TURN_OWNER="" _TAVS_TURN_SESSION="${TAVS_SESSION_ID:-}" _TAVS_TURN_PROMPTED=1 _TAVS_TURN_BEGAN=0
-    _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none _TAVS_TURN_DIALOGS=""
+    _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none _TAVS_TURN_DIALOGS="" _TAVS_TURN_FACTS=""
     [[ "$_TAVS_TURN_SESSION" =~ $_TAVS_TURN_SESSION_RE ]] || _TAVS_TURN_SESSION=-
     _tavs_turn_file
     [[ -f "$_TAVS_TURN_FILE" && ! -L "$_TAVS_TURN_FILE" ]] || return 1
-    { read -r tty session prompted began ended after dialogs; } 2>/dev/null < "$_TAVS_TURN_FILE" || return 1
+    { read -r tty session prompted began ended after dialogs; IFS= read -r facts; } 2>/dev/null < "$_TAVS_TURN_FILE" || true
     [[ "$tty" == "${TTY_SAFE:-}" && "$prompted" == [01] && "$began" =~ $_TAVS_TURN_NUMBER_RE ]] || return 1
     _TAVS_TURN_OWNER="$session"
     # Another session on this terminal starts afresh; a call without a session (by hand) acts on the line there is
     [[ "$_TAVS_TURN_SESSION" == - || "$_TAVS_TURN_SESSION" == "$session" ]] || return 1
     _TAVS_TURN_SESSION="$session" _TAVS_TURN_PROMPTED="$prompted" _TAVS_TURN_BEGAN="$began" _TAVS_TURN_DIALOGS="$dialogs"
+    _TAVS_TURN_FACTS="$facts"
     [[ "$ended" =~ $_TAVS_TURN_NUMBER_RE ]] && _TAVS_TURN_ENDED="$ended"
     case "$after" in shell|work|failed) _TAVS_TURN_AFTER="$after" ;; esac
     return 0
@@ -66,11 +68,13 @@ _tavs_turn_next() {
             # A session's start that a prompt has overtaken changes nothing
             (( ms < _TAVS_TURN_BEGAN )) && return 0
             _TAVS_TURN_PROMPTED=0 _TAVS_TURN_BEGAN="$ms" _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none _TAVS_TURN_DIALOGS=""
+            _TAVS_TURN_FACTS="${_TAVS_FACTS_TAKEN:-}"
             return 0 ;;
         prompt)
             _TAVS_TURN_PROMPTED=1
             [[ -n "$_TAVS_TURN_ENDED" ]] && (( ms < _TAVS_TURN_ENDED )) && return 0
             _TAVS_TURN_BEGAN="$ms" _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none _TAVS_TURN_DIALOGS=""
+            _TAVS_TURN_FACTS="${_TAVS_FACTS_TAKEN:-}"
             return 0 ;;
         end)
             (( ms < _TAVS_TURN_BEGAN )) && return 0
@@ -109,7 +113,7 @@ _tavs_turn_write() (
     tavs_turn_read || true
     _tavs_turn_next "$@"
     _tavs_turn_row
-    printf '%s\n' "$_TAVS_TURN_ROW" > "$_TAVS_TURN_FILE.$$" && mv -f "$_TAVS_TURN_FILE.$$" "$_TAVS_TURN_FILE"
+    printf '%s\n%s\n' "$_TAVS_TURN_ROW" "$_TAVS_TURN_FACTS" > "$_TAVS_TURN_FILE.$$" && mv -f "$_TAVS_TURN_FILE.$$" "$_TAVS_TURN_FILE"
 ) 2>/dev/null
 
 # Records an event of the hook that runs: <event> <agent> <tool> [what is left after the turn]
@@ -181,8 +185,8 @@ tavs_turn_gate() {
                 fi
                 [[ -z "$_TAVS_TURN_OWNER" ]] || : > "$_TAVS_TURN_FILE"
                 return 0 ;;
-            reset:*) [[ "${TAVS_HOOK_SOURCE:-}" == compact ]] || { _tavs_turn_apply start main ""; return 0; } ;;
-            processing:new-prompt) _tavs_turn_apply prompt main ""; return 0 ;;
+            reset:*) [[ "${TAVS_HOOK_SOURCE:-}" == compact ]] || { tavs_facts_take start; _tavs_turn_apply start main ""; return 0; } ;;
+            processing:new-prompt) tavs_facts_take prompt; _tavs_turn_apply prompt main ""; return 0 ;;
             permission:notify) ;;
             permission:*)
                 # Only Claude Code names the tool; without it nothing is tracked
