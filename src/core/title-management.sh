@@ -247,6 +247,14 @@ compose_title() {
     # Get base if not provided
     [[ -z "$base_title" ]] && base_title=$(get_base_title)
 
+    # In eye mode "waits" the eyes read the checkpoint: one read of the signal file for them and the tokens
+    local _waits_mode=false
+    if type tavs_waits_mode &>/dev/null && tavs_waits_mode; then
+        _waits_mode=true _TAVS_TOKEN_CACHE="" _TAVS_TOKEN_CHECKPOINT=""
+        type tavs_signal_tokens &>/dev/null && tavs_signal_tokens "$state"
+        _TAVS_TOKEN_CHECKPOINT=""   # the eye shows it
+    fi
+
     # Get components based on state and configuration
     local face=""
     local status_icon=""
@@ -298,7 +306,7 @@ compose_title() {
         case "$state" in
             processing) status_icon="$STATUS_ICON_PROCESSING" ;;
             permission) status_icon="$STATUS_ICON_PERMISSION" ;;
-            complete)   status_icon="$STATUS_ICON_COMPLETE" ;;
+            complete|error|background) status_icon="$STATUS_ICON_COMPLETE" ;;
             idle*)      status_icon="$STATUS_ICON_IDLE" ;;
             compacting) status_icon="$STATUS_ICON_COMPACTING" ;;
             subagent*)  status_icon="$STATUS_ICON_SUBAGENT" ;;
@@ -316,6 +324,7 @@ compose_title() {
     [[ "$_compact_with_face" == "true" && "${TAVS_COMPACT_CONTEXT_EYE:-mirror}" == "true" ]] && _context_eye_active=true
     local _mirror_mode=false
     [[ "$_compact_with_face" == "true" && "${TAVS_COMPACT_CONTEXT_EYE:-mirror}" == "mirror" ]] && _mirror_mode=true
+    [[ "$_waits_mode" == "true" ]] && _mirror_mode=true
 
     if [[ "$_compact_with_face" != "true" ]] || [[ "$_context_eye_active" == "true" ]] || [[ "$_mirror_mode" == "true" ]]; then
         if [[ "$state" == "processing" || "$state" == subagent* ]] && type get_subagent_title_suffix &>/dev/null; then
@@ -344,6 +353,7 @@ compose_title() {
     # Normalize idle variants (idle_1, idle_2, ...) to base state "idle"
     local _format_state="$state"
     [[ "$_format_state" == idle_* ]] && _format_state="idle"
+    case "$_format_state" in error|background) _format_state="complete" ;; esac
     local state_upper
     state_upper=$(printf '%s' "$_format_state" | tr '[:lower:]' '[:upper:]' | tr '-' '_')
 
@@ -412,8 +422,10 @@ compose_title() {
     # situation while no turn runs, or an open question dialog — from one read of the signal file
     # (cache-signal.sh); both empty without one
     if [[ "$title" == *"{CACHE}"* || "$title" == *"{CHECKPOINT}"* ]]; then
-        _TAVS_TOKEN_CACHE="" _TAVS_TOKEN_CHECKPOINT=""
-        type tavs_signal_tokens &>/dev/null && tavs_signal_tokens "$state"
+        if [[ "$_waits_mode" != "true" ]]; then
+            _TAVS_TOKEN_CACHE="" _TAVS_TOKEN_CHECKPOINT=""
+            type tavs_signal_tokens &>/dev/null && tavs_signal_tokens "$state"
+        fi
         title="${title//\{CACHE\}/$_TAVS_TOKEN_CACHE}"
         title="${title//\{CHECKPOINT\}/$_TAVS_TOKEN_CHECKPOINT}"
     fi

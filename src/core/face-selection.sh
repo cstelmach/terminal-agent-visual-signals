@@ -104,7 +104,7 @@ get_random_face() {
     case "$state" in
         processing) array_name="FACES_PROCESSING" ;;
         permission) array_name="FACES_PERMISSION" ;;
-        complete)   array_name="FACES_COMPLETE" ;;
+        complete|error|background) array_name="FACES_COMPLETE" ;;
         compacting) array_name="FACES_COMPACTING" ;;
         reset)      array_name="FACES_RESET" ;;
         reset_final) array_name="FACES_RESET_FINAL" ;;
@@ -143,8 +143,64 @@ get_random_face() {
 # Returns: Face with emoji eyes (e.g., "Ǝ[🟠 🟠]E" or "Ǝ[🔶 +2]E")
 # ==============================================================================
 
+# True in eye mode "waits": the left eye is the state, the right eye what the session waits for.
+tavs_waits_mode() {
+    [[ "${TAVS_FACE_MODE:-standard}" == compact && "${COMPACT_CONTEXT_EYE:-${TAVS_COMPACT_CONTEXT_EYE:-mirror}}" == waits ]]
+}
+
+# Both eyes for a title of state $1, into _TAVS_EYE_LEFT and _TAVS_EYE_RIGHT, and what the session waits for, into
+# _TAVS_WAITS (question, permission, error, checkpoint, questions, auto, final or empty). The first match wins:
+# ended, open dialog, working, error, checkpoint, background work, finished, resting, new. The squares are the
+# macOS sort order's: red and blue, the rows that need the person, stand on top of a sorted window list.
+# Reads the checkpoint's situation as tavs_signal_tokens left it, and the turn file for "no prompt yet".
+tavs_waits_eyes() {
+    local left="" right="" waits=""
+    case "$1" in
+        permission)
+            left=🟥 right=🟥 waits=permission
+            [[ "${_TAVS_DIALOG:-0}" == 1 ]] && right="${TAVS_CHECKPOINT_ICON_DIALOG-💬}" waits=question ;;
+        processing|tool_error) left=🟧 right=🟧 ;;
+        compacting) left=🟧 right=🔄 ;;
+        subagent*) left=🟨 right=🟨 ;;
+        error) left=🟥 right=⚠️ waits=error ;;
+        reset) [[ "${_TAVS_RESET_FINAL:-}" == true ]] && left=🟫 right=— ;;
+    esac
+    if [[ -z "$left" ]]; then
+        case "${_TAVS_CHECKPOINT_SITUATION:-}" in
+            waiting)   left=🟦 right="${TAVS_CHECKPOINT_ICON_WAITING-🔖}" waits=checkpoint ;;
+            questions) left=🟦 right="${TAVS_CHECKPOINT_ICON_QUESTIONS-❔}" waits=questions ;;
+            auto)      left=🟧 right="${TAVS_CHECKPOINT_ICON_AUTO-⏩}" waits=auto ;;
+            final)     left=🟩 right="${TAVS_CHECKPOINT_ICON_FINAL-🌟}" waits=final ;;
+        esac
+    fi
+    if [[ -z "$left" ]]; then
+        case "$1" in
+            background) left=🟨 right=⏳ ;;
+            complete|idle_0) left=🟩 ;;
+            idle*) left=🟪 ;;
+            reset)
+                left=🟪
+                type tavs_turn_read &>/dev/null && tavs_turn_read && [[ "$_TAVS_TURN_PROMPTED" == 0 ]] && left=🟫 ;;
+        esac
+    fi
+    _TAVS_EYE_LEFT="$left" _TAVS_EYE_RIGHT="${right:-$left}" _TAVS_WAITS="$waits"
+}
+
+# The agent's face with two eyes
+_compact_frame() {
+    local _default_frame='[{L} {R}]'
+    local frame="${SPINNER_FACE_FRAME:-$_default_frame}"
+    frame="${frame//\{L\}/$1}"
+    printf '%s\n' "${frame//\{R\}/$2}"
+}
+
 get_compact_face() {
     local state="$1"
+    if tavs_waits_mode; then
+        tavs_waits_eyes "$state"
+        [[ -z "$_TAVS_EYE_LEFT" ]] || _compact_frame "$_TAVS_EYE_LEFT" "$_TAVS_EYE_RIGHT"
+        return
+    fi
     local theme="${TAVS_COMPACT_THEME:-squares}"
     local theme_upper
     theme_upper="$(echo "$theme" | tr '[:lower:]' '[:upper:]')"
@@ -154,7 +210,7 @@ get_compact_face() {
     case "$state" in
         processing) state_upper="PROCESSING" ;;
         permission) state_upper="PERMISSION" ;;
-        complete)   state_upper="COMPLETE" ;;
+        complete|error|background) state_upper="COMPLETE" ;;
         compacting) state_upper="COMPACTING" ;;
         reset)      state_upper="RESET" ;;
         idle_0)     state_upper="IDLE_0" ;;
@@ -242,10 +298,5 @@ get_compact_face() {
     fi
 
     # Substitute into agent frame template (reuses spinner face frames)
-    local _default_frame='[{L} {R}]'
-    local frame="${SPINNER_FACE_FRAME:-$_default_frame}"
-    local face
-    face="${frame//\{L\}/$left}"
-    face="${face//\{R\}/$right}"
-    echo "$face"
+    _compact_frame "$left" "$right"
 }

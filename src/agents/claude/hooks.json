@@ -62,6 +62,18 @@
         ]
       }
     ],
+    "PostToolBatch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh processing batch",
+            "async": true,
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
@@ -79,7 +91,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh complete interrupted",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh complete failed",
             "async": true,
             "timeout": 10
           }

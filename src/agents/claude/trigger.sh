@@ -19,8 +19,17 @@ case "${1:-}" in
 esac
 _tavs_args=("$1")
 case "$1:${2:-}" in
-    processing:new-prompt|reset:session-end|permission:question|permission:notify|complete:interrupted) _tavs_args+=("$2") ;;
+    processing:new-prompt|processing:batch|reset:session-end|permission:question|permission:notify|\
+    complete:interrupted|complete:failed) _tavs_args+=("$2") ;;
 esac
+
+# PostToolBatch follows every batch of tools, but matters only to an open dialog: a refusal with a comment sends no
+# other hook. Without a dialog of this session (of any, when Claude Code names none in the environment) it ends here,
+# before the payload is read and without a process.
+if [[ "$1:${2:-}" == processing:batch ]]; then
+    source "$SCRIPT_DIR/../../core/turn-state.sh"
+    tavs_turn_any_dialog "${CLAUDE_CODE_SESSION_ID:-}" || exit 0
+fi
 
 unset _TAVS_HOOK_PAYLOAD
 source "$SCRIPT_DIR/../../core/organizer-state.sh"

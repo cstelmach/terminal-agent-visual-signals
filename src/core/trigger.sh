@@ -46,6 +46,7 @@ CORE_DIR="$SCRIPT_DIR"
 source "$CORE_DIR/mute-gate.sh"
 source "$CORE_DIR/theme-config-loader.sh"
 source "$CORE_DIR/session-state.sh"
+source "$CORE_DIR/turn-state.sh"          # Open dialogs, the running turn, work left after it
 source "$CORE_DIR/terminal-osc-sequences.sh"
 source "$CORE_DIR/spinner.sh"
 source "$CORE_DIR/palette-mode-helpers.sh"
@@ -85,7 +86,7 @@ debug_log_title_trace() {
     [[ "$DEBUG_ALL" != "1" ]] && return 0
     local state="$1"
     case "$state" in
-        processing|permission|complete|idle|idle_[0-9]*|compacting|reset|subagent|tool_error) ;;
+        processing|permission|complete|error|background|idle|idle_[0-9]*|compacting|reset|subagent|tool_error) ;;
         *) state=unknown ;;
     esac
     _tavs_debug_append "$DEBUG_LOG_DIR/title-trace.log" "event=title-update state=$state"
@@ -97,10 +98,17 @@ debug_log_invocation "$@"
 # Exit silently if no TTY available
 [[ -z "$TTY_DEVICE" ]] && exit 0
 
+# What the hook means for its session's turn and open dialogs, and whether it may touch the terminal at all: a
+# hook that leaves does so before the observation, so that the shown state's timer keeps the terminal.
+if [[ "$1" != replay && "${TAVS_ORGANIZER_SYNTHETIC:-0}" != 1 ]]; then
+    tavs_turn_gate "$@" || exit 0
+    set -- "$_TAVS_HOOK_STATE" "$_TAVS_HOOK_ARG"
+fi
+
 # A SubagentStop while no turn runs changes nothing: Claude Code fires one for its own internal agents
 # too (the session recap 180 s after a turn, a mod's fork), with no SubagentStart before it. It leaves
 # before the observation, so that the resting state's timer keeps the terminal.
-if [[ "$1" == subagent-stop ]] && (( $(get_subagent_count) <= 1 )) && read_session_state; then
+if [[ "$1" == subagent-stop && "${_TAVS_DIALOG_CLOSED:-0}" != 1 ]] && (( $(get_subagent_count) <= 1 )) && read_session_state; then
     case "$SESSION_STATE" in
         processing|subagent|compacting|tool_error) ;;
         *) decrement_subagent_count >/dev/null; exit 0 ;;
@@ -222,7 +230,8 @@ case "$STATE" in
                 _revalidate_identity
             fi
         fi
-        should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
+        # The grace period protects a dialog from late hooks; one that just closed needs none
+        [[ "${_TAVS_DIALOG_CLOSED:-0}" == 1 ]] || should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
         if [[ "$ENABLE_PROCESSING" == "true" ]]; then
             should_send_bg_color && send_osc_bg "$COLOR_PROCESSING"
             _apply_palette_if_enabled
@@ -273,16 +282,28 @@ case "$STATE" in
         ;;
 
     complete)
-        # Esc and an API error end the turn for good: no later hook would repeat a refused change
-        [[ "${2:-}" == interrupted ]] || should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
-        reset_subagent_count  # Reset subagent tracking on complete
+        # Esc and an API error end the turn for good: no later hook would repeat a refused change. "resume" shows
+        # again how the turn ended (after a dialog of a background subagent, or a compaction).
+        case "${2:-}" in
+            interrupted|failed|resume) ;;
+            *) [[ "${_TAVS_DIALOG_CLOSED:-0}" == 1 ]] || should_change_state "$STATE" || { _tavs_cache_hold; exit 0; } ;;
+        esac
+        [[ "${2:-}" == resume ]] || reset_subagent_count  # Reset subagent tracking on complete
+
+        # An API error waits for the person (the calm red of a question); background work goes on (eye mode "waits")
+        _tavs_end=complete _tavs_end_bg="$COLOR_COMPLETE" _tavs_end_image=complete
+        if [[ "${_TAVS_TURN_AFTER:-none}" == failed ]]; then
+            _tavs_end=error _tavs_end_bg="${COLOR_PERMISSION_QUESTION:-$COLOR_PERMISSION}" _tavs_end_image=permission
+        elif [[ "${_TAVS_TURN_AFTER:-none}" != none ]] && tavs_waits_mode && tavs_turn_background; then
+            _tavs_end=background _tavs_end_bg="$COLOR_SUBAGENT" _tavs_end_image=subagent
+        fi
 
         if [[ "$ENABLE_COMPLETE" == "true" ]]; then
-            should_send_bg_color && send_osc_bg "$COLOR_COMPLETE"
+            should_send_bg_color && send_osc_bg "$_tavs_end_bg"
             _apply_palette_if_enabled
             # Use new title system with user override detection
-            should_send_title "complete" && set_tavs_title "complete"
-            set_state_background_image "complete"
+            should_send_title "$_tavs_end" && set_tavs_title "$_tavs_end"
+            set_state_background_image "$_tavs_end_image"
         else
             should_send_bg_color && send_osc_bg "reset"
             _reset_palette_if_enabled
@@ -294,6 +315,14 @@ case "$STATE" in
 
         # The render first: a stale Stop (a newer hook owns the terminal) ends no timer, starts none
         _tavs_timers_supersede || exit 0
+        # Neither an API error nor background work fades: their timers keep the prompt cache's minutes, and end a
+        # session "at work" that has only shells left
+        if [[ "$_tavs_end" != complete ]]; then
+            record_state "$_tavs_end"
+            if [[ "$_tavs_end" == error ]]; then _tavs_cache_start error "${_TAVS_STATE_TIME_MS:-}"
+            else _tavs_background_start "${_TAVS_STATE_TIME_MS:-}"; fi
+            exit 0
+        fi
         # Start Idle Timer (redirect fds to prevent parent blocking)
         ( unified_timer_worker "$TTY_DEVICE" ) </dev/null >/dev/null 2>&1 &
         _tavs_timer_register "$!"
@@ -426,6 +455,15 @@ case "$STATE" in
             _tavs_cache_restart processing "${_TAVS_STATE_TIME_MS:-}"
         else
             [[ "$DEBUG_ALL" == "1" ]] && echo "[TAVS] Subagent complete, $remaining_count still active" >&2
+            if [[ "${_TAVS_DIALOG_CLOSED:-0}" == 1 ]]; then
+                # Its dialog went with it: the working state again, not only its title
+                if [[ "$ENABLE_SUBAGENT" == "true" ]]; then
+                    should_send_bg_color && send_osc_bg "$COLOR_SUBAGENT"
+                    _apply_palette_if_enabled
+                    set_state_background_image "subagent"
+                fi
+                record_state "subagent"
+            fi
             # Stay in subagent state, update title with new count
             should_send_title "subagent" && set_tavs_title "subagent"
             # The row stays as it is (subagents still run, or a dialog is open): the timer restarts
@@ -443,7 +481,14 @@ case "$STATE" in
         if [[ "$ENABLE_TOOL_ERROR" == "true" ]]; then
             should_send_bg_color && send_osc_bg "$COLOR_TOOL_ERROR"
             _apply_palette_if_enabled
-            should_send_title "tool_error" && set_tavs_title "tool_error"
+            # In eye mode "waits" the title stays: the session goes on working, and the row must not jump. Only a
+            # dialog that this error answered gives way to the working title.
+            _tavs_error_title=tool_error
+            if tavs_waits_mode; then
+                _tavs_error_title=""
+                [[ "${_TAVS_DIALOG_CLOSED:-0}" == 1 ]] && _tavs_turn_title tool_error && _tavs_error_title="$_TAVS_TURN_TITLE"
+            fi
+            [[ -n "$_tavs_error_title" ]] && should_send_title "$_tavs_error_title" && set_tavs_title "$_tavs_error_title"
             set_state_background_image "tool_error"
         fi
         send_bell_if_enabled "tool_error"

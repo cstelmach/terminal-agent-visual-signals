@@ -78,7 +78,12 @@ assert not {"cwd","session_id","transcript_path","prompt","tool_input"} & c.keys
 PY
 }
 
+# Without the organizer's switch file hooks use the portable helper, as they do live. The app's own intake learns the
+# newer fields and events with the board in the menu bar app (docs/specs/session-board_2026-12-23).
+_portable() { export TAVS_ORGANIZER_SWITCH="$BATS_TEST_TMPDIR/no-switch"; }
+
 @test "Claude intake hands the hook's own fields to the core and never an older hook's" {
+    _portable
     printf '%s' '{"session_id":"s","cwd":"/owned","hook_event_name":"Stop","session_title":"spec \u00b7 phase 4b","background_tasks":[{"type":"shell"}],"tool_name":"two\nlines"}' \
         > "$BATS_TEST_TMPDIR/payload.json"
     TAVS_HOOK_AGENT_ID=left-over TAVS_HOOK_TOOL=left-over run _claude complete
@@ -107,6 +112,7 @@ PY
     while IFS='|' read -r state hook subtype expected; do
         printf '{"hook_event_name":"%s","notification_type":"%s","prompt":"BODY_SENTINEL"}' \
             "$hook" "$subtype" > "$BATS_TEST_TMPDIR/payload.json"
+        [[ "$state" != portable ]] || { _portable; continue; }
         run _claude "$state"
         [ "$status" -eq 0 ]
         _assert_private_dispatch "$state"
@@ -125,12 +131,14 @@ permission|Notification|permission_prompt|permission_prompt
 idle|Notification|idle_prompt|idle_prompt
 permission|Notification|unknown|
 complete|Stop||Stop
-complete|StopFailure||StopFailure
-complete|Interrupt||Interrupt
 processing|UserPromptSubmit||UserPromptSubmit
 processing|PostToolUse||PostToolUse
 reset|SessionStart||SessionStart
 reset|SessionEnd||SessionEnd
+portable
+complete|StopFailure||StopFailure
+complete|Interrupt||Interrupt
+processing|PostToolBatch||PostToolBatch
 CASES
 }
 

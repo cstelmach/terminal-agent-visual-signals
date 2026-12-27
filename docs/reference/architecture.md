@@ -386,6 +386,7 @@ Random face selection from per-agent face pools:
 - Reset distinction: `reset` uses standard eyes, `reset_final` uses em dash eyes (session-end)
 - Fallback to UNKNOWN_ faces for unrecognized agents
 - Compact mode: `TAVS_FACE_MODE="compact"` replaces text eyes with emoji from theme pools (semantic, circles, squares, mixed)
+- `tavs_waits_eyes()` - Eye mode `waits`: the left eye is the state, the right eye what the session waits for
 
 ### session-state.sh (State Management)
 
@@ -411,6 +412,15 @@ UID and reject group/other writes unless sticky; this prevents another UID subst
 between the lock check and open. Separate policy/registry trust gaps remain. Old lockless workers
 do not participate, and same-TTY admission/render ordering is outside this table transaction.
 Twelve isolated groups exercise real Bash 3.2 and zsh on macOS; Linux kernel acceptance is pending.
+
+### turn-state.sh (Turn and Open Dialogs)
+
+What the state table's one word cannot say: whether a turn runs, whether the session had a prompt, what still runs after
+the turn, and which dialogs are open (agent and tool). One line per terminal in `turn.<tty>` beside the state table,
+changed under a lock of its own and only when something changes. `tavs_turn_gate` runs before every hook's observation: while
+a dialog is open, hooks of other agents and tools update their counters and leave, so the dialog keeps its colour, title
+and timer. A `StopFailure` with an `agent_id` is that subagent's end. `PostToolBatch` closes its agent's dialogs, because a
+refusal with a comment sends no other hook; the adapter ends it before any process starts when the session has no dialog open.
 
 ### terminal-osc-sequences.sh (OSC Functions)
 
@@ -595,7 +605,7 @@ the notification that follows (`permission notify`) keeps it.
 - **Method:** JSON hooks in `~/.claude/settings.json`
 - **Path:** `${CLAUDE_PLUGIN_ROOT}` variable
 - **Features:** Full event coverage (17 hook routes across 14 event types)
-- **Events:** UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest, Stop, StopFailure, Interrupt, Notification (permission_prompt, idle_prompt), SessionStart, SessionEnd, PreCompact (auto, manual), SubagentStart, SubagentStop
+- **Events:** UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PostToolBatch, PermissionRequest, Stop, StopFailure, Interrupt, Notification (permission_prompt, idle_prompt), SessionStart, SessionEnd, PreCompact (auto, manual), SubagentStart, SubagentStop
 - **Plugin:** Marketplace installation supported
 - **StatusLine Bridge:** Optional `statusline-bridge.sh` reads StatusLine JSON for context window data (silent data siphon — no stdout). See [Dynamic Titles](dynamic-titles.md).
 

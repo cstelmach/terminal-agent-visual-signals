@@ -1,7 +1,18 @@
 # Bug Reference
 
-Last Updated: 2026-12-24 (Europe/Vienna)
-Version: 2.02
+Last Updated: 2026-12-27 (Europe/Vienna)
+Version: 2.03
+
+## A background subagent takes an open dialog's colour and title
+
+While a question or a permission prompt waited, a background subagent's tool call painted "working" over it, its
+error flashed, and with two or more subagents a stop retitled it. A subagent's API error even turned the whole session
+green in the middle of a turn, because `StopFailure` fires for subagents too. The state table knows one word per terminal,
+not who opened a dialog. `src/core/turn-state.sh` now keeps the open dialogs (agent and tool), and while one is open every
+other hook leaves before its observation. A dialog closes with its tool's result, its agent's end, the turn's end or the
+next prompt, and with `PostToolBatch`: a refusal with a comment sends no other hook (measured with Claude Code 2.1.358).
+Known limit: two calls of one tool by one agent cannot be told apart, so a result of the one that needed no prompt closes
+the other's dialog. Prevention: `tests/integration/open-dialogs.bats` fires every hook of these cases through its real route.
 
 ## Resting sessions show as working
 
@@ -14,17 +25,13 @@ repair it. Now a stop while no turn runs changes nothing and leaves before the o
 resting state's timer keeps the terminal; the hook route asks for a named agent type (`.+`).
 Prevention: compare the states with `claude agents --json`, which shows such an error at once.
 
-Still open: a background subagent's tool call paints working over an open dialog, and with two or
-more subagents a stop retitles it. Both need the hook's `agent_id`
-([aligned titles, Phase 2](specs/aligned-titles_2026-12-23/SPEC.md)).
-
 ## A turn ended by Esc or an API error stays in the working state
 
 Claude Code runs no `Stop` hook then, but `Interrupt` (since 2.1.335) or `StopFailure`. Both now run
-`trigger.sh complete interrupted`, which the 400 ms grace period does not refuse: many API errors
-come within that time, and no later hook would repeat the change. A running session loads new routes
-only at its next start or `/reload-plugins`. Unverified: whether `StopFailure` also fires for a
-subagent.
+`trigger.sh complete` (with `interrupted` or `failed`), which the 400 ms grace period does not refuse:
+many API errors come within that time, and no later hook would repeat the change. An API error keeps
+the calm red of a question until the next prompt. A running session loads new routes only at its next
+start or `/reload-plugins`. `StopFailure` also fires for a subagent (see the entry above).
 
 ## A Python file in the session's folder stops every hook there
 

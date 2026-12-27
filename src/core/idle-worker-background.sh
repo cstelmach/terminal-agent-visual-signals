@@ -195,7 +195,7 @@ unified_timer_worker() {
                 _tavs_cache_phase "$tty_device" reset
                 return 0
             fi
-            fade_token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN"
+            fade_token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN|$_TAVS_CHECKPOINT_SITUATION"
         fi
 
         # Safety Timeout
@@ -314,6 +314,8 @@ _tavs_cache_background() {
     case "$2" in
         permission) [[ "$ENABLE_PERMISSION" == "true" ]] && printf '%s' "$COLOR_PERMISSION" ;;
         question) [[ "$ENABLE_PERMISSION" == "true" ]] && printf '%s' "${COLOR_PERMISSION_QUESTION:-$COLOR_PERMISSION}" ;;
+        error) [[ "$ENABLE_COMPLETE" == "true" ]] && printf '%s' "${COLOR_PERMISSION_QUESTION:-$COLOR_PERMISSION}" ;;
+        background) [[ "$ENABLE_COMPLETE" == "true" ]] && printf '%s' "$COLOR_SUBAGENT" ;;
         *) printf 'reset' ;;
     esac
 }
@@ -372,7 +374,9 @@ _tavs_turn_titled() {
 # Paints until the cache is cold. $1: the TTY; $2: the base state, reset (after the idle stages,
 # or at a session's start), permission (a prompt waits) or question (permission's variant for a
 # question dialog), under the last two only the red stage paints, and none when the permission
-# state paints no colour (ENABLE_PERMISSION). Over reset a workflow checkpoint's situation paints
+# state paints no colour (ENABLE_PERMISSION); error (a turn an API error ended) is like question,
+# background (work left after the turn) like reset, each over its own colour, and _TAVS_PHASE_UNTIL ends
+# the phase at that value of SECONDS. Over reset a workflow checkpoint's situation paints
 # its tint instead and keeps the worker on past cold while it holds. Titles follow set_tavs_title's
 # guards (a locked title, a user's title under full respect, stay) and are composed only when a
 # token changes. It also ends on a stale render, a gone signal file or TAVS_CACHE_MAX_RUNTIME
@@ -409,10 +413,11 @@ _tavs_cache_phase() {
         # changed between the two.
         [[ "$titles" == 1 ]] && tavs_cache_load || return 0
         tavs_cache_eval "$(date +%s)"
-        last_token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN" last_title="(hook)" reconcile=1
+        last_token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN|$_TAVS_CHECKPOINT_SITUATION" last_title="(hook)" reconcile=1
     fi
     while true; do
         [[ -w "$tty_device" ]] || return 0
+        [[ -z "${_TAVS_PHASE_UNTIL:-}" ]] || (( SECONDS < _TAVS_PHASE_UNTIL )) || return 0
         if ! tavs_cache_load; then
             title=""
             if [[ "$titles" == 1 && -n "$last_title" ]]; then
@@ -434,10 +439,12 @@ _tavs_cache_phase() {
             fi
         elif [[ "$base" == permission || "$base" == question ]]; then
             [[ "$stage" != red || "$ENABLE_PERMISSION" != "true" ]] && stage=""
+        elif [[ "$base" == error ]]; then
+            [[ "$stage" != red ]] && stage=""
         elif [[ -n "$_TAVS_CHECKPOINT_TINT" ]]; then
             stage="checkpoint-$_TAVS_CHECKPOINT_TINT"
         fi
-        token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN"
+        token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN|$_TAVS_CHECKPOINT_SITUATION"
         title="$last_title"
         if [[ "$titles" == 1 ]] && [[ "$token" != "$last_token" || -z "$last_title" ]]; then
             _TAVS_CONTEXT_LOADED=""
@@ -472,7 +479,8 @@ _tavs_cache_phase() {
         fi
         # Over reset a situation keeps the worker on past cold, tinted or not (its icon follows);
         # a turn's clock stays on, to take the file the turn's next request brings
-        [[ "$_TAVS_CACHE_COLD" == 1 && "$turn" != 1 ]] && [[ "$base" != reset || "$_TAVS_CHECKPOINT_HOLDS" != 1 ]] \
+        [[ "$_TAVS_CACHE_COLD" == 1 && "$turn" != 1 ]] \
+            && [[ ( "$base" != reset && "$base" != background ) || "$_TAVS_CHECKPOINT_HOLDS" != 1 ]] \
             && (( result == 0 || fails >= 3 )) && return 0
         (( fails >= 20 )) && return 0
         if (( SECONDS - started >= max_runtime )); then
@@ -525,6 +533,44 @@ _tavs_cache_start() {
     disown "$pid" 2>/dev/null || true
     _tavs_timer_register "$pid"
     write_session_state "$base" "$pid" "${2:-}" || kill "$pid" 2>/dev/null || true
+}
+
+# The timer of a finished turn with background work left (eye mode "waits"): the cache phase over that state's
+# colour, and, when only shells are left, 30 minutes after the turn's end (tavs_turn_background) the ordinary fade.
+# Without a signal file it only waits for that moment.
+_tavs_background_worker() {
+    export TAVS_ORGANIZER_SYNTHETIC=1
+    TTY_DEVICE="$1"
+    TTY_SAFE="${TTY_DEVICE//\//_}"
+    local checked=$SECONDS check
+    _TAVS_PHASE_UNTIL=""
+    [[ "$_TAVS_TURN_AFTER" == shell ]] \
+        && _TAVS_PHASE_UNTIL=$(( SECONDS + _TAVS_TURN_ENDED / 1000 + ${TAVS_BACKGROUND_LIMIT:-1800} - $(date +%s) ))
+    if tavs_cache_load; then _tavs_cache_phase "$1" background; fi
+    [[ -n "$_TAVS_PHASE_UNTIL" ]] || return 0
+    trap '[[ -n "${_TAVS_CACHE_SLEEP_PID:-}" ]] && kill "$_TAVS_CACHE_SLEEP_PID" 2>/dev/null; exit 0' TERM INT
+    while (( SECONDS < _TAVS_PHASE_UNTIL )); do
+        [[ -w "$1" ]] || return 0
+        if (( SECONDS - checked >= 300 )); then
+            check=0 checked=$SECONDS
+            _tavs_managed_check_context || check=$?
+            [[ "$check" == 3 ]] && return 0
+        fi
+        _tavs_cache_sleep "$(( _TAVS_PHASE_UNTIL - SECONDS < 15 ? _TAVS_PHASE_UNTIL - SECONDS : 15 ))"
+    done
+    _TAVS_PHASE_UNTIL=""
+    unified_timer_worker "$1"
+}
+
+# Called by the hook of a turn's end, after its render was accepted. $1: the state row's time.
+_tavs_background_start() {
+    local pid
+    [[ "$_TAVS_TURN_AFTER" == shell ]] || tavs_cache_load || return 0
+    ( _tavs_background_worker "$TTY_DEVICE" ) </dev/null >/dev/null 2>&1 &
+    pid=$!
+    disown "$pid" 2>/dev/null || true
+    _tavs_timer_register "$pid"
+    write_session_state background "$pid" "$1" || kill "$pid" 2>/dev/null || true
 }
 
 # Every hook restarts the session's cache timer for the state it leaves the terminal in

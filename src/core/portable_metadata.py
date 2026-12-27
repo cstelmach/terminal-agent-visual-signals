@@ -48,8 +48,8 @@ def reject_constant(_):
 
 
 PROVIDERS = {"claude", "codex", "gemini", "opencode", "unknown"}
-EVENTS = {"UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest",
-          "Stop", "StopFailure", "Interrupt", "SessionStart", "SessionEnd", "PreCompact", "SubagentStart",
+EVENTS = {"UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch",
+          "PermissionRequest", "Stop", "StopFailure", "Interrupt", "SessionStart", "SessionEnd", "PreCompact", "SubagentStart",
           "SubagentStop"}
 
 

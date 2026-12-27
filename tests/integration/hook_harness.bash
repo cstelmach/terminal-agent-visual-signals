@@ -5,6 +5,8 @@
 #   _fire <event> [extra JSON fields]  every command routed for the event, e.g. _fire Stop '"background_tasks":[]'
 #   _title, _bg                        the last title and the last background rendered
 #   FIXTURE_MS                         the hook's delivery time in milliseconds (default: now)
+#   FIXTURE_FRESH=1                    the state before this hook is younger than the grace period of 0.4 s; without it
+#                                      it is older, however fast the hooks follow each other here
 # Files in $RUNTIME_DIR: renders ("background|title" per render), observed (one state per observation), bells.
 
 SESSION="0a1b2c3d-0000-4000-8000-000000000001"
@@ -88,8 +90,16 @@ _routes() {
     done
 }
 
+_age_state() {
+    local db="$TAVS_TMP_DIR/state" time=1
+    [[ -f "$db" ]] || return 0
+    [[ "${FIXTURE_FRESH:-}" != 1 ]] || time=$(( ($(date +%s) + 600) * 1000 ))
+    awk -v t="${TTY_FILE//\//_}" -v ms="$time" '$1 == t { $4 = ms } { print }' "$db" > "$db.aged" && mv "$db.aged" "$db"
+}
+
 _fire() {
     local event="$1" extra="${2:-}" value="" command
+    _age_state
     local field re='^$'
     case "$event" in
         PermissionRequest|PreToolUse|PostToolUse|PostToolUseFailure) field=tool_name ;;
@@ -119,4 +129,23 @@ _count() { cat "$RUNTIME_DIR/$1" 2>/dev/null | wc -l | tr -d ' '; }
 _until() {
     local tenths="$1" i=0; shift
     until "$@"; do (( i++ >= tenths )) && return 1; sleep 0.1; done
+}
+
+# The two eyes of the last title, and an assertion that names what it found
+_eyes() { local t; t=$(_title); t="${t#*[}"; printf '%s' "${t%%]*}"; }
+_shows() { [[ "$(_eyes)" == "$1" ]] || { echo "eyes '$(_eyes)', wanted '$1' ($2)"; tail -4 "$RUNTIME_DIR/renders"; return 1; }; }
+# _leaves <event> [JSON]: the hook neither paints nor publishes an observation
+_leaves() {
+    local renders observed
+    renders=$(_count renders) observed=$(_count observed)
+    _fire "$@"
+    [[ "$(_count renders)" == "$renders" && "$(_count observed)" == "$observed" ]] \
+        || { echo "$* touched the terminal"; tail -3 "$RUNTIME_DIR/renders"; return 1; }
+}
+_subagents() { cat "$XDG_RUNTIME_DIR"/tavs/subagent-count.* "$TEST_HOME"/.cache/tavs/subagent-count.* 2>/dev/null | head -1; }
+# The colours TAVS resolves for this configuration: question's, permission's, subagent's, complete's
+_colours() {
+    IFS='|' read -r QUESTION PERMISSION SUBAGENT COMPLETE < <(HOME="$TEST_HOME" TAVS_AGENT=claude TTY_DEVICE="$TTY_FILE" \
+        /bin/bash -c 'source "$1/theme-config-loader.sh"; printf "%s|%s|%s|%s\n" "$COLOR_PERMISSION_QUESTION" "$COLOR_PERMISSION" "$COLOR_SUBAGENT" "$COLOR_COMPLETE"' _ "$REPO_ROOT/src/core" 2>/dev/null)
+    [[ -n "$QUESTION" && "$QUESTION" != "$PERMISSION" && -n "$SUBAGENT" && "$COMPLETE" == '#'* ]]
 }

@@ -63,7 +63,7 @@ get_state_priority() {
         tool_error)  echo 35 ;;   # Brief error flash, above processing
         processing)  echo 30 ;;   # Active work
         subagent)    echo 25 ;;   # Subagent work, between processing and complete
-        complete)    echo 20 ;;   # Just finished
+        complete|error|background) echo 20 ;;  # The turn is over: finished, by an API error, or with work left
         idle)        echo 15 ;;   # Lowest active - any activity overrides immediately
         reset)       echo 10 ;;   # Baseline
         *)           echo 0 ;;
@@ -99,6 +99,23 @@ _tavs_session_table_private_path() {
     [[ "${2:-}" == ancestor ]] && (( (8#$mode & 8#1000) != 0 ))
 }
 
+# Locks the file open as descriptor 9, for as long as the calling subshell keeps it open; gives up after a second.
+_tavs_lock_fd9() {
+    case "$OSTYPE" in
+        darwin*) lockf -s -t 1 9 ;;
+        linux*)
+            python3 -I -c 'import fcntl, signal
+def expired(*_):
+    raise SystemExit(75)
+signal.signal(signal.SIGALRM, expired)
+signal.alarm(1)
+fcntl.flock(9, fcntl.LOCK_EX)
+signal.alarm(0)'
+            ;;
+        *) return 1 ;;
+    esac
+}
+
 # Keep the descriptor and cleanup scoped to this invocation, preserving caller traps/FDs.
 _tavs_update_session_table() (
     local db="$1" operation="$2"
@@ -124,19 +141,7 @@ _tavs_update_session_table() (
     fi
     [[ -f "$lock_file" ]] && _tavs_session_table_private_path "$lock_file" || return 1
     exec 9>> "$lock_file" || return 1
-    case "$OSTYPE" in
-        darwin*) lockf -s -t 1 9 || return 1 ;;
-        linux*)
-            python3 -I -c 'import fcntl, signal
-def expired(*_):
-    raise SystemExit(75)
-signal.signal(signal.SIGALRM, expired)
-signal.alarm(1)
-fcntl.flock(9, fcntl.LOCK_EX)
-signal.alarm(0)' || return 1
-            ;;
-        *) return 1 ;;
-    esac
+    _tavs_lock_fd9 || return 1
 
     trap '[[ -z "$tmp_file" ]] || rm -f -- "$tmp_file"' EXIT
     trap 'exit 1' HUP INT TERM

@@ -46,11 +46,9 @@ _ordinary_turn() {
     _fire PostToolUse '"tool_name":"Bash"'
     _fire PermissionRequest '"tool_name":"AskUserQuestion"'
     _fire PostToolUse '"tool_name":"AskUserQuestion"'
-    sleep 0.5   # past the grace period that protects the working state from the lower subagent state
     _fire SubagentStart '"agent_type":"Explore","agent_id":"a1"'
     _fire SubagentStop '"agent_type":"Explore","agent_id":"a1"'
     _fire PreCompact '"trigger":"auto"'
-    sleep 0.5
     _fire Stop '"background_tasks":[]'
     _fire Notification '"notification_type":"idle_prompt"'
     _fire SessionEnd '"reason":"other"'
