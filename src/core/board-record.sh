@@ -23,11 +23,11 @@ _TAVS_RECORD_TTY_RE='^/dev/ttys[0-9]{1,6}$'
 _TAVS_RECORD_NUMBER_RE='^[0-9]{1,16}$'
 _TAVS_RECORD_PID_RE='"pid":([0-9]{1,10})[,}]'
 _TAVS_RECORD_STARTED_RE='"startSeconds":([0-9]{1,12})[,}]'
-_TAVS_RECORD_OBSERVED_RE='"observedAt":([0-9]{1,12})[.,}]'
+_TAVS_RECORD_OBSERVED_RE='"observedAt":([0-9]{1,12})(\.([0-9]{1,9}))?[,}]'
 
 # The record's file and the hook's agent process and delivery time; 1 without one of them
 _tavs_record_begin() {
-    local context
+    local context fraction
     [[ "${TTY_DEVICE:-}" =~ $_TAVS_RECORD_TTY_RE ]] || return 1
     case "${TAVS_AGENT:-}" in claude|codex|gemini|opencode) ;; *) return 1 ;; esac
     if [[ -z "${TAVS_DELIVERED_MS:-}" && -n "${TAVS_ORGANIZER_CONTEXT:-}" ]]; then
@@ -35,7 +35,10 @@ _tavs_record_begin() {
         context=$(base64 --decode <<< "$TAVS_ORGANIZER_CONTEXT" 2>/dev/null) || return 1
         [[ "$context" =~ $_TAVS_RECORD_PID_RE ]] && TAVS_AGENT_PID="${BASH_REMATCH[1]}"
         [[ "$context" =~ $_TAVS_RECORD_STARTED_RE ]] && TAVS_AGENT_STARTED="${BASH_REMATCH[1]}"
-        [[ "$context" =~ $_TAVS_RECORD_OBSERVED_RE ]] && TAVS_DELIVERED_MS="${BASH_REMATCH[1]}000"
+        if [[ "$context" =~ $_TAVS_RECORD_OBSERVED_RE ]]; then
+            fraction="${BASH_REMATCH[3]}000"
+            TAVS_DELIVERED_MS="${BASH_REMATCH[1]}${fraction:0:3}"
+        fi
     fi
     [[ "${TAVS_DELIVERED_MS:-}" =~ $_TAVS_RECORD_NUMBER_RE && "${TAVS_AGENT_PID:-}" =~ $_TAVS_RECORD_NUMBER_RE \
         && "${TAVS_AGENT_STARTED:-}" =~ $_TAVS_RECORD_NUMBER_RE ]] || return 1
@@ -75,6 +78,16 @@ _tavs_record_situation() {
     [[ -n "$2" ]] || case "$1" in complete|idle|reset) _TAVS_RECORD_SITUATION=rest ;; *) _TAVS_RECORD_SITUATION="state $1" ;; esac
 }
 
+# Both situations go on without a new start: they are the same, or one is the flash of a tool error in the other
+_tavs_record_goes_on() {
+    [[ "$1" != "$2" ]] || return 0
+    case "$1|$2" in
+        "state tool_error|state processing"|"state tool_error|state subagent"|\
+        "state processing|state tool_error"|"state subagent|state tool_error") return 0 ;;
+    esac
+    return 1
+}
+
 # The new record beside the one that stands, into _TAVS_RECORD_TEXT; 1 when a newer hook wrote that one, 2 when it says
 # the same already. Uses the parts tavs_record_write has put together.
 _tavs_record_compose() {
@@ -84,7 +97,7 @@ _tavs_record_compose() {
     if _tavs_record_same; then
         _tavs_record_situation "$state" "$_TAVS_WAITS"; situation="$_TAVS_RECORD_SITUATION"
         _tavs_record_situation "$_TAVS_RECORD_OLD_STATE" "$_TAVS_RECORD_OLD_WAITS"
-        [[ "$_TAVS_RECORD_SITUATION" == "$situation" && "$_TAVS_RECORD_OLD_SINCE" =~ $_TAVS_RECORD_NUMBER_RE ]] \
+        _tavs_record_goes_on "$_TAVS_RECORD_SITUATION" "$situation" && [[ "$_TAVS_RECORD_OLD_SINCE" =~ $_TAVS_RECORD_NUMBER_RE ]] \
             && since="$_TAVS_RECORD_OLD_SINCE"
         [[ -n "$shown" ]] || shown="$_TAVS_RECORD_OLD_USAGE"
     fi
@@ -96,6 +109,16 @@ _tavs_record_compose() {
     done
     _TAVS_RECORD_TEXT="v=1"$'\n'"at=$TAVS_DELIVERED_MS"$'\n'"${body}written=$now"$'\n'
     [[ "v=1"$'\n'"$body" != "$_TAVS_RECORD_OLD_BODY" ]] || return 2
+}
+
+# A writer needs milliseconds: a lock of more than two seconds was left by one that was ended
+_tavs_record_lock_dead() {
+    local made
+    case "$OSTYPE" in
+        darwin*) made=$(stat -f %m "$_TAVS_RECORD_FILE.new") ;;
+        *) made=$(stat -c %Y "$_TAVS_RECORD_FILE.new") ;;
+    esac
+    [[ -n "$made" ]] && (( $(date +%s) - made > 2 ))
 }
 
 # Under the lock: does this hook still have something to write?
@@ -117,11 +140,9 @@ _tavs_record_lock() {
         seen="$_TAVS_RECORD_OLD_AT"
         _tavs_record_read || true
         (( _TAVS_RECORD_OLD_AT <= TAVS_DELIVERED_MS )) || return 1
-        # A writer needs milliseconds. When two seconds bring no new record, the one that holds the lock is dead
         [[ "$_TAVS_RECORD_OLD_AT" == "$seen" ]] || tries=0
-        (( ++tries != 40 )) || rm -f "$_TAVS_RECORD_FILE.new"
-        (( tries < 60 )) || return 1
-        sleep 0.05
+        (( ++tries < 60 )) || return 1
+        if (( tries % 10 == 1 )) && _tavs_record_lock_dead; then rm -f "$_TAVS_RECORD_FILE.new"; else sleep 0.05; fi
     done
     set +C
     "$1" || exec rm -f "$_TAVS_RECORD_FILE.new"
@@ -151,9 +172,13 @@ tavs_record_write() {
             complete|idle|reset)
                 if [[ -n "$_TAVS_TURN_ENDED" ]]; then
                     [[ "$_TAVS_TURN_AFTER" != work ]] || state=background
-                elif [[ "$state" == reset && "$_TAVS_TURN_PROMPTED" == 1 && "${TAVS_HOOK_SOURCE:-}" == compact ]]; then
+                elif [[ "$state" == reset && "$_TAVS_TURN_PROMPTED" == 1 && "${TAVS_HOOK_SOURCE:-}" == compact ]] \
+                    && (( _TAVS_TURN_BEGAN > 0 )); then
                     state=processing
                 fi ;;
+            processing|subagent|tool_error)
+                # A background subagent works on after the turn
+                [[ -z "$_TAVS_TURN_ENDED" || "$_TAVS_TURN_AFTER" != work || -z "${TAVS_HOOK_AGENT_ID:-}" ]] || state=background ;;
         esac
     fi
     title="$state"

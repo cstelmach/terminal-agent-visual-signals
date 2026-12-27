@@ -118,7 +118,8 @@ tint; the idle fade runs as usual and its titles carry the icon.
 
 ### The question dialog
 
-`trigger.sh permission question` (the `PermissionRequest` hook for `AskUserQuestion`; every other
+`trigger.sh permission question` (with `batch` as its last word in the route, see
+[turn-state.sh](reference/architecture.md#turn-statesh-turn-and-open-dialogs); the `PermissionRequest` hook for `AskUserQuestion`; every other
 tool's request is `trigger.sh permission`) paints permission's question variant:
 `COLOR_PERMISSION_QUESTION` (keys `DEFAULT_*_PERMISSION_QUESTION`), the permission title and face,
 and the dialog's icon in `{CHECKPOINT}`. It records the state `question` (priority 100, as
@@ -150,7 +151,7 @@ A sample of every situation, and of files a reader must refuse, stands in
 | `pid`, `started` | the agent's process and its start, unix seconds. A record whose process is gone is dead |
 | `state` | `processing`, `subagent`, `compacting`, `tool_error`, `background`, `permission`, `question`, `error`, `complete`, `idle` or `reset` |
 | `waits` | what the session waits for: `question`, `permission`, `error`, `checkpoint`, `questions`, `auto`, `final`, or empty |
-| `since` | start of `waits`, or without one of `state`, unix seconds. `complete`, `idle` and `reset` count as one state |
+| `since` | start of `waits`, or without one of `state`, unix seconds. `complete`, `idle` and `reset` count as one state, and the flash of a tool error does not start it again |
 | `eyes`, `cache`, `usage` | texts as a title shows them: `🟥 💬`, `🔋56m`, `🍫381k`. `cache` and `usage` need claude-statusband's file |
 | `project`, `worktree`, `name` | the repository's folder, the linked worktree's folder, the worktree or session name; at most 256 bytes each |
 | `cwd` | the hook's folder |
@@ -172,7 +173,8 @@ for at most 60 seconds. It joins the two by process id:
 | `idle`, `shell` | `complete`, `idle`, `reset`, `error`, `background` | difference |
 
 A difference counts only when a second look 30 seconds later shows the same one. Sessions without
-a record are named and are no difference: none of their hooks has run since the last `tavs sync`.
+a record are named and are no difference: none of their hooks has written one since the last
+`tavs sync`. A record that names another session of the same process counts as none.
 
 | Exit status | Meaning |
 |-------------|---------|

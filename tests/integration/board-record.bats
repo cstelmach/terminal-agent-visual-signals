@@ -190,10 +190,30 @@ _equals() {
     before=$(stat -f %i "$RECORD")
     _fire PostToolUse '"tool_name":"Read"'
     [ "$(stat -f %i "$RECORD")" = "$before" ]
-    : > "$RECORD.new"
+    : > "$RECORD.new"; touch -t 202601010000 "$RECORD.new"
     _fire Stop '"background_tasks":[]'
     _says state complete
     [ "$(ls "$BOARD")" = "${RECORD##*/}" ]
+}
+
+@test "after a tool error's flash the record works again, with the start it had" {
+    local now=$(( $(date +%s) * 1000 - 300000 ))
+    _signal 700
+    FIXTURE_MS=$now _fire UserPromptSubmit
+    _fire PostToolUseFailure '"tool_name":"Bash"'
+    _until 80 _says state processing
+    _says since "$(( now / 1000 ))"
+}
+
+@test "without a prompt since the start of TAVS git is asked once, and the project stays" {
+    mkdir -p "$TEST_HOME/bin" "$TEST_HOME/elsewhere"
+    printf '#!/bin/bash\necho x >> "%s/git-calls"; exec "%s" "$@"\n' "$TEST_HOME" "$(command -v git)" > "$TEST_HOME/bin/git"
+    chmod +x "$TEST_HOME/bin/git"
+    PATH="$TEST_HOME/bin:$PATH" _fire PostToolUse '"tool_name":"Read"'
+    [ "$(wc -l < "$TEST_HOME/git-calls" | tr -d ' ')" = 1 ]
+    FIXTURE_CWD="$TEST_HOME/elsewhere" PATH="$TEST_HOME/bin:$PATH" _fire PostToolUse '"tool_name":"Read"'
+    [ "$(wc -l < "$TEST_HOME/git-calls" | tr -d ' ')" = 1 ]
+    _says project web-shop
 }
 
 @test "between hooks the worker keeps the record: the cache's minutes, and a checkpoint reported after the turn" {

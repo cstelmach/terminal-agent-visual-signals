@@ -85,8 +85,10 @@ tavs_facts_take() {
 tavs_facts_load() {
     [[ -n "${_TAVS_TURN_FACTS:-}" ]] || tavs_turn_read || true
     if [[ -z "$_TAVS_TURN_FACTS" ]]; then
-        # No start and no prompt seen (an agent without such hooks, a cleaned /tmp): this hook's folder has to do
+        # No start and no prompt seen (an agent without such hooks, a cleaned /tmp, a session older than this file): this
+        # hook's folder has to do. It is kept, so that the next hooks need no git
         tavs_facts_take prompt
+        _tavs_turn_write facts "${TAVS_DELIVERED_MS:-0}" main "" || true
         _TAVS_TURN_FACTS="$_TAVS_FACTS_TAKEN"
     fi
     _tavs_facts_split

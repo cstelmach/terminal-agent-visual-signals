@@ -408,12 +408,15 @@ _tavs_cache_phase() {
     local tty_device="$1" base="$2"
     local started=$SECONDS checked=$SECONDS result stage bg title base_title max_runtime fails=0
     local last_stage="" last_title="" last_token="" titles=1 title_state="$2" token turn=0 reconcile=0
+    local recorded="$2"
     # The question dialog titles as permission, with the dialog's icon in {CHECKPOINT}
     if [[ "$base" == question ]]; then
         title_state=permission
         _TAVS_DIALOG=1
     fi
     case "$base" in processing|subagent|compacting|tool_error) turn=1 ;; esac
+    # A tool error's flash is over at the first tick
+    if [[ "$base" == tool_error ]]; then _tavs_turn_title tool_error; recorded="$_TAVS_TURN_TITLE"; fi
     trap '[[ -n "${_TAVS_CACHE_SLEEP_PID:-}" ]] && kill "$_TAVS_CACHE_SLEEP_PID" 2>/dev/null; exit 0' TERM INT
     max_runtime=$(_tavs_cache_setting "${TAVS_CACHE_MAX_RUNTIME:-}" 28800)
     base_title=$(get_base_title 2>/dev/null) || base_title=""
@@ -445,7 +448,7 @@ _tavs_cache_phase() {
                 title=$(compose_title "$title_state" "$base_title")
             fi
             _tavs_cache_restore "$base" "$last_stage" "$title"
-            _tavs_record "$base"
+            _tavs_record "$recorded"
             return 0
         fi
         tavs_cache_eval "$(date +%s)"
@@ -492,7 +495,7 @@ _tavs_cache_phase() {
                 last_title="" last_token="" fails=$(( fails + 1 ))
             fi
         fi
-        _tavs_record "$base"
+        _tavs_record "$recorded"
         if (( SECONDS - checked >= 300 )); then
             local check=0
             _tavs_managed_check_context || check=$?

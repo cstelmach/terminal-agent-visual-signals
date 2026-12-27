@@ -538,5 +538,9 @@ esac
 
 render_result=0
 _tavs_render_flush || render_result=$?
-if [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]]; then exit "$render_result"; fi
+if [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]]; then
+    # The flash of a tool error is over, for the record too
+    [[ "$render_result" == 3 ]] || _tavs_record "$STATE"
+    exit "$render_result"
+fi
 exit 0
