@@ -96,8 +96,10 @@ so its record says `claude` (roadmap, piece 7).
 **What did not work**
 - A Codex review in a read-only sandbox cannot start `run-isolated.sh`, and its last message file failed ("Bad file descriptor"). The findings
   stand in `events.jsonl`; copied to `/Volumes/external/agent-data/reports/2026-12-27/tavs-aligned-titles_review-phases-1-4_codex-findings_2040.md`.
-- **The external drive was gone from 20:31:32 to 20:32:40** (system log: "removed disk"). It ended the full run that had just started.
-  `verify-commit.sh` is now read as a whole before it runs.
+- **The external drive dropped out twice**, from 20:31:32 to 20:32:40 ("removed disk" in the system log) and again around 21:15. Each time it
+  ended the full run; the worktree is unharmed (`git fsck`). `verify-commit.sh` is now read as a whole before it runs, lists the test files at its
+  start and repeats the cost bench at its end when that brought no result. Started again at 21:23. If the drive goes again, every file after it fails:
+  look for many `ok=0` in a row.
 
 **Next steps**
 1. Read `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-4f82d1f.txt` and `hook-cost-4f82d1f.txt` beside it. Good is a last line
