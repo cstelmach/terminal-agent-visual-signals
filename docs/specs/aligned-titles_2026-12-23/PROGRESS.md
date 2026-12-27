@@ -2,7 +2,7 @@
 
 **Spec:** /Volumes/external/agent-data/worktrees/git/terminal-agent-visual-signals/aligned-titles/docs/specs/aligned-titles_2026-12-23/SPEC.md
 **Plan:** /Volumes/external/agent-data/worktrees/git/terminal-agent-visual-signals/aligned-titles/docs/specs/aligned-titles_2026-12-23/PLAN.md
-**Status:** Not Started
+**Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
 **Last Updated:** 2026-12-27 16:36
@@ -22,7 +22,7 @@
 
 | Phase | Status | Started | Completed | Commit | Tests | Duration | Notes |
 |-------|--------|---------|-----------|--------|-------|----------|-------|
-| Phase 1: Facts and intake | Not Started | | | | | | |
+| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | | | | |
 | Phase 2: Dialogs and true eyes | Not Started | | | | | | |
 | Phase 3: Session facts | Not Started | | | | | | |
 | Phase 4: The record and the check | Not Started | | | | | | ends with the interim landing |
@@ -38,6 +38,38 @@
 ## Log
 
 _(Most recent first)_
+
+### Phase 1, the facts, 2026-12-27 16:52
+
+Measured on Claude Code 2.1.358 with a scratch session of its own (logging hook, none of the person's settings) and
+read-only looks at the live windows. Raw data: `/Volumes/external/agent-data/scratch/tavs/aligned-titles/phase1/`.
+
+1. **Claude Code covers the title only in the focused window.** 81 looks in 20 s at 46 windows, 11 busy sessions: in the
+   window in front Claude Code alternates `◐` and `◑` every second (79 of 81 looks), in the ten others TAVS's title stood in all
+   81. Outside of that it writes once when a turn starts or a name changes, and TAVS's next hook takes the title back. The
+   list this spec is for shows the windows one is *not* in, so D13 (`0`) stays and nobody has to be asked. That focus is
+   the cause is inferred from one window in front, not tried by switching.
+2. **Renders time out while they prepare, not while they write.** Load 125, 25 renders in an own terminal, limit lifted in
+   the test copy: fork 45 ms, finding the terminal's records 199 ms, lock and second check 360 ms, write 0.0 ms, together 749 ms
+   (medians); 23 of 23 above the limit of 100 ms. The whole process takes 1,157 ms, 200 of them to start Python. No forced disk
+   write is involved: many small file and process look-ups wait for the processor. One live terminal has 17 old records to
+   walk through, the others at most 4.
+3. **Hooks:**
+
+   | Situation | What fires |
+   |---|---|
+   | Turn ends, internal agent | `Stop`, 1 to 2 s later `SubagentStop` with an `agent_id` and an empty `agent_type` |
+   | `Stop` with work left | `background_tasks`: `shell`, `subagent` or `workflow`, each with `status: running` |
+   | Background shell or subagent ends | `UserPromptSubmit`; the prompt is a `<task-notification>` or an `<agent-message>` |
+   | Background subagent works after the turn | `PostToolUse` with its `agent_id`, then its `SubagentStop` |
+   | A subagent's API error | **`StopFailure` with the subagent's `agent_id`**, while the main turn goes on |
+   | `/branch` | `SessionEnd` (reason `resume`), then `SessionStart` (source `fork`) with a new session id |
+   | `/clear` | `SessionEnd` (reason `clear`), then `SessionStart` (source `clear`) with a new session id |
+
+   So a live session turns green today when one of its subagents has an API error, and loses its subagent count. Phase 2
+   ignores a `StopFailure` with an `agent_id`.
+4. **A turn that starts without a typed prompt fires `UserPromptSubmit`** (shell and subagent seen; for scheduled wake-ups the
+   documentation says the same).
 
 ### Planning, 2026-12-27 16:36
 
