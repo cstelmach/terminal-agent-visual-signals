@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-27 19:02
+**Last Updated:** 2026-12-27 19:46
 
 ---
 
@@ -22,10 +22,10 @@
 
 | Phase | Status | Started | Completed | Commit | Tests | Duration | Notes |
 |-------|--------|---------|-----------|--------|-------|----------|-------|
-| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | 7989631 | full run open | | done but for the full run, which waits on 4aaa145 |
+| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | 7989631 | full run open | | done but for the full run, which waits on 0f70180 |
 | Phase 2: Dialogs and true eyes | In Progress | 2026-12-27 17:50 | | 402290e | 22 new pass, full run open | | built; the same full run |
 | Phase 3: Session facts | In Progress | 2026-12-27 18:45 | | 4aaa145 | 9 new pass, full run open | | built; the same full run |
-| Phase 4: The record and the check | Not Started | | | | | | ends with the interim landing |
+| Phase 4: The record and the check | In Progress | 2026-12-27 19:02 | | 0f70180 | 9 new pass | | the record is built; `tavs board check` and the cost of a hook are open; ends with the interim landing |
 | Phase 5: Columns | Not Started | | | | | | |
 | Phase 6: Reliable delivery | Not Started | | | | | | |
 | Phase 7: Preset, tools and docs | Not Started | | | | | | |
@@ -38,6 +38,49 @@
 ## Log
 
 _(Most recent first)_
+
+### Handoff, 2026-12-27 19:46: Phase 4, the record is built, the check is next
+
+**Done** (`0f70180`): `src/core/board-record.sh` with `tavs_record_write` and `tavs_record_remove`, called by hooks and the idle worker.
+The record does not depend on the title settings, so the board can use it before the new titles are switched on.
+
+**Tests:** `board-record.bats` 9 of 9: every shared sample field by field, both orders of `/clear`, a branch, one session in two terminals,
+an older hook that finishes last, a stale hook. `harness_terminal` in `hook_harness.bash` gives a test a terminal of its own.
+Of the files around it only `cache-worker.bats` failed: 38 of 42 at a load of 90. The four alone, two rounds: three behave the same on
+`main`; "after the idle stages a warm cache keeps the worker on" passed once there and never here (3 tries). The full run has to settle that one.
+
+**What the stress test found** (`record-stress.sh <writers> <rounds>` in `/Volumes/external/agent-data/scratch/tavs/aligned-titles/`). The first version
+lost the newest state in 2 of 15 rounds. Three causes, all repaired; then 200 rounds with 20 writers and none wrong:
+1. A hook that waited two seconds took the lock from a living writer. Now each new record restarts the two seconds.
+2. A hook that changed nothing left no trace, so an older one that finished last wrote its older state. Now it notes its delivery time in
+   place, without a process.
+3. A hook that waited for the lock decided "it says the same already" while the writer before it was about to replace the record. Now that
+   is decided only under the lock.
+
+**Decisions, open to a veto**
+- Not "under the state table's lock" (4.3): that would be two processes for a write, and G6 allows one. The new file is the lock.
+- Usage and cache come only from claude-statusband's file. Without it they are empty in the record: reading the transcript would cost about
+  ten processes per hook.
+- In the other eye modes `background` stands in the record only for subagents and workflows. Shells alone count as finished there,
+  because no worker would ever end them.
+
+**Scope:** 3 of the 8 planned files so far, plus `cache-signal.sh` and `session-facts.sh` (one function each split in two) and the harness.
+
+**Next steps**
+1. `src/cli/cmd-board.sh` with `tavs board check`, its route in `tavs`, the help text in `cmd-help.sh` and `tavs`, tests in `tests/unit/cmd-board.bats`.
+   Known for it: `claude agents --json` gives `pid`, `status` (`busy`, `idle`, `waiting`, `shell`), `sessionId`; entries without `pid` are not
+   running. Each account folder has to be asked by itself (`_tavs_claude_config_dirs` in `cmd-sync.sh`; `CLAUDE_CONFIG_DIR` unset for
+   `~/.claude`). A session has no terminal in that list: join by `pid`. A session without a record had no hook since the sync: name it, but
+   count no difference. `tavs sync` copies only `*.sh` from `src/cli`. A model: `/Volumes/external/agent-data/scratch/tavs/true-states/compare-states.py`.
+2. `docs/API_REFERENCE.md`: the record's keys and the command.
+3. `tests/bench/hook-cost.sh` from `cost.sh` (scratch folder), on a calm Mac, 50 rounds, against `main`. The turn's end is the one to watch
+   (148 ms more at a load of 85). A record call costs about 21 ms at a load of 105 when nothing changes, 33 ms when it writes.
+4. Read `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-0f70180.txt`. `done` and nothing that fails only on the branch: set Phases 1
+   to 3 to DONE. If nothing runs (`verify/pid`), start it again with the command of the entry of 16:59.
+5. On a calm Mac: 🟫 at a real start (`phase2/probe/e2e.sh`). Then two reviews and the interim landing.
+
+**To clean up later** (nothing deleted): `/tmp/tavs-git-facts.*`, `/tmp/tavs-q.*`, `/tmp/tavs-fc.*`, `/tmp/tavs-rs.*`, `/tmp/tavs-trace`, `/tmp/tavs-quote.sh`,
+`/tmp/tavs-facts-cost.sh`, and the list of the entry of 18:29.
 
 ### Phase 3: Session facts, 2026-12-27 19:02: built, the full run is open
 
