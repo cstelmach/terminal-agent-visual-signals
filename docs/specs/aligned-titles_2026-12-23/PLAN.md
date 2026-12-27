@@ -54,9 +54,9 @@
 
 ## Phase 2: Dialogs and true eyes
 
-Design worked out on 2026-12-27 from the code and the payloads of Phase 1; nothing of it is built yet.
+Design worked out on 2026-12-27 from the code and the payloads of Phase 1.
 
-### First check, before any code
+### First check, before any code (answered on 2026-12-27: the route is needed, see PROGRESS.md)
 What fires when the person answers a permission prompt with "No" and Claude goes on in the same turn? If neither
 `Interrupt` nor a `PostToolUse` of that tool comes, the pair of 4.5 would stay and the window would stay red while the
 session works. Try "No" and "No" with a comment (Tab) in a scratch session (`probe/` of Phase 1, `--permission-mode default`).
@@ -67,7 +67,8 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 1. **`src/core/turn-state.sh` (new; `session-state.sh` is long enough).** One file per terminal, `$_TAVS_TMP_DIR/turn.<tty>`, with
    `session`, `prompted` (0 or 1), `ended` (delivery time in ms, empty while a turn runs), `after` (`none`, `shell`, `work`,
    `failed`) and one line per open dialog: time, tool, agent. Read with builtins; changed under a lock like the state table's;
-   written only when something changes. Without a file a session counts as prompted. Another session id starts it afresh.
+   written only when something changes, with a lock and a rename of its own, because the state table's update starts about
+   ten processes. Without a file a session counts as prompted. Another session id starts it afresh.
 2. **`trigger.sh`, before the observation, never for synthetic calls:**
 
    | Hook | Effect |
