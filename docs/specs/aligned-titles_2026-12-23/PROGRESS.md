@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-27 21:02
+**Last Updated:** 2026-12-27 22:45
 
 ---
 
@@ -22,11 +22,11 @@
 
 | Phase | Status | Started | Completed | Commit | Tests | Duration | Notes |
 |-------|--------|---------|-----------|--------|-------|----------|-------|
-| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | 7989631 | full run open | | done but for the full run, which runs on 4f82d1f |
+| Phase 1: Facts and intake | In Progress | 2026-12-27 16:52 | | 7989631 | full run open | | done but for the full run, which runs on 644153e |
 | Phase 2: Dialogs and true eyes | In Progress | 2026-12-27 17:50 | | 402290e | 22 new pass, full run open | | built; the same full run |
 | Phase 3: Session facts | In Progress | 2026-12-27 18:45 | | 4aaa145 | 9 new pass, full run open | | built; the same full run |
-| Phase 4: The record and the check | In Progress | 2026-12-27 19:02 | | 4f82d1f | 19 new pass, full run open | | built and reviewed twice, findings repaired; open: the full run, then the interim landing |
-| Phase 5: Columns | Not Started | | | | | | |
+| Phase 4: The record and the check | In Progress | 2026-12-27 19:02 | | 644153e | 23 new pass, full run open | | the repairs are reviewed too, findings repaired; open: the full run, the cost of a hook, then the interim landing |
+| Phase 5: Columns | In Progress | 2026-12-27 22:21 | | bbba07d | 3 new pass | | widths, padding and cutting are built and measured (G1, G3 hold); open: the composer, the tokens, the worker's time-out |
 | Phase 6: Reliable delivery | Not Started | | | | | | |
 | Phase 7: Preset, tools and docs | Not Started | | | | | | |
 | Phase 8: Landing | Not Started | | | | | | |
@@ -38,6 +38,82 @@
 ## Log
 
 _(Most recent first)_
+
+### Handoff, 2026-12-27 22:45: the repairs are reviewed, the full run is on, the columns are half built
+
+**The prompt again named the spec "Attention".** Its start condition does not hold (no `~/.cache/tavs/board/`, the app is the build
+of 3 October), so the work went on here.
+
+**Done**
+- Two reviews of `173bdb9..4f82d1f` (`/Volumes/external/agent-data/reports/2026-12-27/tavs-aligned-titles_review-repairs_claude_2213.md` and
+  `..._codex_2213.md`): 0 critical. What had to be repaired before the landing is in `a8a87b4`.
+- `644153e`: the cost bench ends after a time budget (third argument, seconds) and says how many rounds it measured. The old one ran
+  into its limit of 20 minutes and printed nothing.
+- `bbba07d`: `src/core/title-columns.sh`, `scripts/measure-title-widths.swift`, `tests/unit/title-columns.bats` (Phase 5, steps 1 and 2). No
+  other file uses the module yet, so the landing can take it along.
+
+**Measured with Claude Code 2.1.358** (scratch sessions, `phase2/probe/start3.sh`, events 83 to 122 of `events.jsonl`)
+
+| Situation | What fires |
+|---|---|
+| A person types a prompt while a subagent's permission prompt is on the screen | `UserPromptSubmit` at once, also in the middle of a turn; the permission prompt stays |
+| A subagent that waits for permission is stopped, by `TaskStop` or with Ctrl+X Ctrl+K twice | nothing with its `agent_id`: only the prompt `<task-notification>` whose `<task-id>` is that id, then a `Stop` that no longer lists it |
+
+**Deviation from 4.5 of the spec** ("New prompt: removes all"): a prompt closes the main agent's dialogs and those of the agent it reports as
+ended. A `Stop` whose list holds no subagent and no workflow closes all. Otherwise a waiting prompt would lose its red (first row), or a
+stopped subagent's would keep it (second row).
+
+**Review findings, repaired** (each with a test): the two rows above; a payload over 1 MB closes nothing while a subagent runs; a subagent's
+start or stop during a dialog changes only the record's count, not its time; a prompt older than its session's start counts as a prompt.
+**Not adopted:** the gate is not told when the lock finds the hook overtaken (a window of a few milliseconds, at worst the icon after `/clear`);
+two hooks that remove one dead record lock at once; a late `permission_prompt` notification (known limit in BUG_REFERENCE); nested sessions on Linux
+or below another agent (the same). **For Phase 6:** the repeat of a lost render and the cache worker paint side by side, so a late repeat can
+cover a tint; one process should own both.
+
+**Phase 5, measured** over 3605 titles from the 721 real names (`phase5/big.py <checkout>`, 45 s; the names stay outside the repository):
+
+| Column | Apart, menu font | Limit | Ends at most, tab font | Limit |
+|---|---|---|---|---|
+| project | 0.81 pt | 1 | 218.6 pt | 220 |
+| worktree mark | 1.03 | | 233.6 | 235 |
+| usage | 1.26 | 5 | | |
+| id | 1.17 | 5.5 | | |
+
+Single character widths were not enough (id 9.7 pt apart): the font moves pairs such as `_1` by up to 2 points. The table now holds the kerning
+of small letters, digits and `-_./…` in classes. Ten and more subagents (`+10`) push the id by 5 pt, as the spec allows. A title costs about 4 ms
+of processor time at a load of 50.
+
+**Tests:** `open-dialogs` 14, `board-record` 15, `true-eyes` 11, `eye-modes-unchanged` 2, `title-order` 1, `title-columns` 3, `test_portable_context.py`: all pass.
+**Scope:** Phase 4's repairs touch the planned files, plus `portable_metadata.py` and `turn-state.sh`.
+
+**The full run is faster now.** `verify/verify_lanes.py <commit> [--cost]` splits every file into parts with a root folder each, runs up to three at
+once as the load allows, and then repeats each failure up to three times alone, here and on `main` side by side (`+` passed, `-` failed). The
+first pass took 20 minutes instead of hours; on `4f82d1f` it had 1685 good and 31 to repeat, many of them on `main` as well (stopped there, because
+the commit had changed). `verify/parts.py <checkout> <lanes> <file> ...` does the same for some files. A test sees the same as before: only the
+order and the neighbours differ.
+
+**Next steps**
+1. Read `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-644153e.txt`. Good is a last line `done` and no line `alone:` with
+   only `-` for the branch and a `+` for main. Nothing in `verify/pid` and no `done`: start it again:
+   `python3 -c "import subprocess; subprocess.Popen(['python3','/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/verify_lanes.py','644153e'],start_new_session=True,cwd='/tmp',stdin=subprocess.DEVNULL)"`
+   Look at the "suspension" tests of `cmd-lock.bats`: they fail under load, once with status 139 (a crash).
+2. The cost of a hook (G6), after that run and at a load below 40. Three benches side by side, 17 rounds each, take a minute or two:
+   `tests/run-isolated.sh tests/bench/hook-cost.sh /Users/cs/local/code/apps/terminal-agent-visual-signals 17 120`. Each leaves its raw numbers in
+   `hook-cost.json` in its root folder: pool them and take the median of the differences. At a load of 60 four rounds gave -3 to +16 ms of
+   processor time, too few to judge. If it fails: `tavs_record_write` puts the whole record together only to find that it is the same.
+3. Set Phases 1 to 4 to DONE. Interim landing (approved: review, merge, sync without asking; ask before every push): merge `main` into the branch,
+   `--no-ff` into `main`, `tavs sync` from the main checkout, `tavs board check` after some minutes and after an hour. Way back: `c344e53`.
+4. Phase 5, steps 3 and 4. In `compose_title`: when the format holds a `{TOKEN:N}`, source `title-columns.sh` (only then, other formats pay nothing),
+   `tavs_columns_mark` before the tokens are filled in, `tavs_columns_place` after the clean-up with `sed`. New tokens `{PROJECT}`, `{WORKTREE}` (⎇), `{NAME}`
+   (`tavs_facts_load`) and `{USAGE}` (`tavs_usage_load`). The worker's time-out (`_tavs_managed_forced_reset "$SHORT_CWD"`) gets the composed resting title
+   when the format has columns. Test: `tests/integration/aligned-titles.bats` through the real adapter.
+5. Tell the person after the landing that the board chain can start. Its intake has to print `TAVS_HOOK_SOURCE=task:<id>` (no longer `wakeup`).
+
+**What did not work:** waiting for a load below 40 before every part (hours); `read` from a pipe in a measuring loop (one byte per call, 145 s
+instead of 45).
+
+**To clean up later** (nothing deleted): `/tmp/tavs-p5-*`, `/tmp/tavs-tc.txt`, `/tmp/tavs-r-*.txt`, the scratch folder's `phase5/`,
+`/Volumes/external/agent-data/retained/terminal-agent-visual-signals/codex-review-repairs_2213/`, and the lists below.
 
 ### Handoff, 2026-12-27 21:02: Phase 4 is built and reviewed, the full run decides about the landing
 
