@@ -6,8 +6,11 @@
 #   _title, _bg                        the last title and the last background rendered
 #   FIXTURE_MS                         the hook's delivery time in milliseconds (default: now)
 #   FIXTURE_CWD                        the session's folder at this hook (default: $TEST_HOME/web-shop)
+#   FIXTURE_ROUTES                     the hooks.json whose routes the session loaded (default: hooks/hooks.json)
+#   FIXTURE_NESTED=1                   the hook's own agent has no terminal and runs inside another session's
 #   FIXTURE_FRESH=1                    the state before this hook is younger than the grace period of 0.4 s; without it
 #                                      it is older, however fast the hooks follow each other here
+# With the file $RUNTIME_DIR/fixture-late the next render passes its time limit; each such render removes the file.
 # Files in $RUNTIME_DIR: renders ("background|title" per render), observed (one state per observation), bells.
 
 SESSION="0a1b2c3d-0000-4000-8000-000000000001"
@@ -37,7 +40,7 @@ import os, sys, time
 sys.path.insert(0, os.environ["FIXTURE_REPO"] + "/src/core")
 from portable_metadata import decode_intake
 fields = decode_intake(sys.stdin.buffer.read(), "claude")[0]
-fields.update(TAVS_AGENT_PID="4242", TAVS_AGENT_STARTED="1798390000",
+fields.update(TAVS_HOOK_NESTED=os.environ.get("FIXTURE_NESTED", ""), TAVS_AGENT_PID="4242", TAVS_AGENT_STARTED="1798390000",
               TAVS_DELIVERED_MS=os.environ.get("FIXTURE_MS") or str(int(time.time() * 1000)),
               TAVS_ORGANIZER_CONTEXT="fixture-context", TAVS_ORGANIZER_INTAKE="1")
 sys.stdout.write("".join(k + "\0" + v + "\0" for k, v in fields.items()))' ;;
@@ -48,6 +51,7 @@ sys.stdout.write("".join(k + "\0" + v + "\0" for k, v in fields.items()))' ;;
         while IFS= read -r -d '' value; do fields+=("$value"); done
         [[ "${#fields[@]}" == 23 ]] || exit 1
         [[ -f "$TAVS_RUNTIME_DIR/fixture-stale" ]] && exit 3
+        rm "$TAVS_RUNTIME_DIR/fixture-late" 2>/dev/null && exit 1
         [[ "${fields[22]}" == 1 ]] && printf 'bell\n' >> "$TAVS_RUNTIME_DIR/bells"
         printf '%s|%s\n' "${fields[0]}" "${fields[19]}" >> "$TAVS_RUNTIME_DIR/renders"
         printf 'rendered\n' ;;
@@ -90,7 +94,7 @@ _signal() {
 # The commands hooks.json routes for an event and its matcher value, without the path, one per line
 _routes() {
     jq -r --arg e "$1" '.hooks[$e][]? | [(.matcher // "*"), (.hooks[].command | sub("^.*trigger.sh "; ""))] | @tsv' \
-        "$REPO_ROOT/hooks/hooks.json" | while IFS=$'\t' read -r matcher command; do
+        "${FIXTURE_ROUTES:-$REPO_ROOT/hooks/hooks.json}" | while IFS=$'\t' read -r matcher command; do
         case "$matcher" in
             '*') ;;
             '.+') [[ -n "$2" ]] || continue ;;

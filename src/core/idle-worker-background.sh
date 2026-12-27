@@ -108,12 +108,14 @@ cleanup_stale_timers() {
 # paints, and the timers end as before.
 _tavs_timers_supersede() {
     local result=0
+    _TAVS_SUPERSEDE_RESULT=0
     _tavs_timer_snapshot
     if [[ "${_TAVS_RENDER_PENDING:-0}" == 1 ]]; then
         _tavs_render_flush || result=$?
     else
         _tavs_managed_check_context || result=$?
     fi
+    _TAVS_SUPERSEDE_RESULT="$result"
     case "$result" in
         0) cleanup_stale_timers ;;
         3) return 1 ;;
@@ -351,6 +353,16 @@ _tavs_cache_restore() {
         [[ "$try" == 3 ]] || _tavs_cache_sleep 1
     done
     return 0
+}
+
+# Paints the turn's end $1 with the title $2 again after a render that passed its time limit: neither an API error nor
+# background work fades, so nothing else would before the next prompt.
+_tavs_restore_start() {
+    local pid
+    ( export TAVS_ORGANIZER_SYNTHETIC=1; _tavs_cache_restore "$1" "?" "$2" ) </dev/null >/dev/null 2>&1 &
+    pid=$!
+    disown "$pid" 2>/dev/null || true
+    _tavs_timer_register "$pid"
 }
 
 # The title state of a turn's timer for base $1, into _TAVS_TURN_TITLE: a tool error's flash

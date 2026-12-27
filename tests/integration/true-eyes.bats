@@ -134,3 +134,13 @@ ROWS
     _fire Notification '"notification_type":"idle_prompt"'
     _shows '🟩 🌟' "final at rest"
 }
+
+@test "an API error whose render passes its time limit is painted again: no fade would do it" {
+    _conf mirror
+    _colours
+    _fire UserPromptSubmit
+    : > "$RUNTIME_DIR/fixture-late"
+    _fire StopFailure
+    _until 80 eval '[[ "$(_bg)" == "$QUESTION" ]]' || { cat "$RUNTIME_DIR/renders"; return 1; }
+    _shows '🟩 🟩' error
+}

@@ -313,7 +313,7 @@ case "$STATE" in
             clear_background_image
         fi
 
-        send_bell_if_enabled "$STATE"
+        [[ "${2:-}" == resume ]] || send_bell_if_enabled "$STATE"
 
         # The render first: a stale Stop (a newer hook owns the terminal) ends no timer, starts none
         _tavs_timers_supersede || exit 0
@@ -322,6 +322,7 @@ case "$STATE" in
         # session "at work" that has only shells left
         if [[ "$_tavs_end" != complete ]]; then
             record_state "$_tavs_end"
+            [[ "$_TAVS_SUPERSEDE_RESULT" != 1 ]] || _tavs_restore_start "$_tavs_end" "${_TAVS_RENDER_TITLE:-}"
             if [[ "$_tavs_end" == error ]]; then _tavs_cache_start error "${_TAVS_STATE_TIME_MS:-}"
             else _tavs_background_start "${_TAVS_STATE_TIME_MS:-}"; fi
             exit 0
