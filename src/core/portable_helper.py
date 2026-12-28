@@ -9,6 +9,7 @@ import sys
 import time
 
 from portable_context import capture, decode_context, delivered, encode_context, nested
+from portable_device_writer import HOOK_BUDGET
 from portable_intent import Intents
 from portable_metadata import PROVIDERS, decode_intake, read_input
 from portable_observation import publish_observation
@@ -180,7 +181,7 @@ def run(args, environment=None):
                     raise StaleRecordError("Context producer stale")
             synthetic = True if forced or verb == "--managed-check-context" else _flag(args[7] if verb == "--managed-background" else args[6])
             background = normalized_background(args[6]) if verb == "--managed-background" else "reset"
-            if not synthetic and caller_ancestor(producer["pid"], device) != producer:
+            if not synthetic and caller_ancestor(producer["pid"], device, deadline=time.monotonic_ns() + HOOK_BUDGET) != producer:
                 raise StaleRecordError("Caller generation stale")
             record = {"schema": context["schema"], "tty": tty, "device": device, "producer": producer,
                       "deliveryID": context["deliveryID"], "updatedAt": time.time(), "background": background}
