@@ -35,10 +35,17 @@ the state back after every refusal does the same whenever the overtaking hook is
 back when no newer hook shows a prompt leaves two prompts hidden that one result overtook. Prevention: four tests in
 `tests/integration/open-dialogs.bats`, from "prompts whose colour was refused" on.
 
-Known limits: a prompt whose hook is slower than the person's answer and the whole call is shown and rung after its answer, until
-that agent's next calls are done (not seen in 25 rounds). A parallel hook that starts between a prompt's dialog and its colour can ring the
-same prompt a second time within a second (2 of 25 rounds at a load of 90, older than this repair). Two parallel calls with the same tool and the same input share a mark, so the result of one closes the prompt of the
-other. While a compaction runs, the end of one of several subagents shows the eyes of working subagents on the compaction's colour.
+Known limits, all rare:
+
+- A prompt whose hook is slower than the person's answer and the whole call is shown and rung after its answer, until that agent's
+  next calls are done (not seen in 25 rounds).
+- A parallel hook that starts between a prompt's dialog and its colour can ring the same prompt a second time within a second (2 of
+  25 rounds at a load of 90, older than this repair).
+- The end of one of several subagents that stands still at the wrong moment covers a prompt that was just shown, and the next hook shows
+  and rings it again (not seen in 30 rounds).
+- After a turn's end, a subagent that ends before its own prompt has its colour leaves the window red.
+- Two parallel calls with the same tool and the same input share a mark, so the result of one closes the prompt of the other.
+- While a compaction runs, the end of one of several subagents shows the eyes of working subagents on the compaction's colour.
 
 ## The end of a turn is lost, and the tab stays orange
 
