@@ -789,3 +789,19 @@ both repairs have run for a few days; the review copies in
 1. The person starts the titles chain; at the end of its Phase 4 the lead session reviews, merges and syncs (needs a yes).
 2. Then the worktree `session-board` and the board chain, after it "Attention".
 3. The lead session writes the specs "Breaks and study", "Other agents" and "Public release" in that order.
+
+
+## Lead session of 2026-12-27, 16:28 to 16:59: the titles chain has started
+
+The person asked for automated work, with their input only for sudo commands. So the lead session builds the titles chain itself.
+Pushes are still asked for. The chain's own log has the details:
+`docs/specs/aligned-titles_2026-12-23/PROGRESS.md` on `feat/aligned-titles`, in the worktree `aligned-titles`.
+
+- **State found:** `main` = GitHub, all plugin copies equal `main` (12 now, the account `.claude-oc` is new), 10 of 11 sessions shown right, one
+  busy but shown as resting. The Mac had restarted on 25 December, which started the TAVS app again; it is quit again.
+- **Done:** plan with 8 phases; Phase 1's facts and code (`7989631`); the design of Phase 2.
+- **Found:** a subagent's API error turns the whole session green today and resets its subagent count (repaired by Phase 2). Claude Code
+  covers TAVS's title only in the window in front. Renders time out while they prepare, not while they write.
+- **Open:** the full test run of Phase 1. It was stopped at a memory alert.
+
+**Next:** the "Next steps" of the newest entry in the chain's log. Nothing was merged, synced or pushed.
