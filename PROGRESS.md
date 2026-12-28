@@ -805,3 +805,18 @@ Pushes are still asked for. The chain's own log has the details:
 - **Open:** the full test run of Phase 1. It was stopped at a memory alert.
 
 **Next:** the "Next steps" of the newest entry in the chain's log. Nothing was merged, synced or pushed.
+
+
+## Lead session of 2026-12-28, 08:14 to 09:33: the titles' interim landing is live
+
+Phases 1 to 4 of the aligned titles are merged (`28ff33e`) and synced to all accounts (09:30). Titles look as before.
+
+- **New:** an open question or permission prompt keeps its colour, a subagent's API error no longer ends the turn, a short turn's end is no longer
+  refused under load, and every terminal has a record in `~/.cache/tavs/board/`. `tavs board check` compares the records with Claude Code.
+- **Hooks are faster:** 0.3 to 0.4 s less waiting and about 0.1 s less processor time each, at a load of 40. One `stat` replaces 40.
+- **The board chain can start** (worktree `session-board`, branch `feat/session-board`, from this `main`). For it: the app's intake has to print
+  `TAVS_HOOK_NESTED` and `TAVS_HOOK_SOURCE=task:<id>`, know the events `Interrupt`, `StopFailure` and `PostToolBatch`, and the runner needs a `LANG`
+  (`docs/BUG_REFERENCE.md`, status 139).
+- **"Attention" cannot start yet:** its spec wants the finished titles and the installed board app.
+
+**Next:** Phase 5 of the titles. Nothing was pushed.

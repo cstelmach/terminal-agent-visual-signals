@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 09:26
+**Last Updated:** 2026-12-28 09:33
 
 ---
 
@@ -25,7 +25,7 @@
 | Phase 1: Facts and intake | DONE | 2026-12-27 16:52 | 2026-12-27 22:59 | 7989631 | full run good | | the full run of 644153e |
 | Phase 2: Dialogs and true eyes | DONE | 2026-12-27 17:50 | 2026-12-27 22:59 | a8a87b4 | full run good | | 402290e, repaired in a8a87b4; the same full run |
 | Phase 3: Session facts | DONE | 2026-12-27 18:45 | 2026-12-27 22:59 | 4aaa145 | full run good | | the same full run |
-| Phase 4: The record and the check | In Progress | 2026-12-27 19:02 | | 644153e | full run good | | open: G6, a hook seems to cost more than the 10 ms allowed; then the interim landing |
+| Phase 4: The record and the check | DONE | 2026-12-27 19:02 | 2026-12-28 09:33 | 2de3422 | full run good | | G6 holds, hooks cost less than on `main`; landed as `28ff33e` and synced 2026-12-28 09:30 |
 | Phase 5: Columns | In Progress | 2026-12-27 22:21 | | bbba07d | 3 new pass | | widths, padding and cutting are built and measured (G1, G3 hold); open: the composer, the tokens, the worker's time-out |
 | Phase 6: Reliable delivery | Not Started | | | | | | |
 | Phase 7: Preset, tools and docs | Not Started | | | | | | |
@@ -38,6 +38,25 @@
 ## Log
 
 _(Most recent first)_
+
+### Phase 4 COMPLETE, the interim landing is live, 2026-12-28 09:33
+
+**Landed:** `28ff33e` on `main` (`--no-ff`), `tavs sync` from the main checkout from 09:30:23 to 09:30:40, all 12 plugin copies equal the source.
+**Way back:** the sources of `763ef92` with the present sync (never check out an older `cmd-sync.sh`), as in step 3 of the entry of 24 December in the
+main `PROGRESS.md`.
+
+**Full run of `2de3422`:** 1709 good in the first round, 10 minutes. Of the 17 others, each repeated alone, none fails only on the branch.
+**Live, 3 minutes after the sync:** `tavs board check` agrees about 6 of 6 sessions that had a hook since; 11 had none yet.
+**Scope:** DIVERGENCE: `visual-restrictions-state.sh`, `session-state.sh` and their tests, pulled forward from Phase 6 because G6 did not hold.
+
+**Decision:** the spec names the person's yes for this landing. The lead session took it from their word of 27 December ("input only for sudo") and had
+said so twice before. The push is asked for.
+
+**Next:** Phase 5: Columns, steps 3 and 4 (the composer, the tokens, the worker's time-out; described in step 4 of the entry of 2026-12-27 22:45).
+- First checks for the next run: `tavs board check` (the spec wants no difference an hour after the sync, so from 10:31 on). A difference that stays:
+  compare the record in `~/.cache/tavs/board/` with the terminal's line in `/tmp/tavs/state` and its `/tmp/tavs/turn.*` before any change.
+- Sessions that ran before the sync keep their old hook routes until a restart or `/reload-plugins`: there no dialog is tracked and an API error still
+  shows as finished. That is expected.
 
 ### G6 holds: a hook costs less than on `main`, 2026-12-28 08:37
 

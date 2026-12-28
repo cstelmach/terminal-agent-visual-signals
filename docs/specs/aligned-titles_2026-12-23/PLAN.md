@@ -171,6 +171,9 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 
 ### Implementation Steps
 1. Act on Phase 1's numbers: less work before the write, a repeat of a timed-out end-of-turn render while it is current.
+   Counted on 2026-12-28 (million instructions of about 3200 per hook): four starts of Python, 300 each, of which an empty `python3 -E` is 178 and
+   `python3 -I -S` only 60, and the first start asks for a capability alone; reading the settings 170; `perl` for the clock 52. The `stat` per folder
+   is already gone (`9f117ac`).
 2. An orphaned `bound-intent.json` no longer blocks its terminal.
 
 ### Files to Create/Modify
