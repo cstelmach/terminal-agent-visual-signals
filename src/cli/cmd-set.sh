@@ -47,6 +47,9 @@ _handle_title_preset_set() {
         dashboard)
             cli_success "Set title-preset = dashboard (text faces + info group)"
             ;;
+        board)
+            cli_success "Set title-preset = board (aligned columns, eyes show what a session waits for)"
+            ;;
     esac
     cli_info "Takes effect on next state change."
 }

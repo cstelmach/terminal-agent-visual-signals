@@ -111,6 +111,21 @@ _apply_title_preset() {
             TAVS_TITLE_FORMAT_TOOL_ERROR=""
             TAVS_TITLE_FORMAT_RESET=""
             ;;
+        board)
+            # Aligned titles: each token has its place in the macOS menu font, and the right eye shows what the
+            # session waits for, so that a window list reads and sorts like a board
+            TAVS_FACE_MODE="compact"
+            TAVS_COMPACT_CONTEXT_EYE="waits"
+            TAVS_TITLE_FORMAT='{FACE:67} {CACHE:47} {PROJECT:132} {WORKTREE:13} {NAME:84} {USAGE:51} {AGENTS:17} {SESSION_ID}'
+            TAVS_TITLE_FORMAT_PROCESSING=""
+            TAVS_TITLE_FORMAT_PERMISSION=""
+            TAVS_TITLE_FORMAT_COMPLETE=""
+            TAVS_TITLE_FORMAT_IDLE=""
+            TAVS_TITLE_FORMAT_COMPACTING=""
+            TAVS_TITLE_FORMAT_SUBAGENT=""
+            TAVS_TITLE_FORMAT_TOOL_ERROR=""
+            TAVS_TITLE_FORMAT_RESET=""
+            ;;
         # Empty or unknown: no preset, use explicit format vars
     esac
 }
