@@ -20,11 +20,18 @@ result with the same one closes it. `AskUserQuestion` and `ExitPlanMode` come ba
 Whatever is left closes when the whole message's calls are done, so no result closes a prompt that is not its own.
 Prevention: "a parallel call's result" in `tests/integration/open-dialogs.bats`.
 
-Known limit: when a parallel result starts a moment after the prompt and overtakes its hook (in 10 of 16 tries while the load rose),
-the prompt's colour is refused as outdated, but the state table already says that it is on the screen, so the hooks after it leave
-it alone. The window shows "working" until Claude Code's own notification, about six seconds later, paints and rings it. Found by
-review on 2026-12-28, older than the marks. Writing the state after the render instead is not enough: a parallel result in
-between would then paint and ring the same prompt again.
+Two more ways to hide a prompt, found by review the same day and repaired:
+
+- A parallel result that started a moment after the prompt could overtake its hook (in 10 of 16 tries while the load rose). The
+  prompt's colour was refused as outdated, but the state table already said that it was on the screen, so every later hook left
+  it alone until Claude Code's own notification about six seconds later. A refused prompt now takes that entry back, and the next
+  hook shows it. (The entry is written first on purpose: else a parallel result would paint and ring the same prompt again.)
+- A subagent's end while others ran painted "subagents working" as the title over an open prompt, in sessions that started before
+  the `PostToolBatch` route and so track no dialog.
+
+Known limits: when no hook follows a refused prompt, the notification still shows it, about six seconds late. Two parallel calls with
+the same tool and the same input share a mark, so the result of one closes the prompt of the other. While a compaction runs, the
+end of one of several subagents shows the eyes of working subagents on the compaction's colour.
 
 ## The end of a turn is lost, and the tab stays orange
 
@@ -63,7 +70,8 @@ prevent it: `defaults write com.mitchellh.ghostty NSAppSleepDisabled -bool YES`,
 TAVS used to give up a lost colour after a minute and a half. A question that opened during the standstill kept the title from
 before it, also after the app ran again. Now TAVS waits for the terminal (see the repeat above), and a finished turn's fade begins
 when its colour has arrived. After the first minute and a half the board's record follows a new checkpoint also while it waits. The
-prompt cache's clock of a resting session goes on afterwards as well; it used to end after 20 lost colours, about five minutes. Known limit: when
+prompt cache's clock of a resting session goes on afterwards as well, and after a pause or a lock; it used to end after 20 colours that
+did not arrive, about five minutes, and a turn that ended meanwhile kept its "working" title. Known limit: when
 the idle notification comes during the standstill, about a minute after the turn's end, the terminal turns purple at once, without the green and its bell.
 
 ## A failed tool's colour stays, or a lost colour never comes back
@@ -88,9 +96,7 @@ A second review the same day found more of this kind, repaired as well:
 
 Known limits: a state that is switched off (`ENABLE_SUBAGENT="false"`, `ENABLE_IDLE="false"`) still counts and paints nothing; when
 the write arrives but its answer passes the time limit, a bell can ring twice; a failed tool's colour is taken back for about ten
-seconds only, so a terminal that is blocked for longer keeps an older colour until the next hook. A turn that ends during a pause
-or a lock of more than about five minutes keeps its "working" title until the next hook, because the clock of the prompt cache
-ends after 20 refused colours. When a `Stop` hook sends the turn on and its first step is a foreground subagent, the eye mode
+seconds only, so a terminal that is blocked for longer keeps an older colour until the next hook. When a `Stop` hook sends the turn on and its first step is a foreground subagent, the eye mode
 "waits" shows the turn as finished until the main agent's first result. A background subagent's result that overtakes the end of
 the turn leaves "working" instead of ⏳. Prevention: the last tests of `tests/integration/render-delivery.bats`.
 
