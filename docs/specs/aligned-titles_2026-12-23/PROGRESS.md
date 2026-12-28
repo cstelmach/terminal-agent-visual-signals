@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 18:42
+**Last Updated:** 2026-12-28 19:36
 
 ---
 
@@ -29,7 +29,7 @@
 | Phase 5: Columns | DONE | 2026-12-27 22:21 | 2026-12-28 12:28 | f94efa3 | full run good | | G1, G3, G4 and G6 hold with the 721 real names; reviewed, findings repaired |
 | Phase 6: Reliable delivery | DONE | 2026-12-28 12:51 | 2026-12-28 17:15 | 88d22d6 | full run good | | reviewed (go live), findings repaired; `295b4a0` is live, the rest goes live with Phase 8 |
 | Phase 7: Preset, tools and docs | DONE | 2026-12-28 15:59 | 2026-12-28 17:15 | 073927e | full run good | | all four steps; the same full run of `88d22d6` |
-| Phase 8: Landing | In Progress | 2026-12-28 17:01 | | bd4cc1d | full run good | | live since 18:31; open: the check after an hour, the person's look |
+| Phase 8: Landing | DONE | 2026-12-28 17:01 | 2026-12-28 19:36 | bd4cc1d | full run good | | live since 18:31, 13 of 13 sessions agree after an hour; the person's own layout since 19:28 |
 | Phase 9: The overtaken prompt | Not Started | | | | | | the person's yes covers repair, landing and sync |
 
 **Status values:** Not Started, In Progress, DONE, Blocked
@@ -88,6 +88,8 @@ plugin folder and of the live settings: after each sync every code file equals i
 | Time | Aligned titles | Project apart (limit 1 pt) | Usage (5) | Id (5.5) | `tavs board check` |
 |---|---|---|---|---|---|
 | 18:37 | 4 | 0.46 | 0.59 | 0.19 | 17 of 18 agree, the other one "perhaps a background command" |
+| 19:33 | 2 | 0.20 | 0.35 | 0.08 | 13 of 13 agree |
+| 19:35, the person's own layout (`live_own.py`) | 4 | 0.31 | - | - | |
 
 A session takes the new layout with its next hook; a resting one keeps the old one until then. Ghostty's bell still stands in front of 8 titles until its config is reloaded.
 
@@ -96,9 +98,10 @@ prompt itself, so it rang twice (10 of 25 rounds). The reviewer's trial (`/Volum
 test in finding 4 of that report) removed both faults in the same rounds. It needs its own review and full run.
 
 **Next steps**
-1. The check after an hour (19:33): `tavs board check` and `live_columns.py`. No difference, and the columns within the limits.
-2. The person reloads Ghostty's config (Cmd+Shift+,), looks at the Window menu, and restarts or runs `/reload-plugins` in sessions from before 09:30 (10 of 13 with a record).
-3. Then the board chain: SPEC `docs/specs/session-board_2026-12-23/`, in its own worktree.
+1. Phase 9 (PLAN): the overtaken prompt, in a round of its own. Its landing and sync are approved.
+2. The person reloads Ghostty's config (Cmd+Shift+,): at 19:35 its bell still stood in front of 7 titles, more than at 18:53. Sessions from before 09:30 need a restart or
+   `/reload-plugins` for the new hook routes.
+3. Then the board chain: its worktree `session-board` with the branch `feat/session-board` is there, at `bd4cc1d`. Merge `main` into it after Phase 9.
 4. Later, not part of this spec: `fix2.patch` for the overtaken prompt; the other minor findings of the two final reviews; 41 idea files in `docs/ideas/`.
 
 **To clean up later** (nothing deleted): the scratch folder's `phase8/` and `review-final-claude/`, `review-repairs-4e8d6ad/`; about 600 `tavs-isolated.*` folders in the
