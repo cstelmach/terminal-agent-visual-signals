@@ -206,6 +206,21 @@ ROWS
     _leaves SubagentStop '"agent_type":"Explore","agent_id":"a1"'
 }
 
+@test "the cache clock of a resting session goes on after a pause or a lock" {
+    _conf waits 'sleep() { command sleep 0.02; }' 'TAVS_CACHE_TICK=1'
+    harness_terminal
+    export FIXTURE_PID="$TERMINAL_PID"
+    _signal 700
+    _fire SessionStart '"source":"startup"'
+    [[ "$(_title)" == *🪫12m* ]]
+    # The helper refuses every render then, which is no loss (its code 4)
+    echo 4 > "$RUNTIME_DIR/fixture-refused"
+    _signal 400
+    _until 300 eval '(( $(wc -l < "$RUNTIME_DIR/fixture-refused") > 24 ))'
+    rm "$RUNTIME_DIR/fixture-refused"
+    _until 100 eval '[[ "$(_title)" == *🪫7m* ]]'
+}
+
 @test "the cache clock of a resting session goes on after a terminal took nothing for long, but not for a session that is gone" {
     _conf waits 'sleep() { command sleep 0.02; }' 'TAVS_CACHE_TICK=1'
     harness_terminal
