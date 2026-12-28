@@ -72,12 +72,13 @@ _check_readers() {
     cp "$file" "$BATS_TEST_TMPDIR/before"
     cat > "$BATS_TEST_TMPDIR/foreign-stat.sh" <<'SH'
 stat() {
-    local option="$1" format="$2" place
+    # The real answer in the format asked for, with another owner for one place
+    local option="$1" format="$2" place line
     shift 2
     for place in "$@"; do
-        if [[ "$place" == "$FOREIGN_OBJECT" ]]; then printf '%s:700:44\n' "$((EUID+1))"
-        else command stat "$option" "$format" "$place" || return 1
-        fi
+        line=$(command stat "$option" "$format" "$place") || return 1
+        [[ "$place" != "$FOREIGN_OBJECT" || "$format" != %u:* ]] || line="$((EUID+1)):${line#*:}"
+        printf '%s\n' "$line"
     done
 }
 SH

@@ -34,7 +34,8 @@ _tavs_visual_restrictions_trusted() {
             *) return 1 ;;
         esac
     done
-    return 0
+    # A line for each path and none left over
+    [[ -z "$metadata" ]]
 }
 
 # Match native directory trust, and use the checked physical spelling after system aliases. The file itself is checked with

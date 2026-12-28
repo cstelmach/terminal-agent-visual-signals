@@ -102,6 +102,8 @@ _tavs_session_table_private_paths() {
         # A trusted sticky ancestor protects the next owned directory, as /tmp does.
         (( (8#$mode & 8#22) == 0 || (own < 0 && (8#$mode & 8#1000) != 0) )) || return 1
     done
+    # A line for each path and none left over
+    [[ -z "$metadata" ]]
 }
 
 # Locks the file open as descriptor 9, for as long as the calling subshell keeps it open; gives up after a second.

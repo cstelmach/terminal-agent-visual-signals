@@ -8,7 +8,7 @@ Version: 2.08
 Before a hook reads the pause and lock files or changes the state table, it checks that nobody else
 can write to the folders above them. Each folder cost a `stat` of its own, with a subshell around it:
 in the tests' folders 40 to 60 of the 80 to 100 programs that one hook started. One `stat` now looks
-at all of them, at the file itself and at its size. The checks and their results are the same.
+at all of them, at the file itself and at its size, and accepts and refuses the same as before.
 Prevention: two tests count the `stat` starts, whatever the depth of the folders.
 
 ## Tests fail at random with status 139 under Homebrew's bash

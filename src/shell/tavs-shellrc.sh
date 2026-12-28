@@ -21,7 +21,7 @@
 
 [[ -n "${ZSH_VERSION:-}" ]] && zmodload zsh/datetime 2>/dev/null
 
-# The installed shellrc is standalone; keep these readers identical to the core module.
+# The installed shellrc is standalone: these readers decide as the core module does, which looks at all folders at once.
 _tavs_visual_restrictions_trusted() {
     local metadata owner mode kind="${2:-leaf}"
     case "$OSTYPE" in

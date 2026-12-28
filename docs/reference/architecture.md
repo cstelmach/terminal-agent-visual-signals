@@ -206,8 +206,8 @@ Explicit resumption writes `SUSPENDED="false"`; it does not delete saved schedul
 The shell and Swift stores classify absent state as active, valid true as suspended, and an
 existing malformed/unreadable/special marker as unavailable. Unavailable state disables
 restrictions visibly. Readers accept only the canonical schema, bound input and never source
-the marker. The standalone installed shellrc keeps marker checks self-contained and embeds the
-identical trust helpers/reader/predicate. Shared fixtures pin Bash, zsh and Swift agreement.
+the marker. The standalone installed shellrc keeps marker checks self-contained: its own trust
+helpers, reader and predicate decide as the core's do, which look at all folders at once. Shared fixtures pin Bash, zsh and Swift agreement.
 
 Shell checks validate ownership/write bits along the directory chain before reading, creating or
 replacing markers. Only the verified macOS system aliases are resolved; I/O uses the checked
