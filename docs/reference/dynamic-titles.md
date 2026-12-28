@@ -38,7 +38,8 @@ Format: `{FACE:67} {CACHE:47} {PROJECT:132} {WORKTREE:13} {NAME:84} {USAGE:51} {
 (see [Columns](#columns)). `{CACHE}` and `{USAGE}` need claude-statusband's signal file and stay empty without it.
 
 Use it with `./tavs set title-mode full`: in the default mode `skip-processing` a working session shows Claude Code's own title,
-which has no columns. In Ghostty, take `title` out of `bell-features`: its 🔔 in front of a title would move the whole row.
+which has no columns. In Ghostty, set `no-title` in `bell-features` (leaving `title` out is
+not enough, it is on by default): its 🔔 in front of a title would move the whole row.
 `./tavs status` shows three example rows, and `./tavs set title-preset none` brings your own format back.
 
 ### Dashboard Preset

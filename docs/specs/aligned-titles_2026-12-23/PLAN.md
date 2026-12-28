@@ -216,7 +216,8 @@ The repairs of Phase 6 after `295b4a0` go live here too: no third interim landin
 
 ### Implementation Steps
 1. `claude-reviewer` and `codex-reviewer`, findings checked before any fix. 2. Note the synced commit, merge `--no-ff`,
-   `tavs sync`. 3. Back up `user.conf`, set the preset. 4. Ghostty's bell line, the person reloads. 5. Live check.
+   `tavs sync`. 3. Back up `user.conf`, set the preset. 4. Ghostty's bell line: `no-title` instead of `title`,
+   because an omitted feature keeps its default, which is on (checked with Ghostty 1.4.1; SPEC step 4 says "take out"). The person reloads. 5. Live check.
 
 ### Files to Create/Modify
 - none in the repository besides PROGRESS.md
