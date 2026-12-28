@@ -1,7 +1,15 @@
 # Bug Reference
 
 Last Updated: 2026-12-28 (Europe/Vienna)
-Version: 2.11
+Version: 2.12
+
+## `tavs set` deletes the last setting of a file without a final newline
+
+`tavs set` writes `user.conf` again line by line, and Bash's `read` reports the end of the file for a last line without a
+newline: that line was left out, without a word. `tavs migrate` lost it the same way (the old file stays as `user.conf.v2.bak`).
+Both loops now take such a line too. Found on 2026-12-28 by trying the switch to the preset `board`, and back, on a copy of real
+settings. Prevention: the config in "TestTitlePresetBoard" and "test_migrate_keeps_a_last_setting_without_a_newline"
+(`tests/test_config.py`) ends without a newline.
 
 ## A permission prompt is hidden by the results of parallel calls
 

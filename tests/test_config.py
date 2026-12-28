@@ -249,7 +249,7 @@ class TestTitlePresetBoard:
         config = tmp_path / ".tavs" / "user.conf"
         config.parent.mkdir()
         config.write_text('TAVS_TITLE_PRESET="none"\nTAVS_FACE_MODE="compact"\nTAVS_COMPACT_CONTEXT_EYE="mirror"\n'
-                          'TAVS_TITLE_FORMAT="{FACE} {BASE}"\nTAVS_TITLE_FORMAT_IDLE="{BASE}"\n')
+                          'TAVS_TITLE_FORMAT="{FACE} {BASE}"\nTAVS_TITLE_FORMAT_IDLE="{BASE}"')  # an editor may leave out the last newline
         env = {**clean_env, "HOME": str(tmp_path)}
 
         def run(command):
@@ -266,3 +266,12 @@ class TestTitlePresetBoard:
         run("./tavs set title-preset none")
         assert run(self.SHOW) == own
         assert "Example" not in run("./tavs status")
+
+
+def test_migrate_keeps_a_last_setting_without_a_newline(clean_env, tmp_path):
+    config = tmp_path / ".tavs" / "user.conf"
+    config.parent.mkdir()
+    config.write_text('ENABLE_IDLE="false"\nTAVS_PAUSE_FG_DARK="#123456"')
+    result = run_bash("./tavs migrate", env={**clean_env, "HOME": str(tmp_path)}, cwd=PROJECT_ROOT, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert 'TAVS_PAUSE_FG_DARK="#123456"' in config.read_text()
