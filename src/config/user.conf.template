@@ -156,7 +156,7 @@
 #   {PROJECT}      The repository's folder (web-shop), also from inside a linked worktree
 #   {WORKTREE}     ⎇ in a linked worktree
 #   {NAME}         The worktree's folder, else the session's own name (phase 4b)
-#   {USAGE}        Context as food icon and thousands of tokens (🍫381k); needs the signal file too
+#   {USAGE}        Context as food icon and thousands of tokens (🍫381k); from the signal file, the bridge or the transcript
 #   {BASE}         Base title (your tab name or fallback)
 #   {TOKEN:N}      Any token in a column of N points of the macOS menu font, e.g. {PROJECT:132}
 # TAVS_TITLE_FORMAT="{FACE} {STATUS_ICON} {AGENTS} {SESSION_ICON} {BASE}"

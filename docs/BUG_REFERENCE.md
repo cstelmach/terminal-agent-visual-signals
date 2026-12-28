@@ -17,8 +17,14 @@ A subagent started six `Read` at once and one of them needed a permission. TAVS 
 result of the next `Read` closed the prompt: the window showed "working" for 20 minutes while the session waited. A prompt and
 its result carry the same input (measured with Claude Code 2.1.358), so each dialog now keeps a checksum of it, and only the
 result with the same one closes it. `AskUserQuestion` and `ExitPlanMode` come back with another input and are compared by name.
-Whatever is left closes when the whole message's calls are done, so a prompt is at worst shown too long, never hidden.
+Whatever is left closes when the whole message's calls are done, so no result closes a prompt that is not its own.
 Prevention: "a parallel call's result" in `tests/integration/open-dialogs.bats`.
+
+Known limit: when a parallel result starts a moment after the prompt and overtakes its hook (in 10 of 16 tries while the load rose),
+the prompt's colour is refused as outdated, but the state table already says that it is on the screen, so the hooks after it leave
+it alone. The window shows "working" until Claude Code's own notification, about six seconds later, paints and rings it. Found by
+review on 2026-12-28, older than the marks. Writing the state after the render instead is not enough: a parallel result in
+between would then paint and ring the same prompt again.
 
 ## The end of a turn is lost, and the tab stays orange
 
@@ -82,8 +88,11 @@ A second review the same day found more of this kind, repaired as well:
 
 Known limits: a state that is switched off (`ENABLE_SUBAGENT="false"`, `ENABLE_IDLE="false"`) still counts and paints nothing; when
 the write arrives but its answer passes the time limit, a bell can ring twice; a failed tool's colour is taken back for about ten
-seconds only, so a terminal that is blocked for longer keeps an older colour until the next hook. Prevention: the last tests of
-`tests/integration/render-delivery.bats`.
+seconds only, so a terminal that is blocked for longer keeps an older colour until the next hook. A turn that ends during a pause
+or a lock of more than about five minutes keeps its "working" title until the next hook, because the clock of the prompt cache
+ends after 20 refused colours. When a `Stop` hook sends the turn on and its first step is a foreground subagent, the eye mode
+"waits" shows the turn as finished until the main agent's first result. A background subagent's result that overtakes the end of
+the turn leaves "working" instead of ⏳. Prevention: the last tests of `tests/integration/render-delivery.bats`.
 
 ## A terminal is never painted again ("Unbound visual intent")
 

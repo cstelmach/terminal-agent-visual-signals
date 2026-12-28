@@ -35,7 +35,8 @@ preset that list reads like a table: sessions that need you stand on top, and ea
 ```
 
 Format: `{FACE:67} {CACHE:47} {PROJECT:132} {WORKTREE:13} {NAME:84} {USAGE:51} {AGENTS:17} {SESSION_ID}`
-(see [Columns](#columns)). `{CACHE}` and `{USAGE}` need claude-statusband's signal file and stay empty without it.
+(see [Columns](#columns)). `{CACHE}` needs claude-statusband's signal file
+and stays empty without it; `{USAGE}` then takes the StatusLine bridge's data or an estimate from the transcript.
 
 Use it with `./tavs set title-mode full`: in the default mode `skip-processing` a working session shows Claude Code's own title,
 which has no columns. In Ghostty, set `no-title` in `bell-features` (leaving `title` out is
