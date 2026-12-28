@@ -48,7 +48,9 @@ prevent it: `defaults write com.mitchellh.ghostty NSAppSleepDisabled -bool YES`,
 
 TAVS used to give up a lost colour after a minute and a half. A question that opened during the standstill kept the title from
 before it, also after the app ran again. Now TAVS waits for the terminal (see the repeat above), and a finished turn's fade begins
-when its colour has arrived. After the first minute and a half the board's record follows a new checkpoint also while it waits.
+when its colour has arrived. After the first minute and a half the board's record follows a new checkpoint also while it waits. The
+prompt cache's clock of a resting session goes on afterwards as well; it used to end after 20 lost colours, about five minutes. Known limit: when
+the idle notification comes during the standstill, about a minute after the turn's end, the terminal turns purple at once, without the green and its bell.
 
 ## A failed tool's colour stays, or a lost colour never comes back
 
@@ -66,7 +68,8 @@ A second review the same day found more of this kind, repaired as well:
 - A subagent that ended with its permission prompt still open left the terminal red when the state table was busy.
 - Several subagents that ended during a compaction changed its colour to theirs (the last one still does).
 - Subagents that ended up to half a second after the turn showed "working" over the finished turn, also without any load. One
-  that ends within about 0.03 s still can: it asks before the turn's end is written down.
+  that ends within about 0.03 s still can: it asks before the turn's end is written down. When the turn's last tool reported
+  late, any later one still can too, except in the eye mode "waits".
 - A subagent that started within the grace period was not counted, so the first end of another one looked like the last.
 
 Known limits: a state that is switched off (`ENABLE_SUBAGENT="false"`, `ENABLE_IDLE="false"`) still counts and paints nothing; when

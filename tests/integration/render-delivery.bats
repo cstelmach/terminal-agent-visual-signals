@@ -242,9 +242,11 @@ _terminal() {
         _tavs_render_flush() { echo "at $(( SECONDS - 1200 )) stage $current_stage"; }
         _tavs_managed_forced_reset() { echo "safety limit"; }
         _tavs_cache_phase() { echo "clock over $2"; }
-        SECONDS=0; unified_timer_worker "$2"' _ "$REPO_ROOT" "$ROOT/driver.py"
+        SECONDS=0; unified_timer_worker "$2"; echo "after the idle notification:"; SECONDS=0; unified_timer_worker "$2" idle' \
+        _ "$REPO_ROOT" "$ROOT/driver.py"
     echo "$output"
-    [[ "$output" == *"stage 0"*"stage 1"*"stage 6"*"clock over reset" && "$output" != *safety* ]]
+    [[ "${output%%after*}" == *"stage 0"*"stage 1"*"stage 6"*"clock over reset"* && "$output" != *safety* ]]
+    [[ "${output#*after}" == *"stage 1"*"stage 6"*"clock over reset" && "${output#*after}" != *"stage 0"* ]]
 }
 
 @test "a hook that the grace period refuses leaves the lost colour of the hook before it to that one's repeat" {
