@@ -210,7 +210,13 @@ unified_timer_worker() {
         if [[ $elapsed -ge $max_runtime ]]; then
             [[ "$IDLE_DEBUG" == "1" ]] && echo "[$(date)] Max runtime reached" >> "$IDLE_DEBUG_LOG"
 
-            _tavs_managed_forced_reset "$SHORT_CWD" || true
+            # Among aligned titles the bare path would be the one row without columns
+            local rest_title="$SHORT_CWD"
+            if [[ "$ENABLE_TITLE_PREFIX" == "true" ]] && type compose_title &>/dev/null && tavs_title_has_columns reset; then
+                _TAVS_CONTEXT_LOADED=""
+                rest_title=$(compose_title reset "$SHORT_CWD")
+            fi
+            _tavs_managed_forced_reset "$rest_title" || true
             return 0
         fi
 

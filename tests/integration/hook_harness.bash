@@ -55,7 +55,7 @@ sys.stdout.write("".join(k + "\0" + v + "\0" for k, v in fields.items()))' ;;
         [[ "${fields[22]}" == 1 ]] && printf 'bell\n' >> "$TAVS_RUNTIME_DIR/bells"
         printf '%s|%s\n' "${fields[0]}" "${fields[19]}" >> "$TAVS_RUNTIME_DIR/renders"
         printf 'rendered\n' ;;
-    --managed-forced-reset) printf 'forced-reset|\n' >> "$TAVS_RUNTIME_DIR/renders" ;;
+    --managed-forced-reset) printf 'forced-reset|%s\n' "$6" >> "$TAVS_RUNTIME_DIR/renders" ;;
     *) exit 1 ;;
 esac
 HELPER
