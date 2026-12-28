@@ -27,9 +27,9 @@
 | Phase 3: Session facts | DONE | 2026-12-27 18:45 | 2026-12-27 22:59 | 4aaa145 | full run good | | the same full run |
 | Phase 4: The record and the check | DONE | 2026-12-27 19:02 | 2026-12-28 09:33 | 2de3422 | full run good | | G6 holds, hooks cost less than on `main`; landed as `28ff33e` and synced 2026-12-28 09:30 |
 | Phase 5: Columns | DONE | 2026-12-27 22:21 | 2026-12-28 12:28 | f94efa3 | full run good | | G1, G3, G4 and G6 hold with the 721 real names; reviewed, findings repaired |
-| Phase 6: Reliable delivery | In Progress | 2026-12-28 12:51 | | 88d22d6 | 22 new pass | | built, reviewed (go live), findings repaired; `295b4a0` is live; open: the full run of `88d22d6` |
-| Phase 7: Preset, tools and docs | In Progress | 2026-12-28 15:59 | | 073927e | own tests pass | | all four steps built; open: the same full run |
-| Phase 8: Landing | Not Started | | | | | | |
+| Phase 6: Reliable delivery | DONE | 2026-12-28 12:51 | 2026-12-28 17:15 | 88d22d6 | full run good | | reviewed (go live), findings repaired; `295b4a0` is live, the rest goes live with Phase 8 |
+| Phase 7: Preset, tools and docs | DONE | 2026-12-28 15:59 | 2026-12-28 17:15 | 073927e | full run good | | all four steps; the same full run of `88d22d6` |
+| Phase 8: Landing | In Progress | 2026-12-28 17:01 | | | | | two final reviews under way |
 
 **Status values:** Not Started, In Progress, DONE, Blocked
 
