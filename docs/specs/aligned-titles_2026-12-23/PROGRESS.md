@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 15:56
+**Last Updated:** 2026-12-28 16:07
 
 ---
 
@@ -14,7 +14,7 @@
 | Field | Value |
 |-------|-------|
 | Agent Model | claude-opus-5-6 |
-| Lead session | 5953f26a (2026-12-28 14:17); before it 6ddcca3b, f702f308, a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
+| Lead session | a7b63d7b (2026-12-28 15:58); before it 5953f26a, 6ddcca3b, f702f308, a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
 
 ---
 
@@ -38,6 +38,25 @@
 ## Log
 
 _(Most recent first)_
+
+### The trial for the parallel calls, 2026-12-28 16:07: the input is the same, with two exceptions
+
+Phase 7, step 4, before any code. Claude Code 2.1.358, scratch sessions with a logging hook only
+(`/Volumes/external/agent-data/scratch/tavs/aligned-titles/phase7/probe/`: `case.sh <name> <key> <prompts> <text>`, `events-<name>.jsonl`). While the
+full run of `483ad76` and its review were still open.
+
+| Tool | `PermissionRequest` against `PostToolUse` or `PostToolUseFailure` |
+|---|---|
+| `Read`, `Write`, `Edit`, `Bash` (also a failing one), `WebFetch` | the same input, also for a relative path (both carry the absolute one) |
+| `Read` in a subagent, one of four at once | the same input, both with the subagent's `agent_id` |
+| `AskUserQuestion` | differs: the result has `answers` as well |
+| `ExitPlanMode` | differs: the result's input is empty |
+
+- **The fault was seen again:** of four `Read` at once, the third asked at 5.17 s and the fourth's result came at 5.49 s. By tool name alone that closes the prompt.
+- **`PostToolBatch` carries the input as the model wrote it** (a relative path, no filled-in defaults). Never compare its inputs; it closes the agent's dialogs
+  whatever they are, 0.1 to 0.6 s after the last result.
+- **So:** a short checksum of the input with sorted keys in the intake, empty for `AskUserQuestion` and `ExitPlanMode`; an empty one on either side
+  compares the tool's name only, as today. `zlib.crc32` is enough: two equal ones only bring today's behaviour back.
 
 ### The person's answers, 2026-12-28 15:56
 
