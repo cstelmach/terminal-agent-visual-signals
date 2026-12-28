@@ -214,6 +214,21 @@ _terminal() {
     [[ "$output" =~ \ 11\;#[0-9A-F]+\ 🔴\ bell$ && "$output" != *🟢* ]]
 }
 
+@test "a lost render waits for a terminal that takes nothing for an hour, but not for a session that is gone" {
+    # The clock is counted, not waited for: macOS can let a terminal app in the background stand still for long
+    run /bin/bash -c 'source "$1/src/core/organizer-state.sh"
+        TTY_DEVICE="$2" _TAVS_HELPER_BACKEND=portable
+        sleep() { slept=$(( slept + $1 )); }
+        _tavs_hook_overtaken() { return 1; }
+        _tavs_render_flush() { tries=$(( tries + 1 )); (( slept >= 3600 )) || return 1; _TAVS_RENDER_LOST=0; }
+        slept=0 tries=0 _TAVS_RENDER_LOST=1 TAVS_AGENT_PID=$$; _tavs_render_repeat
+        echo "open: $? lost=$_TAVS_RENDER_LOST waited=$(( slept >= 3600 )) seldom=$(( tries < 200 ))"
+        /usr/bin/true & wait; slept=0 tries=0 _TAVS_RENDER_LOST=1 TAVS_AGENT_PID=$!; _tavs_render_repeat
+        echo "gone: $? soon=$(( slept < 300 ))"' _ "$REPO_ROOT" "$ROOT/driver.py"
+    echo "$output"
+    [[ "$output" == *"open: 0 lost=0 waited=1 seldom=1"*"gone: 3 soon=1" ]]
+}
+
 @test "a hook that the grace period refuses leaves the lost colour of the hook before it to that one's repeat" {
     _terminal refused 🟠
     [[ "$output" =~ \ 🔴\ bell\ 11\;#473D2F\ 🟠$ ]]

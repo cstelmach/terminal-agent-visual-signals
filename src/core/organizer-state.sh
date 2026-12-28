@@ -247,17 +247,22 @@ _tavs_render_flush() {
 }
 
 # Paints the hook's own render again when it was lost (it passed its time limit, or another writer kept the lock), until it
-# is delivered or a newer hook owns the terminal; gives up after 20 tries in about a minute and a half. Only for the
-# background process that goes on for the hook, before it paints anything of its own: so one process paints, never two.
-# Returns 3 when a newer hook owns the terminal.
+# is delivered, a newer hook owns the terminal, or the session or its terminal is gone. After a minute and a half it tries
+# every 30 seconds, for about four hours: macOS lets a terminal app in the background stand still on a busy Mac, and then no
+# terminal takes anything. Only for the background process that goes on for the hook, before it paints anything of its own:
+# so one process paints, never two. Returns 3 when nothing is left to paint for.
 _tavs_render_repeat() {
     local try result synthetic=1
     # The hook's own render still has its bell to ring, which no other background render may
     [[ "$_TAVS_HELPER_BACKEND" != portable || "${_TAVS_RENDER_BELL:-0}" != 1 ]] || synthetic=repeat
-    for (( try = 1; try <= 20; try++ )); do
+    for (( try = 1; try <= 500; try++ )); do
         [[ "${_TAVS_RENDER_LOST:-0}" == 1 ]] || return 0
-        sleep "$(( try < 5 ? try : 5 ))"
+        sleep "$(( try < 5 ? try : try <= 20 ? 5 : 30 ))"
         ! _tavs_hook_overtaken || return 3
+        if (( try > 20 )); then
+            [[ -w "$TTY_DEVICE" ]] || return 3
+            [[ -z "${TAVS_AGENT_PID:-}" ]] || kill -0 "$TAVS_AGENT_PID" 2>/dev/null || return 3
+        fi
         result=0 _TAVS_RENDER_PENDING=1
         _tavs_render_flush "$synthetic" || result=$?
         [[ "$result" != 3 ]] || return 3

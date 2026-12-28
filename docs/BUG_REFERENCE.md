@@ -17,8 +17,8 @@ repairs:
   somebody waits for (a shell's start, recovery). Whether a hook is still the newest is decided right before the write, so a
   longer preparation paints nothing outdated.
 - **No repeat.** Only an ordinary turn's end (after 15 s) and an API error came back. Now the background process that goes on for
-  a hook first repeats its lost render, up to 20 times in about a minute and a half, until it is delivered or a newer hook owns
-  the terminal. A tool error's flash is not repeated, because it would cover the state painted after it, and neither is what
+  a hook first repeats its lost render, for a minute and a half every few seconds and then every 30, until it is delivered or a
+  newer hook owns the terminal. A tool error's flash is not repeated, because it would cover the state painted after it, and neither is what
   a lock or a pause refused. Every hook first leaves its start time in `/tmp/tavs/hooks.<tty>`, without a lock: so an older
   hook's repeat ends even when the newer hook's own messages were lost too (found by review before it was live).
 - **Order.** Hooks were ordered by when the helper read their input. Of hooks that start together, a tool's result could so count
@@ -26,8 +26,19 @@ repairs:
 - **Claude Code's own limit.** It ends a hook after the `timeout` in `hooks.json`. 5 s was too short under load; it is 20 s now.
   Running sessions keep the old limit until a restart or `/reload-plugins`.
 
-Known limits: a hook that could not paint for a minute and a half gives up. After `/exit` a terminal can keep its last colour when
+Known limits: after `/exit` a terminal can keep its last colour when
 `claude` is gone before its last hook paints. Prevention: `tests/integration/render-delivery.bats`, on a terminal of its own.
+
+## All windows of the terminal app stand still on a busy Mac
+
+Seen on 2026-12-28 at a load of 150, and not a fault of TAVS: macOS gives an app that is not in front its lowest priority (App Nap),
+and other work then left Ghostty no processor time for more than 15 minutes. Every terminal takes 1024 more bytes, then no write
+succeeds, neither TAVS's nor the agent's; the sessions themselves go on. How to tell: `ps -M <pid of Ghostty>` shows `4T` as the
+priority of its threads and a processor time that does not move. It ends when the app comes to the front or the load falls. To
+prevent it: `defaults write com.mitchellh.ghostty NSAppSleepDisabled -bool YES`, effective from the app's next start.
+
+TAVS used to give up a lost colour after a minute and a half, so a question that opened meanwhile could have kept the old colour
+afterwards. Now it waits for the terminal (see the repeat above).
 
 ## A failed tool's colour stays, or a lost colour never comes back
 
