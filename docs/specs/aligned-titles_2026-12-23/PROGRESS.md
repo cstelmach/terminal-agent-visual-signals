@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 16:07
+**Last Updated:** 2026-12-28 16:55
 
 ---
 
@@ -27,8 +27,8 @@
 | Phase 3: Session facts | DONE | 2026-12-27 18:45 | 2026-12-27 22:59 | 4aaa145 | full run good | | the same full run |
 | Phase 4: The record and the check | DONE | 2026-12-27 19:02 | 2026-12-28 09:33 | 2de3422 | full run good | | G6 holds, hooks cost less than on `main`; landed as `28ff33e` and synced 2026-12-28 09:30 |
 | Phase 5: Columns | DONE | 2026-12-27 22:21 | 2026-12-28 12:28 | f94efa3 | full run good | | G1, G3, G4 and G6 hold with the 721 real names; reviewed, findings repaired |
-| Phase 6: Reliable delivery | In Progress | 2026-12-28 12:51 | | 483ad76 | 20 new pass | | `295b4a0` landed as `fbede67`, synced 15:01; open: full run and a short review of `483ad76`, then its sync |
-| Phase 7: Preset, tools and docs | Not Started | | | | | | |
+| Phase 6: Reliable delivery | In Progress | 2026-12-28 12:51 | | 88d22d6 | 22 new pass | | built, reviewed (go live), findings repaired; `295b4a0` is live; open: the full run of `88d22d6` |
+| Phase 7: Preset, tools and docs | In Progress | 2026-12-28 15:59 | | 073927e | own tests pass | | all four steps built; open: the same full run |
 | Phase 8: Landing | Not Started | | | | | | |
 
 **Status values:** Not Started, In Progress, DONE, Blocked
@@ -38,6 +38,55 @@
 ## Log
 
 _(Most recent first)_
+
+### Handoff, 2026-12-28 16:55: Phases 6 and 7 are built, one full run decides about both
+
+**The prompt again named the spec "Attention".** Its start condition does not hold (the installed app is the build of 3 October, without a board), so the work
+went on here.
+
+**Read first:** this entry; `git log --oneline fbede67..HEAD`; the review of `483ad76`
+(`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-fade-483ad76_claude_1600.md`: go live, 0 critical, 3 important and older); PLAN Phase 8.
+
+**Built in this session**
+- **Phase 7, step 4** (`cf3ba33`): parallel calls are told apart. The trial is the entry below. The intake gives each call a checksum (`TAVS_HOOK_CALL`), the
+  dialog in `turn.<tty>` keeps it as a fifth part, and only the result with the same one closes it.
+- **Step 3** (`9410f52`): the record follows the signal file while the terminal takes nothing (`tavs_record_follow`).
+- **Step 1** (`bf732f9`, `2e215ec`): the preset `board` with `tavs set`, `tavs status` (three example rows from the real layout) and the wizard's title step.
+- **Step 2** (`073927e`): the docs named in the plan; the TaskNote about the session's name is closed.
+- **Beside the plan** (`b821399`): `tavs status` ended with an error in every terminal without `COLORTERM`, Apple's Terminal for example. Older, on `main` too.
+- **The review's findings** (`63b61a9`, `88d22d6`): "working" over a finished turn when the last tool reported late (repaired for the eye mode `waits`, which the
+  landing switches on; the other modes keep it as a known limit); the cache clock outlasts a standstill; hooks without a known agent process no longer repeat
+  for four hours, which had made `counter-integrity.bats` and `identity-teardown.bats` run into their time limit. Finding 4 is a known limit in BUG_REFERENCE.
+
+**Tests:** each new test was seen to fail without its code. Good on the branch: `open-dialogs` 16, `hook-observations` 26, `board-record` 16,
+`render-delivery` 16, `true-eyes` 16, `counter-integrity` 3, `identity-teardown` 3, `title-order` 1, `test_config.py` 25, `test_configure.py` 17. Not run after the
+last change to the cache clock: `cache-worker.bats`. In the stopped run of `073927e`, before that change, three of its tests failed at a load of 120; not looked into.
+
+**Decisions, open to a veto**
+- **No third interim landing.** `483ad76` needed no landing of its own any more: the full run covers it together with Phase 7, and everything goes live with the
+  final landing, which has the person's yes. That saves one full run and one sync.
+- **The runner starts parts at a higher load** (two below 140, one below 180). At its old limit of 90 it had stood still for half an hour because of other work on the Mac.
+  Whatever fails still runs alone, here and on `main`, at the same load.
+
+**What worked:** a worktree of its own for new code while a reviewer reads the branch; test files split into parts that run side by side
+(`/Volumes/external/agent-data/scratch/tavs/aligned-titles/phase7/t.py <worktree> <file.bats:parts> <file.py::k>`); one tmux session per case of the trial.
+**What did not:** counting `ok` lines in the runner's own output (it shows only the end; read `command.log`); a test that writes the state table right after a
+`Stop` (the turn's timer writes it once more: wait for that); `timeout` (macOS has none).
+
+**Next steps**
+1. Read `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-88d22d6.txt` (started 16:54, about half an hour). Good is a last line `done` and no `alone:` line with only
+   `-` for the branch and a `+` for main. Look at `cache-worker.bats` first. Otherwise start it again:
+   `python3 -c "import subprocess; subprocess.Popen(['python3','/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/verify_lanes.py','88d22d6'],start_new_session=True,cwd='/tmp',stdin=subprocess.DEVNULL)"`
+2. Set Phases 6 and 7 to DONE.
+3. Phase 8, step 1: `claude-reviewer` and `codex-reviewer` in parallel on `git diff fbede67..HEAD`, reports to
+   `/Volumes/external/agent-data/reports/<date>/`. Check each finding before a repair. A repair needs the full run again.
+4. Phase 8, steps 2 to 5 (approved on 2026-12-28, no further question once tests and both reviews are good): merge `--no-ff`, `tavs sync` from the main checkout,
+   back up `~/.tavs/user.conf`, `tavs set title-preset board`, Ghostty's bell line, the live check. The present sources to go back to: `fbede67`.
+   Update `CLAUDE.md` of the main checkout then (not in git): the preset, the tokens, the eyes. A push needs its own yes.
+5. Until the final landing, `docs/reference/testing.md` and the README already name the preset `board`; that is right only on this branch.
+
+**To clean up later** (nothing deleted but the trial's plan file, which is in the Trash): `phase7/` and `review-483ad76/` (32 MB) in the scratch folder, `/tmp/tavs-wizard.*`,
+`/tmp/tavs-lanes.err`, and the lists below. The temporary worktree `aligned-titles-phase7` is removed, its commits are on the branch.
 
 ### The trial for the parallel calls, 2026-12-28 16:07: the input is the same, with two exceptions
 

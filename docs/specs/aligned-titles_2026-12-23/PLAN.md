@@ -212,6 +212,7 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 ## Phase 8: Landing
 
 The person said yes to all of it on 2026-12-28, without a further question, once tests and two reviews are good.
+The repairs of Phase 6 after `295b4a0` go live here too: no third interim landing (lead, 2026-12-28).
 
 ### Implementation Steps
 1. `claude-reviewer` and `codex-reviewer`, findings checked before any fix. 2. Note the synced commit, merge `--no-ff`,
