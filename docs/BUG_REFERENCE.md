@@ -20,16 +20,16 @@ result with the same one closes it. `AskUserQuestion` and `ExitPlanMode` come ba
 Whatever is left closes when the whole message's calls are done, so no result closes a prompt that is not its own.
 Prevention: "a parallel call's result" in `tests/integration/open-dialogs.bats`.
 
-Two more ways to hide a prompt, found by review the same day and repaired:
+Another way to hide a prompt, found by review the same day and repaired: a subagent's end while others ran painted "subagents
+working" as the title over an open prompt, in sessions that started before the `PostToolBatch` route and so track no dialog.
 
-- A parallel result that started a moment after the prompt could overtake its hook (in 10 of 16 tries while the load rose). The
-  prompt's colour was refused as outdated, but the state table already said that it was on the screen, so every later hook left
-  it alone until Claude Code's own notification about six seconds later. A refused prompt now takes that entry back, and the next
-  hook shows it. (The entry is written first on purpose: else a parallel result would paint and ring the same prompt again.)
-- A subagent's end while others ran painted "subagents working" as the title over an open prompt, in sessions that started before
-  the `PostToolBatch` route and so track no dialog.
-
-Known limits: when no hook follows a refused prompt, the notification still shows it, about six seconds late. Two parallel calls with
+Known limits: a parallel result that starts a moment after the prompt can overtake its hook (in 10 of 16 tries while the load rose).
+The prompt's colour is refused as outdated, but the state table already says that it is on the screen, so the hooks after it leave
+it alone, until Claude Code's own notification paints and rings it about six seconds later. Two repairs were tried and taken out
+again. Writing the state only after the render lets the parallel hook paint and ring the same prompt too. Taking the state back
+after a refusal does the same whenever the overtaking hook is showing that prompt itself (10 of 25 rounds). A third one worked in
+the reviewer's trial: each hook leaves its state in the list of started hooks, and the state is taken back only when no newer hook
+on that list shows a prompt. Two parallel calls with
 the same tool and the same input share a mark, so the result of one closes the prompt of the other. While a compaction runs, the
 end of one of several subagents shows the eyes of working subagents on the compaction's colour.
 
@@ -71,7 +71,8 @@ TAVS used to give up a lost colour after a minute and a half. A question that op
 before it, also after the app ran again. Now TAVS waits for the terminal (see the repeat above), and a finished turn's fade begins
 when its colour has arrived. After the first minute and a half the board's record follows a new checkpoint also while it waits. The
 prompt cache's clock of a resting session goes on afterwards as well, and after a pause or a lock; it used to end after 20 colours that
-did not arrive, about five minutes, and a turn that ended meanwhile kept its "working" title. Known limit: when
+did not arrive, about five minutes, and a turn that ended meanwhile kept its "working" title. It still does without claude-statusband's signal file, and after more than
+eight hours. Known limit: when
 the idle notification comes during the standstill, about a minute after the turn's end, the terminal turns purple at once, without the green and its bell.
 
 ## A failed tool's colour stays, or a lost colour never comes back
