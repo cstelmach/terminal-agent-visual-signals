@@ -30,6 +30,7 @@
 | Phase 6: Reliable delivery | DONE | 2026-12-28 12:51 | 2026-12-28 17:15 | 88d22d6 | full run good | | reviewed (go live), findings repaired; `295b4a0` is live, the rest goes live with Phase 8 |
 | Phase 7: Preset, tools and docs | DONE | 2026-12-28 15:59 | 2026-12-28 17:15 | 073927e | full run good | | all four steps; the same full run of `88d22d6` |
 | Phase 8: Landing | In Progress | 2026-12-28 17:01 | | bd4cc1d | full run good | | live since 18:31; open: the check after an hour, the person's look |
+| Phase 9: The overtaken prompt | Not Started | | | | | | the person's yes covers repair, landing and sync |
 
 **Status values:** Not Started, In Progress, DONE, Blocked
 
@@ -38,6 +39,20 @@
 ## Log
 
 _(Most recent first)_
+
+### The person's answers, 2026-12-28 19:27
+
+Asked with AskUserQuestion after they had seen the layout live.
+
+1. **The layout:** no usage (icon and tokens), no session id, no "project id" (taken as the country flag, which the new layout does not have anyway). "No need to remove the
+   functionality, just toggle it off." Done at 19:28 in `~/.tavs/user.conf`: preset `none` with their own format, eyes `waits`; the name has 200 points instead of 84. Measured before on 600
+   titles from the real names (project 0.79 pt apart, ends at 218.6 pt in a tab), after it live (0.46 pt). `tavs set title-preset board` brings usage and id back; the old titles
+   with flags are in the backup `~/.tavs/backups/2026-12-28-title-preset/user.conf`, the file with the plain preset beside it (`user.conf.board`).
+2. **Push** `main` and the title branch, with the handoff commits of today: yes.
+3. **The overtaken prompt:** a small round of its own first, with review, full run and sync. That is Phase 9 now (SPEC D20). The board chain starts after it.
+
+"Why do some sessions have flags?" Those still show the old layout: a session takes the new one with its next hook.
+No tool reads the session id from the title (checked: the workspace snapshot joins windows and sessions by process and terminal; the board's jump uses the record).
 
 ### Phase 8: the landing is live, 2026-12-28 18:42
 

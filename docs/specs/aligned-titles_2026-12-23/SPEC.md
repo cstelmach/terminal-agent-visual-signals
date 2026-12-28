@@ -11,7 +11,7 @@ author: Claude (Opus 5.6), decided with Christian Stelmach
 
 # Aligned titles: Specification
 
-Last Updated: 2026-12-28 | Version: 1.7 (D18 built: the mark of a call)
+Last Updated: 2026-12-28 | Version: 1.8 (D19 and D20: the person's own layout, and Phase 9)
 
 ## Read first
 
@@ -290,6 +290,8 @@ which dialog is shown.
 | D16 | Background work after a turn is yellow with ⏳ | Person; the 30 minutes for shells by the lead | Yellow already means helpers at work; green then only means finished |
 | D17 | Waiting time shows only on the board | Person | Every title change makes the window list sort again |
 | D18 | Parallel calls of one tool are told apart by their input (Phase 7) | Person (2026-12-28) | A permission prompt was hidden for 20 minutes, because the other calls' results closed it |
+| D19 | Their own titles show neither the usage nor the session id, and no flags; the freed space goes to the name | Person (2026-12-28, after seeing it live) | The functions stay: it is their own format in `~/.tavs/user.conf` (`{FACE:67} {CACHE:47} {PROJECT:132} {WORKTREE:13} {NAME:200} {AGENTS}`, eyes `waits`). The preset `board` keeps both |
+| D20 | A prompt that a parallel result overtakes is repaired in a round of its own, before the board | Person (2026-12-28) | On a busy Mac it shows as "working" for about six seconds |
 
 ## 6. Implementation Phases
 
@@ -425,6 +427,15 @@ started or reloaded after it, because running sessions keep their old hook route
 - [ ] The titles read from the real Window menu meet G1.
 - [ ] After one hour `tavs board check` names no difference.
 - [ ] The way back was tried once.
+
+### Phase 9: The overtaken prompt (D20, added on 2026-12-28)
+
+**Scope:** A prompt whose colour was refused as outdated, because a parallel result overtook its hook, is shown by the next hook. The steps stand in PLAN.md.
+
+**Acceptance criteria:**
+- [ ] The next hook shows and rings such a prompt; a prompt that the overtaking hook shows itself is painted and rung once.
+- [ ] An answer takes the red away also after a turn's end with background subagents.
+- [ ] One independent review and a full run are good; then merge and `tavs sync` (the person's yes of 2026-12-28 covers both).
 
 ## 7. Constraints and Boundaries
 
