@@ -11,7 +11,7 @@ author: Claude (Opus 5.6), decided with Christian Stelmach
 
 # Aligned titles: Specification
 
-Last Updated: 2026-12-24 | Version: 1.5 (what "busy" means for a session with background commands)
+Last Updated: 2026-12-28 | Version: 1.6 (D18: parallel calls of one tool)
 
 ## Read first
 
@@ -285,6 +285,7 @@ which dialog is shown.
 | D15 | A tool error does not show in the title | Person | Too short to read, and the row would jump in the sorted list |
 | D16 | Background work after a turn is yellow with ⏳ | Person; the 30 minutes for shells by the lead | Yellow already means helpers at work; green then only means finished |
 | D17 | Waiting time shows only on the board | Person | Every title change makes the window list sort again |
+| D18 | Parallel calls of one tool are told apart by their input (Phase 7) | Person (2026-12-28) | A permission prompt was hidden for 20 minutes, because the other calls' results closed it |
 
 ## 6. Implementation Phases
 
@@ -428,7 +429,7 @@ Attention spec); Codex and Gemini hooks beyond what
 exists; the default title of other users.
 
 **Known limits:** no hook reports that a permission was granted, so a long approved command stays red until
-it ends. Two parallel calls of the same tool by one agent count as one dialog. MCP forms show as
+it ends. Two parallel calls of the same tool by one agent count as one dialog until D18 is built. MCP forms show as
 working. A usage limit after which Claude Code continues by itself still shows as an error that needs the
 person. Terminals over ssh or inside tmux get a title but no useful record.
 

@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 15:48
+**Last Updated:** 2026-12-28 15:56
 
 ---
 
@@ -38,6 +38,18 @@
 ## Log
 
 _(Most recent first)_
+
+### The person's answers, 2026-12-28 15:56
+
+Asked with AskUserQuestion, the questions Q1 to Q3 of the handoff below. Nothing of them is open any more.
+
+1. **Push, ideas included:** yes. Done: `main` at `fbede67`, the branch at `683223e`; no secret found, no project name in it. The yes was for these commits;
+   a later push needs its own.
+2. **Exempt Ghostty from App Nap:** no. Leave the setting alone and do not ask again. So the terminal app can stand still again on a busy Mac, and
+   `5a62f23` and `483ad76` are what brings the right colours back afterwards. No bell follows for finished turns (`ENABLE_BELL_COMPLETE="false"`).
+3. **Tell parallel calls of one tool apart:** yes, before the final landing (PLAN Phase 7, step 4; SPEC D18). From the official hook docs: `PermissionRequest`,
+   `PostToolUse` and `PostToolUseFailure` carry `tool_input`; `PermissionRequest` has no `tool_use_id`; whether the input is the same in both is not
+   promised, so the probe comes first. `PostToolBatch` lists every call with its input and comes when the whole batch is done.
 
 ### Handoff, 2026-12-28 15:48: the second interim landing is live, three repairs wait for their full run
 
