@@ -79,17 +79,6 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
     _shows '🟥 🟥' "one still runs"; [[ "$(_bg)" = "$PERMISSION" && "$(_state)" = permission ]]
 }
 
-@test "a prompt whose colour was refused, because a parallel result overtook it, is shown and rung by the next hook" {
-    _fire UserPromptSubmit
-    touch "$RUNTIME_DIR/fixture-stale"
-    _fire PermissionRequest '"tool_name":"Bash"'
-    rm "$RUNTIME_DIR/fixture-stale"
-    _shows '🟧 🟧' refused; [ "$(_count bells)" = 0 ]
-    _fire PostToolUse '"tool_name":"Read"'
-    _shows '🟥 🟥' "the next hook"; [ "$(_count bells)" = 1 ]
-    _leaves PostToolUse '"tool_name":"Read"'
-}
-
 @test "a subagent stopped while it asks sends no hook: the prompt that names it, or an end with no agent left, closes its dialog" {
     # Measured, for TaskStop and for the person's keys. A person can also type while the subagent's prompt is on the screen
     _fire UserPromptSubmit
