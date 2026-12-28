@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 09:33
+**Last Updated:** 2026-12-28 12:28
 
 ---
 
@@ -14,7 +14,7 @@
 | Field | Value |
 |-------|-------|
 | Agent Model | claude-opus-5-6 |
-| Lead session | a427ae4b (2026-12-28 08:14); before it 0d324610, 773962ee, 73d06435, ae62e64f |
+| Lead session | f702f308 (2026-12-28 10:34); before it a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
 
 ---
 
@@ -26,7 +26,7 @@
 | Phase 2: Dialogs and true eyes | DONE | 2026-12-27 17:50 | 2026-12-27 22:59 | a8a87b4 | full run good | | 402290e, repaired in a8a87b4; the same full run |
 | Phase 3: Session facts | DONE | 2026-12-27 18:45 | 2026-12-27 22:59 | 4aaa145 | full run good | | the same full run |
 | Phase 4: The record and the check | DONE | 2026-12-27 19:02 | 2026-12-28 09:33 | 2de3422 | full run good | | G6 holds, hooks cost less than on `main`; landed as `28ff33e` and synced 2026-12-28 09:30 |
-| Phase 5: Columns | In Progress | 2026-12-27 22:21 | | bbba07d | 3 new pass | | widths, padding and cutting are built and measured (G1, G3 hold); open: the composer, the tokens, the worker's time-out |
+| Phase 5: Columns | DONE | 2026-12-27 22:21 | 2026-12-28 12:28 | f94efa3 | full run good | | G1, G3, G4 and G6 hold with the 721 real names; reviewed, findings repaired |
 | Phase 6: Reliable delivery | Not Started | | | | | | |
 | Phase 7: Preset, tools and docs | Not Started | | | | | | |
 | Phase 8: Landing | Not Started | | | | | | |
@@ -38,6 +38,69 @@
 ## Log
 
 _(Most recent first)_
+
+### Phase 5 COMPLETE: Columns, 2026-12-28 12:28
+
+**The prompt again named the spec "Attention".** Its start condition does not hold (the installed app is the build of 3 October, without a board), so
+the work went on here.
+
+**First check:** `tavs board check` at 10:35, an hour after the sync: 13 of 13 sessions agree, 5 had no hook since. The interim landing holds.
+
+**Built** (`bbba07d`, `161017f`, `f94efa3`)
+- `compose_title` places `{TOKEN:N}` at its column; only a format that has one reads `title-columns.sh`. The look-up of a state's format is a function
+  of its own now (`_tavs_title_format`), because the idle worker asks it too.
+- The tokens `{PROJECT}`, `{WORKTREE}`, `{NAME}` and `{USAGE}`, with and without a width.
+- The idle worker's time-out leaves the resting title in the same columns; a format without columns keeps the bare path.
+
+**Measured** through the real `compose_title`: 3605 titles from the 721 real names (`phase5/composed.py <checkout>` in the scratch folder, 4 minutes; the names
+stay outside the repository).
+
+| Column | Apart, menu font | Limit | Ends at most, tab font | Limit |
+|---|---|---|---|---|
+| project | 0.79 pt | 1 | 218.6 pt | 220 |
+| worktree mark | 1.05 | | 233.0 | 235 |
+| usage | 1.21 | 5 | | |
+| id | 1.03 | 5.5 | | |
+
+The longest title has 142 bytes (limit 255).
+
+**G6 with the new layout,** million instructions per hook, 2 rounds of the counter (a copy whose name ends in `board` runs with the layout):
+
+| Hook | `main` before the interim landing | branch, old format | branch, new layout |
+|---|---|---|---|
+| session start | 4377 | 4041 | 3889 |
+| prompt | 4443 | 3756 | 3587 |
+| tool result | 3728 | 3138 | 3211 |
+| the same again | 3868 | 3100 | 3189 |
+| turn's end | 3304 | 2857 | 3040 |
+
+**Review** (`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-columns_claude_1056.md`): 0 critical, 1 important, 8 minor. It compared 3,360
+titles per shell before and after: formats without columns are the same byte for byte. Repaired in `f94efa3`, each with a test that fails without it:
+- **Important:** a session name with a joined emoji (🧑‍💻) made the time-out's reset fail as a whole, because the reset had a stricter rule for its
+  title than a render. Now both have the same.
+- `{NAME}` in a person's own title was replaced in formats without the new tokens; a number could have been cut without a test noticing; the formats of
+  idle stages and of an API error had no test.
+
+**Not adopted:** a name of 255 characters costs about 30 ms instead of 4 to 8 (bounded; hooks have more than that to spare); a folder that is itself called
+`{NAME}`; a worker whose plugin folder was removed (its helper is gone too, so it paints nothing).
+
+**Tests:** `aligned-titles.bats` 3 (new), `title-columns.bats` 4. Full run of `f94efa3`, 11:20 to 12:25 at a load of 50 to 115: 1654 good
+in the first pass. Of the 33 failures on the branch, each repeated alone, none fails only here: they are time limits and fail on `main` as well. One of
+`test_portable_renderer.py` passed on `main` in one of three tries and never here; in ten more rounds on each side it passes and fails on both, always with
+the write's time limit (error 60).
+**Scope:** 4/4 files, plus `portable_helper.py` and `portable_renderer.py` for the important finding.
+
+**For the board chain:** the app's forced reset refuses U+200D in the same way (`managed-output-entry.swift:106`, `visual-recovery.swift:146`); its render does
+not (`terminal-render.swift:68`).
+
+**What did not work:** a run with `TMPDIR=/tmp` fails `eye-modes-unchanged.bats`, here and on `main`: the shorter path changes the title. `timeout` does not
+exist on this Mac.
+
+**To clean up later** (nothing deleted): `/tmp/tavs-mut.*`, `/tmp/tavs-*.sh`, `/tmp/tavs-renderer-*.py`, `/tmp/tavs-entry.md`, the scratch folder's `phase5/home.*` and
+`phase5/c.*`, `count/board`, `/Volumes/external/agent-data/scratch/tavs/aligned-titles-review-claude-1056/`, and the lists below.
+
+**Next:** Phase 6: Reliable delivery. The numbers for it stand in PLAN.md (Phase 6, step 1) and in the entry of 08:37 ("For Phase 6, measured").
+- First checks for the next run: none.
 
 ### Phase 4 COMPLETE, the interim landing is live, 2026-12-28 09:33
 
