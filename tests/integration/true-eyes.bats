@@ -157,3 +157,33 @@ ROWS
     sleep 4
     ! grep -q "^$flash" "$RUNTIME_DIR/renders" && [[ "$(_bg)" == "$working" ]] || { cat "$RUNTIME_DIR/renders"; return 1; }
 }
+
+@test "a lost render is painted again although the state table is busy and its timer cannot start" {
+    _conf mirror
+    _colours
+    _signal 3000
+    _fire UserPromptSubmit
+    python3 -I -c 'import fcntl, os, sys, time; f = open(sys.argv[1], "a"); fcntl.flock(f, fcntl.LOCK_EX); open(sys.argv[2], "w"); time.sleep(60)' \
+        "$TAVS_TMP_DIR/state.lock" "$TEST_HOME/busy" 3>&- &
+    local busy=$! late
+    _until 100 test -e "$TEST_HOME/busy"
+    # No render arrives while the hook runs
+    : > "$RUNTIME_DIR/fixture-late"
+    while [[ ! -e "$TEST_HOME/returned" ]]; do : > "$RUNTIME_DIR/fixture-late"; sleep 0.05; done 3>&- &
+    late=$!
+    _fire StopFailure
+    : > "$TEST_HOME/returned"
+    wait "$late"
+    _until 80 eval '[[ "$(_bg)" == "$QUESTION" ]]' || { kill "$busy"; cat "$RUNTIME_DIR/renders"; return 1; }
+    kill "$busy"
+}
+
+@test "a render that a lock or a pause refused is not tried again" {
+    _conf mirror
+    _colours
+    _fire UserPromptSubmit
+    printf 4 > "$RUNTIME_DIR/fixture-late"
+    _fire PermissionRequest '"tool_name":"Bash"'
+    sleep 3
+    [[ "$(_bg)" != "$PERMISSION" ]] || { cat "$RUNTIME_DIR/renders"; return 1; }
+}

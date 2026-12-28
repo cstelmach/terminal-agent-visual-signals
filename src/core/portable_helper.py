@@ -1,6 +1,7 @@
 #!/usr/bin/env -S python3 -E -S
 """Finite macOS/Linux ordinary helper entry; no native control or recovery capability."""
 
+import errno
 import os
 from pathlib import Path
 import re
@@ -179,7 +180,9 @@ def run(args, environment=None):
                 current = inspect(producer["pid"])
                 if current is None or current["generation"] != producer or current["device"] != device:
                     raise StaleRecordError("Context producer stale")
-            synthetic = True if forced or verb == "--managed-check-context" else _flag(args[7] if verb == "--managed-background" else args[6])
+            # A hook's own lost render, painted later by its background process: like every synthetic one, but with its bell
+            repeat = verb == "--managed-render" and args[6] == "repeat"
+            synthetic = True if forced or repeat or verb == "--managed-check-context" else _flag(args[7] if verb == "--managed-background" else args[6])
             background = normalized_background(args[6]) if verb == "--managed-background" else "reset"
             if not synthetic and caller_ancestor(producer["pid"], device, deadline=time.monotonic_ns() + HOOK_BUDGET) != producer:
                 raise StaleRecordError("Caller generation stale")
@@ -193,7 +196,7 @@ def run(args, environment=None):
             renderer = Renderer(Store(runtime, Policy(marker, runtime)))
             stage = "write"
             if verb == "--managed-render":
-                wrote = renderer.render(display, record, synthetic, intake)
+                wrote = renderer.render(display, record, synthetic, intake, repeat=repeat)
             elif verb == "--managed-background":
                 wrote = renderer.background(record, synthetic, intake)
             elif forced:
@@ -206,7 +209,8 @@ def run(args, environment=None):
         return 3, b"", b"" if organizer else b"Managed output stale.\n"
     except (OSError, ValueError, UnicodeError, TypeError, KeyError, OverflowError, RecursionError, RuntimeError) as error:
         diagnostic = "Managed output unavailable. stage="+stage+" failure="+_failure_label(error)+".\n"
-        return 1, b"", b"Organizer metadata unavailable.\n" if organizer else diagnostic.encode()
+        refused = verb == "--managed-render" and isinstance(error, OSError) and error.errno == errno.EBUSY
+        return 4 if refused else 1, b"", b"Organizer metadata unavailable.\n" if organizer else diagnostic.encode()
 
 
 def main():

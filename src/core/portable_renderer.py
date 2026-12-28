@@ -19,8 +19,8 @@ class Renderer:
         self.store = store
         self.intents = Intents(store)
 
-    def render(self, display, record, synthetic, intake_at):
-        return self._execute(display, record, synthetic, intake_at)
+    def render(self, display, record, synthetic, intake_at, repeat=False):
+        return self._execute(display, record, synthetic, intake_at, repeat=repeat)
 
     def background(self, record, synthetic, intake_at):
         fields = [""]*23
@@ -177,7 +177,7 @@ class Renderer:
                 check_deadline(deadline)
         check_deadline(deadline)
 
-    def _execute(self, display, record, synthetic, intake_at, forced=False, ordinary_only=False):
+    def _execute(self, display, record, synthetic, intake_at, forced=False, ordinary_only=False, repeat=False):
         if not isinstance(display, Render):
             raise OSError(errno.EINVAL, "Invalid finite render")
         incoming = dict(record)
@@ -217,7 +217,7 @@ class Renderer:
             if display.background is not None or obsolete:
                 rendered.background = self.intents.ordinary_background_unlocked(target, deadline) or "reset"
             prefix = b"\x1b]104\a\x1b]110\a" if legacy else b"\x1b]104\a" if forced else b""
-            data = prefix + rendered.encode(synthetic=synthetic)
+            data = prefix + rendered.encode(synthetic=synthetic, repeat=repeat)
             if ordinary_only and self.store.policy.restricted(deadline, unavailable_disabled=True):
                 raise OSError(errno.EBUSY, "Native visual rule owns output")
             if ((revision is not None and not self.store.policy.matches(revision, deadline))

@@ -10,7 +10,8 @@
 #   FIXTURE_NESTED=1                   the hook's own agent has no terminal and runs inside another session's
 #   FIXTURE_FRESH=1                    the state before this hook is younger than the grace period of 0.4 s; without it
 #                                      it is older, however fast the hooks follow each other here
-# With the file $RUNTIME_DIR/fixture-late the next render passes its time limit; each such render removes the file.
+# With the file $RUNTIME_DIR/fixture-late the next render passes its time limit, or ends with the code the file holds; each
+# such render removes the file.
 # Files in $RUNTIME_DIR: renders ("background|title" per render), observed (one state per observation), bells.
 
 SESSION="0a1b2c3d-0000-4000-8000-000000000001"
@@ -51,7 +52,9 @@ sys.stdout.write("".join(k + "\0" + v + "\0" for k, v in fields.items()))' ;;
         while IFS= read -r -d '' value; do fields+=("$value"); done
         [[ "${#fields[@]}" == 23 ]] || exit 1
         [[ -f "$TAVS_RUNTIME_DIR/fixture-stale" ]] && exit 3
-        rm "$TAVS_RUNTIME_DIR/fixture-late" 2>/dev/null && exit 1
+        if [[ -f "$TAVS_RUNTIME_DIR/fixture-late" ]]; then
+            code=$(cat "$TAVS_RUNTIME_DIR/fixture-late"); rm "$TAVS_RUNTIME_DIR/fixture-late"; exit "${code:-1}"
+        fi
         [[ "${fields[22]}" == 1 ]] && printf 'bell\n' >> "$TAVS_RUNTIME_DIR/bells"
         printf '%s|%s\n' "${fields[0]}" "${fields[19]}" >> "$TAVS_RUNTIME_DIR/renders"
         printf 'rendered\n' ;;

@@ -80,7 +80,8 @@ while time.monotonic() < end and not (root / "crash").exists():
     if select.select([terminal], [], [], 0.2)[0]:
         output += os.read(terminal, 65536)
         quiet = None
-    shown = [a or b for a, b in re.findall(rb"\x1b\]0;(\S+)[^\x1b]*\x1b\\|\x1b\](11;#\w+|111)\x1b\\", output)]
+    shown = [a or b or b"bell" for a, b, _ in
+             re.findall(rb"\x1b\]0;(\S+)[^\x1b]*\x1b\\|\x1b\](11;#\w+|111)\x1b\\|(\x07)", output)]
     if (root / "fired").exists() and wanted.encode() in shown[-2:]:
         # Whatever a late hook or a second painter still writes has three seconds to show itself
         quiet = quiet or time.monotonic()
@@ -111,20 +112,20 @@ _terminal() {
 @test "the end of a turn that could not be written comes as soon as the terminal is free" {
     _terminal late stop 🟢
     # The colour too, not only the title
-    [[ "$output" =~ \ 11\;#[0-9A-F]+\ 🟢$ ]]
+    [[ "$output" =~ \ 11\;#[0-9A-F]+\ 🟢\ bell$ ]]
 }
 
 @test "a permission prompt that could not be written comes as soon as the terminal is free" {
     _terminal late permission 🔴
-    [[ "$output" =~ \ 11\;#[0-9A-F]+\ 🔴$ ]]
+    [[ "$output" =~ \ 11\;#[0-9A-F]+\ 🔴\ bell$ ]]
 }
 
-@test "a lost end of a turn is never written over a newer hook's state" {
+@test "a lost end of a turn is never written once a newer hook has started, also when that one was lost too" {
     _terminal overtaken 🔴
-    [[ "$output" =~ \ 11\;#[0-9A-F]+\ 🔴$ ]]
+    [[ "$output" =~ \ 11\;#[0-9A-F]+\ 🔴\ bell$ && "$output" != *🟢* ]]
 }
 
 @test "a terminal whose target record is gone is painted by its next hook" {
     _terminal orphan 🟢
-    [[ "$output" =~ \ 11\;#[0-9A-F]+\ 🟢$ ]]
+    [[ "$output" =~ \ 11\;#[0-9A-F]+\ 🟢\ bell$ ]]
 }

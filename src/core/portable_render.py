@@ -69,7 +69,7 @@ class Render:
             raise ValueError("Invalid render image")
         self.bell = fields[22] == "1"
 
-    def encode(self, synthetic=False):
+    def encode(self, synthetic=False, repeat=False):
         result = ""
         if self.palette_action == "reset":
             result += "\x1b]104\x1b\\"
@@ -88,6 +88,6 @@ class Render:
             result += "\x1b]1337;SetBackgroundImageFile=" + base64.b64encode(self.image_path.encode()).decode() + "\a"
         elif self.image_action == "iterm2-clear":
             result += "\x1b]1337;SetBackgroundImageFile=\a"
-        if self.bell and not synthetic:
+        if self.bell and (repeat or not synthetic):
             result += "\a"
         return result.encode("utf-8")

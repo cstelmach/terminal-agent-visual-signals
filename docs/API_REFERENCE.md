@@ -926,7 +926,9 @@ Synthetic core returns final render status; ordinary render failures retain hook
 A hook's lost render (code 1) is repeated by the one background process that goes on for the hook,
 before that process paints anything of its own (`_tavs_render_repeat`: 20 tries in about a minute and
 a half, ended by code 3). An observation that was not published is published first
-(`_tavs_organizer_observe`). After that, persistent failures await a new hook or recovery.
+(`_tavs_organizer_observe`). `--managed-render` takes `repeat` instead of the synthetic flag for this:
+synthetic in every check, but the bell still rings. Code 4 says that a lock, a pause or another owner
+refused the render; that is not repeated. After that, persistent failures await a new hook or recovery.
 Current palette, background, title and image styling is composed inside the writer transaction;
 the payload is ephemeral and is not retained as output history.
 

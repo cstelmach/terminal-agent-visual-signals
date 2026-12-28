@@ -18,13 +18,15 @@ repairs:
   longer preparation paints nothing outdated.
 - **No repeat.** Only an ordinary turn's end (after 15 s) and an API error came back. Now the background process that goes on for
   a hook first repeats its lost render, up to 20 times in about a minute and a half, until it is delivered or a newer hook owns
-  the terminal. A tool error's flash is not repeated, because it would cover the state painted after it.
+  the terminal. A tool error's flash is not repeated, because it would cover the state painted after it, and neither is what
+  a lock or a pause refused. Every hook first leaves its start time in `/tmp/tavs/hooks.<tty>`, without a lock: so an older
+  hook's repeat ends even when the newer hook's own messages were lost too (found by review before it was live).
 - **Order.** Hooks were ordered by when the helper read their input. Of hooks that start together, a tool's result could so count
   as newer than the turn's end. On macOS the start of the hook's process counts now.
 - **Claude Code's own limit.** It ends a hook after the `timeout` in `hooks.json`. 5 s was too short under load; it is 20 s now.
   Running sessions keep the old limit until a restart or `/reload-plugins`.
 
-Known limits: a bell that was lost with its render does not ring later. After `/exit` a terminal can keep its last colour when
+Known limits: a hook that could not paint for a minute and a half gives up. After `/exit` a terminal can keep its last colour when
 `claude` is gone before its last hook paints. Prevention: `tests/integration/render-delivery.bats`, on a terminal of its own.
 
 ## A terminal is never painted again ("Unbound visual intent")

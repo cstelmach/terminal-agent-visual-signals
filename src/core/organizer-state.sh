@@ -65,8 +65,9 @@ _tavs_organizer_intake() {
 }
 
 _tavs_organizer_begin() {
-    _tavs_organizer_helper || return 0
     if [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]]; then return 0; fi
+    _tavs_hook_started "$1"
+    _tavs_organizer_helper || return 0
     if [[ "${TAVS_ORGANIZER_INTAKE:-0}" != 1 ]]; then
         TAVS_ORGANIZER_CONTEXT=$(_tavs_organizer_call --organizer-context \
             "${TAVS_AGENT:-unknown}" "$$") || return 0
@@ -76,6 +77,25 @@ _tavs_organizer_begin() {
     [[ -n "${TAVS_ORGANIZER_CONTEXT:-}" ]] || return 0
     _TAVS_OBSERVATION="$1"
     _tavs_organizer_observe || printf 'tavs: organizer observation unavailable\n' >&2
+}
+
+# Every hook that may paint leaves its delivery time here, without a lock, before anything can hold it up. An observation
+# can pass its time limit like a render, and then nothing else would tell an older hook's repeat that a newer one is there.
+_tavs_hook_started() {
+    local file="${_TAVS_TMP_DIR:-}/hooks.${TTY_SAFE:-}"
+    [[ -d "${_TAVS_TMP_DIR:-}" && -n "${TTY_SAFE:-}" && "${TAVS_DELIVERED_MS:-}" =~ ^[0-9]+$ ]] || return 0
+    # A session's start and end begin the list anew
+    if [[ "$1" == reset ]]; then printf '%s\n' "$TAVS_DELIVERED_MS" > "$file"
+    else printf '%s\n' "$TAVS_DELIVERED_MS" >> "$file"; fi 2>/dev/null || return 0
+}
+
+_tavs_hook_overtaken() {
+    local file="${_TAVS_TMP_DIR:-}/hooks.${TTY_SAFE:-}" time
+    [[ -f "$file" && "${TAVS_DELIVERED_MS:-}" =~ ^[0-9]+$ ]] || return 1
+    while read -r time; do
+        [[ "$time" =~ ^[0-9]+$ ]] && (( time > TAVS_DELIVERED_MS )) && return 0
+    done < "$file"
+    return 1
 }
 
 # Publishes the hook's observation, once: _TAVS_OBSERVATION keeps the state until the helper has answered. Without it no
@@ -176,7 +196,7 @@ _tavs_render_payload() {
 _tavs_render_flush() {
     _TAVS_RENDER_ACTIVE=0 _TAVS_MANAGED_STALE=0
     [[ "${_TAVS_RENDER_PENDING:-0}" == 1 ]] || return 0
-    local result=0 outcome=""
+    local result=0 outcome="" lost=1 synthetic="${1:-${TAVS_ORGANIZER_SYNTHETIC:-0}}"
     if _tavs_managed_helper; then
         _tavs_managed_context || result=$?
     else
@@ -190,7 +210,13 @@ _tavs_render_flush() {
     if [[ "$result" == 0 ]]; then
         outcome=$(_tavs_render_payload | _tavs_helper_call --managed-render \
             "$HOME/.tavs/visual-restrictions.state" "${TAVS_RUNTIME_DIR:-/tmp/tavs-$UID}" \
-            "$TTY_DEVICE" "$TAVS_ORGANIZER_CONTEXT" "${TAVS_ORGANIZER_SYNTHETIC:-0}") || result=$?
+            "$TTY_DEVICE" "$TAVS_ORGANIZER_CONTEXT" "$synthetic") || result=$?
+        case "$result" in
+            # Without its observation a hook is not overtaken, only not yet known as the newest
+            3) [[ -z "${_TAVS_OBSERVATION:-}" ]] || result=1 ;;
+            # A lock, a pause or a preview owns the terminal: refused, not lost
+            4) result=1 lost=0 ;;
+        esac
     fi
     _TAVS_RENDER_PENDING=0
     if [[ "$result" == 0 ]]; then
@@ -205,7 +231,7 @@ _tavs_render_flush() {
     fi
     _TAVS_RENDER_LOST=0
     if [[ "$result" != 0 ]]; then
-        if [[ "$result" == 3 ]]; then _TAVS_MANAGED_STALE=1; else _TAVS_RENDER_LOST=1; fi
+        if [[ "$result" == 3 ]]; then _TAVS_MANAGED_STALE=1; else _TAVS_RENDER_LOST="$lost"; fi
         printf 'tavs: current render unavailable\n' >&2
     fi
     return "$result"
@@ -216,12 +242,15 @@ _tavs_render_flush() {
 # background process that goes on for the hook, before it paints anything of its own: so one process paints, never two.
 # Returns 3 when a newer hook owns the terminal.
 _tavs_render_repeat() {
-    local try result
+    local try result synthetic=1
+    # The hook's own render still has its bell to ring, which no other background render may
+    [[ "$_TAVS_HELPER_BACKEND" != portable || "${_TAVS_RENDER_BELL:-0}" != 1 ]] || synthetic=repeat
     for (( try = 1; try <= 20; try++ )); do
         [[ "${_TAVS_RENDER_LOST:-0}" == 1 ]] || return 0
         sleep "$(( try < 5 ? try : 5 ))"
+        ! _tavs_hook_overtaken || return 3
         result=0 _TAVS_RENDER_PENDING=1
-        _tavs_render_flush || result=$?
+        _tavs_render_flush "$synthetic" || result=$?
         [[ "$result" != 3 ]] || return 3
     done
     _TAVS_RENDER_LOST=0

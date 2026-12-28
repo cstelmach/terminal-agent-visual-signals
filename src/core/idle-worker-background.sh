@@ -560,10 +560,11 @@ _tavs_cache_start() {
     _tavs_render_flush || flushed=$?
     [[ "$flushed" == 3 ]] && return 0
     ( _tavs_cache_worker "$TTY_DEVICE" "$base" ) </dev/null >/dev/null 2>&1 &
-    pid=$! _TAVS_RENDER_LOST=0  # the worker's now
+    pid=$!
     disown "$pid" 2>/dev/null || true
     _tavs_timer_register "$pid"
-    write_session_state "$base" "$pid" "${2:-}" || kill "$pid" 2>/dev/null || true
+    if write_session_state "$base" "$pid" "${2:-}"; then _TAVS_RENDER_LOST=0  # the worker repeats it
+    else kill "$pid" 2>/dev/null || true; fi
 }
 
 # The timer of a finished turn with background work left (eye mode "waits"): the cache phase over that state's
@@ -599,10 +600,11 @@ _tavs_background_start() {
     local pid
     [[ "$_TAVS_TURN_AFTER" == shell ]] || tavs_cache_load || return 0
     ( _tavs_background_worker "$TTY_DEVICE" ) </dev/null >/dev/null 2>&1 &
-    pid=$! _TAVS_RENDER_LOST=0  # the worker's now
+    pid=$!
     disown "$pid" 2>/dev/null || true
     _tavs_timer_register "$pid"
-    write_session_state background "$pid" "$1" || kill "$pid" 2>/dev/null || true
+    if write_session_state background "$pid" "$1"; then _TAVS_RENDER_LOST=0  # the worker repeats it
+    else kill "$pid" 2>/dev/null || true; fi
 }
 
 # Every hook restarts the session's cache timer for the state it leaves the terminal in

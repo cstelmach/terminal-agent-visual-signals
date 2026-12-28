@@ -258,6 +258,8 @@ class PortableHelperTests(unittest.TestCase):
         token = encode_context(value, time.time())
         args = ["helper", "--managed-render", self.marker, self.runtime, "/dev/ttys043", token, "1"]
         for error, code in ((OSError(errno.ESTALE, "private-path target changed"), 1),
+                            # A rule owns the terminal: refused, not lost, so nothing tries again
+                            (OSError(errno.EBUSY, "private-path rule"), 4),
                             (StaleRecordError("private-token data changed"), 3)):
             with patch("portable_helper.device_number", return_value=123), \
                     patch("portable_helper.inspect", return_value={"generation": producer, "device": 123}), \

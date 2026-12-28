@@ -94,7 +94,7 @@ def delivered(caller, lookup=inspect, clock=time.time):
     """When the agent started this hook: the start of its process, the agent's own child above this one. Hooks that start
     together get here in any order on a busy Mac, and the newest of them decides what the terminal shows."""
     now, pid = clock(), os.getpid()
-    if sys.platform != "darwin":  # Linux gives a start as time since boot, in whole seconds
+    if sys.platform != "darwin":  # Linux counts a start from boot; not converted, because nobody has tried it there
         return now
     for _ in range(16):
         source = lookup(pid)
