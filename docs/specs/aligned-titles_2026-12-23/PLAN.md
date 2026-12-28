@@ -184,6 +184,8 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 
 ### Definition of Done
 - [ ] The three acceptance criteria of SPEC Phase 6
+- [ ] **Second interim landing** (the person's yes of 2026-12-28): Phases 5 and 6 with the layout still off. Full run good, the last repair
+      commit reviewed, merge `--no-ff`, `tavs sync` from the main checkout, `tavs board check` after some minutes and after an hour
 
 ## Phase 7: Preset, tools and docs
 
@@ -202,6 +204,8 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 - [ ] Both acceptance criteria of SPEC Phase 7
 
 ## Phase 8: Landing
+
+The person said yes to all of it on 2026-12-28, without a further question, once tests and two reviews are good.
 
 ### Implementation Steps
 1. `claude-reviewer` and `codex-reviewer`, findings checked before any fix. 2. Note the synced commit, merge `--no-ff`,

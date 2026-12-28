@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 13:38
+**Last Updated:** 2026-12-28 13:47
 
 ---
 
@@ -38,6 +38,20 @@
 ## Log
 
 _(Most recent first)_
+
+### The person's answers, 2026-12-28 13:47
+
+Asked with AskUserQuestion; each time the recommended answer was chosen.
+
+1. **Push:** `main` and the branch, now. Done at 13:44: `50b6100` and `f6fc9a7`. The yes was for these two commits; a later push needs its own.
+2. **Phase 6 goes live before the final landing,** together with Phase 5, once the full run is good and the last repair commit is reviewed. Merge and
+   `tavs sync` need no further question; the layout stays off. Reason: 6 of 15 open terminals carry 37 or more old records in the live version.
+3. **The final landing (Phase 8) needs no further question** once all tests and two reviews are good: merge, sync, the preset in `~/.tavs/user.conf` with a
+   backup, and `title` out of Ghostty's `bell-features`. Try the way back first. The person then reloads Ghostty's config and looks.
+4. **The board chain starts after the titles are done,** not in parallel.
+
+**Standing request:** every agent saves stray ideas while working, one file each, in `docs/ideas/YYYYMMDD-HHMM_<title>.md`; another session judges them. Tell
+subagents too. The repository is public: no private names in them, and pushing them needs a yes.
 
 ### Handoff, 2026-12-28 13:38: Phase 6 is built and reviewed, the full run decides
 
