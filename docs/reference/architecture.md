@@ -1,7 +1,7 @@
 # Architecture
 
-Last Updated: 2026-12-19 (Europe/Vienna)
-Version: 1.25
+Last Updated: 2026-12-28 (Europe/Vienna)
+Version: 1.26
 
 ## Lock definition transactions
 
@@ -129,6 +129,8 @@ with the latest normalized per-TTY intent, then saves that same schema beside th
 `bound-intent.json`. An equal latest copy can survive producer exit while its target remains
 valid. Another owner/native binding or an unmatched latest delivery cannot borrow that evidence.
 Corrupt bound data remains an explicit availability failure; its filename authorizes no target.
+In the portable helper a bound intent without its `target.json` binds nothing and is written again,
+and folders of owners that are gone are passed by their name, without reading them.
 
 ## Current global policy
 

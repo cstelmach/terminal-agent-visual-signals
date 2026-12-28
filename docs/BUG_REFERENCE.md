@@ -1,7 +1,38 @@
 # Bug Reference
 
 Last Updated: 2026-12-28 (Europe/Vienna)
-Version: 2.08
+Version: 2.09
+
+## The end of a turn is lost, and the tab stays orange
+
+Found on 2026-12-28 with a load of 90 to 200, when nearly every render passed its limit of 100 ms and was lost. Causes and
+repairs:
+
+- **Dead owners.** A terminal keeps a folder of records for each process that ever owned it, and every render read all of them
+  several times. Four of 13 live terminals had 37 to 193 of them. With 37 a render needs 113 ms of processor time and with
+  176 it needs 433, so none could arrive in time, whatever the load. Now the folder's name tells whether its owner is gone:
+  37 ms with 176 folders.
+- **A limit for the wrong part.** The preparation of a render is many small look-ups, which wait for the processor on a busy Mac.
+  A hook's render, observation and check now have 2 s. The write to the terminal keeps its 100 ms, and so does everything that
+  somebody waits for (a shell's start, recovery). Whether a hook is still the newest is decided right before the write, so a
+  longer preparation paints nothing outdated.
+- **No repeat.** Only an ordinary turn's end (after 15 s) and an API error came back. Now the background process that goes on for
+  a hook first repeats its lost render, up to 20 times in about a minute and a half, until it is delivered or a newer hook owns
+  the terminal. A tool error's flash is not repeated, because it would cover the state painted after it.
+- **Order.** Hooks were ordered by when the helper read their input. Of hooks that start together, a tool's result could so count
+  as newer than the turn's end. On macOS the start of the hook's process counts now.
+- **Claude Code's own limit.** It ends a hook after the `timeout` in `hooks.json`. 5 s was too short under load; it is 20 s now.
+  Running sessions keep the old limit until a restart or `/reload-plugins`.
+
+Known limits: a bell that was lost with its render does not ring later. After `/exit` a terminal can keep its last colour when
+`claude` is gone before its last hook paints. Prevention: `tests/integration/render-delivery.bats`, on a terminal of its own.
+
+## A terminal is never painted again ("Unbound visual intent")
+
+macOS removes old files in `/tmp` one by one. When it took a terminal's `target.json` and left the `bound-intent.json` beside it,
+every later render was refused with `os-22`. Such an intent now binds nothing, and the next hook writes both files again. The
+app's own writer still refuses it. Prevention: "a terminal whose target record is gone" in
+`tests/integration/render-delivery.bats`.
 
 ## Every hook started a process for each folder above its files
 
@@ -39,12 +70,6 @@ Claude Code 2.1.358:
 Known limits: a permission hook that starts later than its own answer opens the dialog again until that agent's next batch of
 tools, or until a turn ends with no agent left. A `permission_prompt` notification that is overtaken by the answer paints red
 until the next tool result. Prevention: `tests/integration/open-dialogs.bats`, also with old routes.
-
-## An API error stays on "working" when its render is late
-
-A render that passes its 100 ms limit is lost. After an ordinary turn the idle fade paints again, but an API error and
-background work do not fade. Their lost render is now repeated up to three times, a second apart, until a newer hook owns the
-terminal. Prevention: "an API error whose render passes its time limit" in `tests/integration/true-eyes.bats`.
 
 ## A Claude session inside another one paints the outer session's terminal
 

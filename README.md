@@ -1075,7 +1075,7 @@ Optimized using bash builtins to minimize subprocess spawning:
 | Elapsed time | `$SECONDS` built-in |
 | Function returns | Global variable (no subshell) |
 
-All hooks run asynchronously with timeouts (5s processing, 10s idle/complete).
+All hooks run asynchronously with a timeout of 20s (5s at the session's end).
 
 ---
 
@@ -1172,7 +1172,7 @@ and terminal compatibility matrix.
 ## FAQ
 
 **Will TAVS slow down my AI agent?**
-No. All hooks run asynchronously with timeouts (5s processing, 10s idle). TAVS uses
+No. All hooks run asynchronously with a timeout of 20s. TAVS uses
 bash builtins to minimize subprocess spawning. Your agent never waits for TAVS.
 
 **Can I use TAVS with multiple agents at the same time?**

@@ -1,7 +1,7 @@
 # Recovery and managed output API
 
-Last Updated: 2026-12-27 (Europe/Vienna)
-Version: 1.94
+Last Updated: 2026-12-28 (Europe/Vienna)
+Version: 1.95
 
 ## Prompt cache signal
 
@@ -539,8 +539,8 @@ Bound and unbound publication share normalization, observation freshness, synthe
 regular-only repair, ordering and latest replacement. Bound publication additionally retains its
 target/alias proof, late producer check and exact binding. Supersession compares delivery/producer/
 device rather than a mis-keyed cached TTY field. Stale data is code 3; invalid records/storage are
-code 1. The whole portable metadata operation retains one 100 ms budget, tighter than native legacy
-post-lock publication. CLI success is empty output and grants no independent rendering authority.
+code 1. Publication inside a hook's render shares that render's budget (`HOOK_BUDGET`, 2 s); unbound
+publication retains one 100 ms budget, tighter than native legacy post-lock publication. CLI success is empty output and grants no independent rendering authority.
 
 ## Portable helper dispatcher
 
@@ -600,8 +600,8 @@ boundaries. Dispatcher isolation, CLI stale/storage classification and routing a
 visits at most 16 parent identities and rechecks the requested caller's generation/device before
 returning. Unrelated callers, cycles, missing identity, changed birth/device and deadline expiry
 refuse. The proof is separate from foreground identity and continuing terminal ownership.
-Its native-style 100 ms ancestry phase precedes the separate original 100 ms device transaction;
-neither promises an aggregate 100 ms command runtime. Dispatch must authenticate before mutation
+Its native-style 100 ms ancestry phase (2 s for a hook's render) precedes the separate device
+transaction; neither promises an aggregate command runtime. Dispatch must authenticate before mutation
 and before forking a writer, preserving helper-PID ancestry semantics. Core routing is connected above.
 
 ## Portable observation publication
@@ -615,7 +615,7 @@ Body, display metadata, intent, target and effects are not published by this ope
 `portable_record_io.read_latest` shares ordinary-intent and observation repair behavior: invalid
 regular data can be replaced; links, nonregular paths, storage errors and timeouts cannot. Strict
 synthetic intent reads do not recover invalid data. Observation validation/lock/read/write share
-one 100 ms metadata deadline. Owned/private tests verify ordering, regular repair, FIFO/link
+one metadata deadline of `HOOK_BUDGET` (2 s). Owned/private tests verify ordering, regular repair, FIFO/link
 refusal and lock timeout. The helper entry and core routing use this publisher.
 
 ## Portable organizer context
@@ -685,7 +685,7 @@ Synthetic output suppresses its alert and leaves observation identity unchanged.
 After successful output, exact global records are removed; selective records become inactive.
 Native pre-output cancellation also retains global debt until its reset actually completes.
 Completion failure reports delivered bytes accurately and retains unfinished
-records. All steps share the original 100 ms budget. Owned Mac PTYs verify this transaction;
+records. All steps share the render's budget. Owned Mac PTYs verify this transaction;
 helper verbs/hook routing are connected. Linux schema 2 runtime acceptance remains pending.
 
 ## Portable worker completion
@@ -693,7 +693,7 @@ helper verbs/hook routing are connected. Linux schema 2 runtime acceptance remai
 `portable_device_writer.output_lock` reuses the stable owned per-TTY lock with the supplied
 deadline. A before-open publisher releases it before bounded device open and output admission.
 `write_managed` optionally runs `after_write(fd, deadline)` after complete output, under the same
-lock and original 100 ms budget. Completion errors retain known written-byte counts, including
+lock and original budget. Completion errors retain known written-byte counts, including
 complete output with failed metadata completion. Parent timeout retains unknown output status.
 
 ## Portable intent publication
@@ -803,7 +803,10 @@ directory. Unknown data is unavailable. Schema 2 propagates this complete scope 
 records, cache keys and owner/producer comparisons. Actual Linux kernel acceptance remains pending.
 
 `portable_device_writer.write_managed` accepts trusted typed-caller callbacks, not an OSC stream.
-One 100 ms deadline covers fork, pre-open work, device open, lock, preparation and output. The
+One deadline covers fork, pre-open work, device open, lock, preparation and output: 100 ms
+(`DEVICE_BUDGET`) by default, 2 s (`HOOK_BUDGET`) for a hook's render, background, forced reset and
+context check. The output itself never has more than `DEVICE_BUDGET`, so a terminal that takes
+nothing holds its writer no longer than before. The
 child closes inherited standard channels and checks expiry before new phases. It opens the TTY
 before output-lock acquisition. The lock is a stable regular owned 0600 file. Policy ancestry is
 checked before creating its parent or mutex and again before opening the mutex. A timeout requests
@@ -920,7 +923,10 @@ and new-prompt identity work. A newer hook after precheck therefore preserves it
 final native validation still rejects the stale visual batch. Meaningful hooks retain those actions.
 Tool-error restore retries code 1 once after 50 ms, rechecking its original context each attempt.
 Synthetic core returns final render status; ordinary render failures retain hook exit 0.
-Each helper call keeps its 100 ms budget. Persistent failures await a new hook or recovery.
+A hook's lost render (code 1) is repeated by the one background process that goes on for the hook,
+before that process paints anything of its own (`_tavs_render_repeat`: 20 tries in about a minute and
+a half, ended by code 3). An observation that was not published is published first
+(`_tavs_organizer_observe`). After that, persistent failures await a new hook or recovery.
 Current palette, background, title and image styling is composed inside the writer transaction;
 the payload is ephemeral and is not retained as output history.
 
