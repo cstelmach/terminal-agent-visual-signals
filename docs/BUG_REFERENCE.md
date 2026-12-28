@@ -1,7 +1,7 @@
 # Bug Reference
 
 Last Updated: 2026-12-28 (Europe/Vienna)
-Version: 2.09
+Version: 2.10
 
 ## The end of a turn is lost, and the tab stays orange
 
@@ -35,8 +35,21 @@ A hook that the 400 ms grace period refused had already told the helper that it 
 before it could no longer paint either: the colour of a failed tool stayed although the session went on (without any load,
 when two tools ran in parallel), and a lost colour was not repeated. Such a hook now leaves before it counts, like one that an
 open dialog stops. A subagent's end while others run painted only the title; it brings the working colour along now. Found by
-review on 2026-12-28. Known limits: a state that is switched off (`ENABLE_SUBAGENT="false"`) still counts and paints nothing; when
-the write arrives but its answer passes the time limit, a bell can ring twice. Prevention: the last tests of
+review on 2026-12-28.
+
+A second review the same day found more of this kind, repaired as well:
+
+- Taking back a failed tool's colour asked only the helper for a newer hook. When a permission prompt had opened meanwhile and its
+  message to the helper was lost, the working colour covered the prompt until it was answered. Every background process now asks
+  the list of started hooks first.
+- A subagent that ended with its permission prompt still open left the terminal red when the state table was busy.
+- Several subagents that ended during a compaction changed its colour to theirs.
+- A subagent that ended up to half a second after the turn showed "working" over the finished turn, also without any load.
+- A subagent that started within the grace period was not counted, so the first end of another one looked like the last.
+
+Known limits: a state that is switched off (`ENABLE_SUBAGENT="false"`, `ENABLE_IDLE="false"`) still counts and paints nothing; when
+the write arrives but its answer passes the time limit, a bell can ring twice; a failed tool's colour is taken back for about ten
+seconds only, so a terminal that is blocked for longer keeps an older colour until the next hook. Prevention: the last tests of
 `tests/integration/render-delivery.bats`.
 
 ## A terminal is never painted again ("Unbound visual intent")

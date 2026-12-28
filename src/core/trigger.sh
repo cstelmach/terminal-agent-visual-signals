@@ -112,8 +112,10 @@ fi
 
 # A SubagentStop while no turn runs changes nothing: Claude Code fires one for its own internal agents
 # too (the session recap 180 s after a turn, a mod's fork), with no SubagentStart before it. It leaves
-# before the observation, so that the resting state's timer keeps the terminal.
+# before the observation, so that the resting state's timer keeps the terminal. A turn's end writes its state only after
+# its render: a working state from before that end is over too.
 if [[ "$1" == subagent-stop && "${_TAVS_DIALOG_CLOSED:-0}" != 1 ]] && (( $(get_subagent_count) <= 1 )) && read_session_state; then
+    [[ -z "${_TAVS_TURN_ENDED:-}" ]] || (( SESSION_TIME > _TAVS_TURN_ENDED )) || SESSION_STATE=complete
     case "$SESSION_STATE" in
         processing|subagent|compacting|tool_error) ;;
         *) decrement_subagent_count >/dev/null; exit 0 ;;
@@ -231,7 +233,10 @@ case "$1" in
     compacting) should_change_state compacting ;;
     subagent|subagent-start) should_change_state subagent ;;
 esac || {
-    [[ "$1:${2:-}" != processing:new-prompt ]] || _tavs_new_prompt
+    case "$1:${2:-}" in
+        processing:new-prompt) _tavs_new_prompt ;;
+        subagent*) [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]] || increment_subagent_count ;;
+    esac
     exit 0
 }
 
@@ -473,11 +478,11 @@ case "$STATE" in
             _tavs_cache_restart processing "${_TAVS_STATE_TIME_MS:-}"
         else
             [[ "$DEBUG_ALL" == "1" ]] && echo "[TAVS] Subagent complete, $remaining_count still active" >&2
-            # Its dialog went with it: the working state again
-            [[ "${_TAVS_DIALOG_CLOSED:-0}" != 1 ]] || record_state "subagent"
             # The state stays, and its title takes the new count. Its colour comes along: from here on this hook owns the
             # terminal, so nobody else would bring back one that was lost, or end a tool error's flash.
-            read_session_state || SESSION_STATE=subagent
+            # When its dialog went with it, that is the working state, whatever a busy table still says.
+            if [[ "${_TAVS_DIALOG_CLOSED:-0}" == 1 ]]; then record_state "subagent"; SESSION_STATE=subagent
+            else read_session_state || SESSION_STATE=subagent; fi
             _tavs_stop_state="" _tavs_stop_bg=""
             case "$SESSION_STATE" in
                 processing) [[ "$ENABLE_PROCESSING" != "true" ]] || _tavs_stop_state=processing _tavs_stop_bg="$COLOR_PROCESSING" ;;
@@ -492,7 +497,9 @@ case "$STATE" in
             should_send_title "subagent" && set_tavs_title "subagent"
             # The row stays as it is (subagents still run, or a dialog is open): the timer restarts
             # for the state it holds, with its time
-            _tavs_cache_restart_held subagent
+            if [[ "${_TAVS_DIALOG_CLOSED:-0}" == 1 ]]; then _tavs_cache_restart subagent "${_TAVS_STATE_TIME_MS:-}"
+            elif [[ "$SESSION_STATE" == compacting ]]; then _tavs_cache_restart_held compacting
+            else _tavs_cache_restart_held subagent; fi
         fi
         ;;
 

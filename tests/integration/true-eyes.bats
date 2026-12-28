@@ -175,10 +175,7 @@ ROWS
     : > "$TEST_HOME/returned"
     wait "$late"
     _until 80 eval '[[ "$(_bg)" == "$QUESTION" ]]' || { kill "$busy"; cat "$RUNTIME_DIR/renders"; return 1; }
-    # By one process only: a second one would ring again
-    sleep 3
     kill "$busy"
-    [[ "$(_count bells)" == 1 ]] || { cat "$RUNTIME_DIR/renders"; return 1; }
 }
 
 @test "a render that a lock or a pause refused is not tried again" {

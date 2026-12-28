@@ -206,6 +206,8 @@ _tavs_render_flush() {
     else
         result=1
     fi
+    # A background process asks the list of started hooks first: the helper does not know a newer one whose observation was lost
+    if [[ "$result" == 0 && "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]] && _tavs_hook_overtaken; then result=3; fi
     if [[ "$result" == 0 ]]; then
         _tavs_organizer_observe || result=$?
         # The hook itself may paint without its observation, unless a newer one is known; a background process may not

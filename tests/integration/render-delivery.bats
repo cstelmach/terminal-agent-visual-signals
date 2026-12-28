@@ -19,6 +19,8 @@ HOOKS = {"prompt": ("UserPromptSubmit", ["processing", "new-prompt"], {}),
          "tool": ("PostToolUse", ["processing"], {"tool_name": "Read"}),
          "permission": ("PermissionRequest", ["permission", "batch"], {"tool_name": "Bash"}),
          "answer": ("PostToolUse", ["processing"], {"tool_name": "Bash"}),
+         "agent-asks": ("PermissionRequest", ["permission", "batch"], {"tool_name": "Bash", "agent_id": "a1"}),
+         "compact": ("PreCompact", ["compacting"], {}),
          "agent": ("SubagentStart", ["subagent-start"], {"agent_id": "a1", "agent_type": "Explore"}),
          "agent-end": ("SubagentStop", ["subagent-stop"], {"agent_id": "a1", "agent_type": "Explore"}),
          "error": ("PostToolUseFailure", ["tool_error"], {"tool_name": "Bash"}),
@@ -63,6 +65,21 @@ def session():
                 if pin:
                     pinned(600)
 
+    def signal():
+        """The prompt cache file of a status line: with it every hook leaves a timer behind."""
+        (root / f"signal/{SESSION}.env").write_text(
+            f"v=1\nsession={SESSION}\nexpires={int(time.time()) + 3000}\nttl=1h\ntokens=1000\nkeep=0\nkeep_text=\nrest=0\n"
+            f"checkpoint=\nwritten={int(time.time() * 1000)}\n")
+
+    def newer():
+        """A hook that started later and has told nobody but the list of started hooks yet."""
+        with open(root / "state" / f"hooks.{os.ttyname(0).replace('/', '_')}", "a") as started:
+            started.write(f"{int((time.time() + 60) * 1000)}\n")
+
+    def until(true):
+        while not true():
+            time.sleep(0.01)
+
     start("prompt").wait()
     if scenario == "parallel":
         hooks = [start("tool") for _ in range(11)] + [start("stop")]
@@ -82,10 +99,51 @@ def session():
             start(name).wait()
             time.sleep(0.5)
         held("answer", "agent-end")
+    elif scenario == "one-bell":
+        # The state table is busy all the time, the terminal only until the render is lost; the observation arrives
+        signal()
+        with open(root / "state/state.lock", "a") as table, \
+                open(root / "run/organizer" / f"writer-{key(os.ttyname(0))}.lock", "a") as lock:
+            fcntl.flock(table, fcntl.LOCK_EX)
+            before = {file: file.read_bytes() for file in (root / "run/organizer").glob("observation-*")}
+            hook = start("permission")
+            until(lambda: any(file.read_bytes() != content for file, content in before.items()))
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            until(lambda: "current render unavailable" in (root / "errors").read_text())
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            hook.wait()
+    elif scenario == "counted":
+        newer()
+        held("stop")
+    elif scenario == "restored":
+        start("error").wait()
+        newer()
+        time.sleep(3)
+    elif scenario == "asked-and-gone":
+        for name in ("agent", "agent", "agent-asks"):
+            start(name).wait()
+            time.sleep(0.5)
+        with open(root / "state/state.lock", "a") as table:
+            fcntl.flock(table, fcntl.LOCK_EX)
+            start("agent-end").wait()
+    elif scenario == "compacting":
+        signal()
+        for name in ("agent", "agent", "agent", "compact", "agent-end", "agent-end"):
+            start(name).wait()
+            time.sleep(0.5)
+    elif scenario == "just-ended":
+        start("agent").wait()
+        # The turn's end is known, but its state is not in the table yet, because its render waits
+        turn = root / "state" / f"turn.{os.ttyname(0).replace('/', '_')}"
+        with open(root / "run/organizer" / f"writer-{key(os.ttyname(0))}.lock", "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            stop = start("stop")
+            until(lambda: turn.read_text().split()[4] != "-")
+            start("agent-end").wait()
+            stop.wait()
     elif scenario == "flash":
         failed = start("error")
-        while " tool_error " not in (root / "state/state").read_text():
-            time.sleep(0.01)
+        until(lambda: " tool_error " in (root / "state/state").read_text())
         pinned(0.7)  # over before the error's colour gives way after 1.5 s
         start("tool").wait()
         failed.wait()
@@ -159,6 +217,8 @@ _terminal() {
 @test "a hook that the grace period refuses leaves the lost colour of the hook before it to that one's repeat" {
     _terminal refused 🟠
     [[ "$output" =~ \ 🔴\ bell\ 11\;#473D2F\ 🟠$ ]]
+    # It paints nothing, but its subagent runs
+    [[ "$(find "$ROOT/xdg" -name 'subagent-count.*' -exec cat {} +)" == 1 ]]
 }
 
 @test "a subagent's end while others run brings back the working colour that was lost before it" {
@@ -169,6 +229,40 @@ _terminal() {
 @test "a failed tool's colour goes although another tool's result came right after it" {
     _terminal flash 🟠
     [[ "$output" =~ \ ❌\ 11\;#473D2F\ 🟠$ ]]
+}
+
+@test "a lost permission prompt rings once although the state table is busy" {
+    _terminal one-bell 🔴
+    [[ "$output" =~ \ 11\;#[0-9A-F]+\ 🔴\ bell && "$output" != *bell*bell* ]]
+    # One process repeats it: with a second one it depends on the moment whether the bell rings again
+    [[ "$(cat "$ROOT"/state/timers.* | wc -l)" -eq 1 ]]
+}
+
+@test "the end of a turn whose observation was lost changes nothing once a newer hook has started" {
+    _terminal counted 🟠
+    [[ "$output" != *🟢* ]] && grep -q ' processing ' "$ROOT/state/state"
+}
+
+@test "a failed tool's colour is not taken back over a newer hook that only the list of started hooks knows" {
+    _terminal restored ❌
+    [[ "$output" == *❌ ]]
+}
+
+@test "a subagent's end takes its permission prompt from the screen although the state table is busy" {
+    _terminal asked-and-gone 🔀
+    [[ "$output" =~ \ 🔴\ bell\ 11\;#[0-9A-F]+\ 🔀$ ]]
+}
+
+@test "a compaction keeps its colour when several subagents end meanwhile" {
+    _terminal compacting 🔀
+    local colours=" ${output#*🔄}"
+    [[ "$output" =~ (11\;#[0-9A-F]+)\ 🔄 ]]
+    [[ "$colours" == *"${BASH_REMATCH[1]}"* && "${colours//${BASH_REMATCH[1]}/}" != *"11;#"* ]]
+}
+
+@test "a subagent's end that comes while the turn's end is on its way does not show working" {
+    _terminal just-ended 🟢
+    [[ "${output##*🔀}" != *🟠* && "$output" =~ 🟢\ bell$ ]]
 }
 
 @test "a terminal whose target record is gone is painted by its next hook" {
