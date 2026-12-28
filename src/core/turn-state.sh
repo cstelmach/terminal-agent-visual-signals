@@ -26,6 +26,7 @@
 #   tavs_turn_gate <state> [argument]  a hook's part: records it, then sets _TAVS_HOOK_STATE and _TAVS_HOOK_ARG to
 #                             what the terminal shall show; 1 when the hook leaves the terminal alone
 #   tavs_turn_background      true while background work keeps the finished turn's session "at work"
+#   tavs_turn_end_state       how the ended turn stands on the screen, into _TAVS_END_STATE: complete, error or background
 #   tavs_turn_any_dialog [session]  true when any terminal, or this session, has an open dialog (needs no other module)
 # ==============================================================================
 
@@ -171,6 +172,12 @@ tavs_turn_background() {
     esac
 }
 
+tavs_turn_end_state() {
+    _TAVS_END_STATE=complete
+    if [[ "${_TAVS_TURN_AFTER:-none}" == failed ]]; then _TAVS_END_STATE=error
+    elif [[ "${_TAVS_TURN_AFTER:-none}" != none ]] && tavs_waits_mode && tavs_turn_background; then _TAVS_END_STATE=background; fi
+}
+
 tavs_turn_any_dialog() {
     local file tty session prompted began ended after dialogs
     for file in "${_TAVS_TMP_DIR:-${TAVS_TMP_DIR:-/tmp/tavs}}"/turn.*; do
@@ -288,7 +295,8 @@ tavs_turn_gate() {
                 # The main agent's result is older than its turn's end; a subagent's belongs to background work
                 [[ "$agent" == main ]] && return 1
                 if tavs_waits_mode; then
-                    [[ "$closed" == 1 ]] || return 1
+                    # Also when the prompt's own hook, still on its way, has not painted it yet: this one overtakes it
+                    [[ -n "$before" ]] || return 1
                     _tavs_turn_show complete resume
                 fi
             fi ;;

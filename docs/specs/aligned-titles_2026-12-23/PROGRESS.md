@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 16:55
+**Last Updated:** 2026-12-28 19:36
 
 ---
 
@@ -29,7 +29,8 @@
 | Phase 5: Columns | DONE | 2026-12-27 22:21 | 2026-12-28 12:28 | f94efa3 | full run good | | G1, G3, G4 and G6 hold with the 721 real names; reviewed, findings repaired |
 | Phase 6: Reliable delivery | DONE | 2026-12-28 12:51 | 2026-12-28 17:15 | 88d22d6 | full run good | | reviewed (go live), findings repaired; `295b4a0` is live, the rest goes live with Phase 8 |
 | Phase 7: Preset, tools and docs | DONE | 2026-12-28 15:59 | 2026-12-28 17:15 | 073927e | full run good | | all four steps; the same full run of `88d22d6` |
-| Phase 8: Landing | In Progress | 2026-12-28 17:01 | | | | | two final reviews under way |
+| Phase 8: Landing | DONE | 2026-12-28 17:01 | 2026-12-28 19:36 | bd4cc1d | full run good | | live since 18:31, 13 of 13 sessions agree after an hour; the person's own layout since 19:28 |
+| Phase 9: The overtaken prompt | In Progress | 2026-12-28 21:26 | | | | | the person's yes covers repair, landing and sync |
 
 **Status values:** Not Started, In Progress, DONE, Blocked
 
@@ -38,6 +39,73 @@
 ## Log
 
 _(Most recent first)_
+
+### The person's answers, 2026-12-28 19:27
+
+Asked with AskUserQuestion after they had seen the layout live.
+
+1. **The layout:** no usage (icon and tokens), no session id, no "project id" (taken as the country flag, which the new layout does not have anyway). "No need to remove the
+   functionality, just toggle it off." Done at 19:28 in `~/.tavs/user.conf`: preset `none` with their own format, eyes `waits`; the name has 200 points instead of 84. Measured before on 600
+   titles from the real names (project 0.79 pt apart, ends at 218.6 pt in a tab), after it live (0.46 pt). `tavs set title-preset board` brings usage and id back; the old titles
+   with flags are in the backup `~/.tavs/backups/2026-12-28-title-preset/user.conf`, the file with the plain preset beside it (`user.conf.board`).
+2. **Push** `main` and the title branch, with the handoff commits of today: yes.
+3. **The overtaken prompt:** a small round of its own first, with review, full run and sync. That is Phase 9 now (SPEC D20). The board chain starts after it.
+
+"Why do some sessions have flags?" Those still show the old layout: a session takes the new one with its next hook.
+No tool reads the session id from the title (checked: the workspace snapshot joins windows and sessions by process and terminal; the board's jump uses the record).
+
+### Phase 8: the landing is live, 2026-12-28 18:42
+
+**The prompt again named the spec "Attention".** Its start condition does not hold (the installed app is the build of 3 October, without a board), so the work
+went on here.
+
+**Landed:** `bd4cc1d` on `main` (`--no-ff`, 18:30), `tavs sync` 18:30:56 to 18:31:06, all 12 plugin copies equal the source (87 files each). 18:31: preset `board` in
+`~/.tavs/user.conf`, `no-title` in Ghostty's `bell-features`. Backups of both files: `~/.tavs/backups/2026-12-28-title-preset/`. Not pushed: that needs its own yes.
+
+**Way back:** `tavs set title-preset none`, then `tavs sync` from a checkout of `fbede67`. Tried once before the landing in a throwaway home with a copy of the live
+plugin folder and of the live settings: after each sync every code file equals its source, and `none` brings every setting back.
+
+**Tests**
+- Full run of `88d22d6` (17:15): 1742 good in the first pass, nothing fails only on the branch. That closed Phases 6 and 7.
+- Full run of `4e8d6ad` (18:13): 1752 good in the first pass, nothing fails only on the branch.
+- After that only `f2839aa` was taken out again; 182 of 183 tests in the ten files around it pass. The other one ("a warm cache keeps the worker on") gives the worker 3 s
+  and fails 1 of 3 times on the old code too.
+
+**Reviews** (`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-*`)
+
+| Report | Verdict | What came of it |
+|---|---|---|
+| `final_claude_1703` | go live after one step; 0 critical, 3 important, 5 minor | 1 repaired (`3e1591b`), 3 repaired (`4e8d6ad`), 2 is a known limit |
+| `final_codex_1703` | not yet; 0 critical, 1 important, 11 minor | B1 repaired (`e448789`), the rest older or needing exact timing |
+| `repairs-4e8d6ad_claude_1758` | go live without `f2839aa` | taken out (`d9e3306`) |
+
+**Found while preparing the landing**
+- `tavs set` deleted the last setting of a file without a final newline, and the live `user.conf` was one. The switch would have lost `TAVS_PAUSE_FG_DARK`.
+- Ghostty keeps an omitted `bell-features` entry at its default, and `title` is on by default. SPEC step 4 ("take `title` out") would have changed nothing.
+
+**Live measurement** (`python3 /Volumes/external/agent-data/scratch/tavs/aligned-titles/phase8/live_columns.py`, read-only, 3 s)
+
+| Time | Aligned titles | Project apart (limit 1 pt) | Usage (5) | Id (5.5) | `tavs board check` |
+|---|---|---|---|---|---|
+| 18:37 | 4 | 0.46 | 0.59 | 0.19 | 17 of 18 agree, the other one "perhaps a background command" |
+| 19:33 | 2 | 0.20 | 0.35 | 0.08 | 13 of 13 agree |
+| 19:35, the person's own layout (`live_own.py`) | 4 | 0.31 | - | - | |
+
+A session takes the new layout with its next hook; a resting one keeps the old one until then. Ghostty's bell still stands in front of 8 titles until its config is reloaded.
+
+**What did not work:** my own repair for the overtaken prompt (`f2839aa`). It took the state row back after a refusal, but the overtaking hook is often showing that
+prompt itself, so it rang twice (10 of 25 rounds). The reviewer's trial (`/Volumes/external/agent-data/scratch/tavs/aligned-titles/review-repairs-4e8d6ad/fix2.patch`, with the
+test in finding 4 of that report) removed both faults in the same rounds. It needs its own review and full run.
+
+**Next steps**
+1. Phase 9 (PLAN): the overtaken prompt, in a round of its own. Its landing and sync are approved.
+2. The person reloads Ghostty's config (Cmd+Shift+,): at 19:35 its bell still stood in front of 7 titles, more than at 18:53. Sessions from before 09:30 need a restart or
+   `/reload-plugins` for the new hook routes.
+3. Then the board chain: its worktree `session-board` with the branch `feat/session-board` is there, at `bd4cc1d`. Merge `main` into it after Phase 9.
+4. Later, not part of this spec: `fix2.patch` for the overtaken prompt; the other minor findings of the two final reviews; 41 idea files in `docs/ideas/`.
+
+**To clean up later** (nothing deleted): the scratch folder's `phase8/` and `review-final-claude/`, `review-repairs-4e8d6ad/`; about 600 `tavs-isolated.*` folders in the
+temporary folder; the lists below. The temporary worktree `aligned-titles-phase8` is removed, its commits are on the branch.
 
 ### Handoff, 2026-12-28 16:55: Phases 6 and 7 are built, one full run decides about both
 

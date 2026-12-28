@@ -307,6 +307,23 @@ case "$STATE" in
         record_state "$_tavs_permission_base"
         # The prompt cache keeps counting while the prompt hides the status line
         _tavs_cache_restart "$_tavs_permission_base" "${_TAVS_STATE_TIME_MS:-}"
+        # The row, written first so that no other hook paints the same prompt meanwhile, says that a prompt is on the screen.
+        # A newer hook can own the terminal, whether this render was refused, lost or is painted over in a moment. If the newest
+        # one shows a prompt, often this very one, the row is right. If it is a parallel call's result, the row takes the state
+        # that this one shows, or no later hook shows the prompt. A newer hook leaves its line before it writes its row, so none
+        # is missed here.
+        if _tavs_hook_overtaken; then
+            _tavs_hook_newest
+            if [[ -n "$_TAVS_NEWEST_STATE" && "$_TAVS_NEWEST_STATE" != permission ]] && read_session_state \
+                && [[ "$SESSION_STATE $SESSION_TIME" == "$_tavs_permission_base ${_TAVS_STATE_TIME_MS:-}" ]]; then
+                if [[ "$_TAVS_NEWEST_STATE" == complete ]]; then
+                    tavs_turn_read || true
+                    tavs_turn_end_state
+                    _TAVS_NEWEST_STATE="$_TAVS_END_STATE"
+                fi
+                record_state "$_TAVS_NEWEST_STATE"
+            fi
+        fi
         ;;
 
     complete)
@@ -316,12 +333,13 @@ case "$STATE" in
         [[ "${2:-}" == resume ]] || reset_subagent_count  # Reset subagent tracking on complete
 
         # An API error waits for the person (the calm red of a question); background work goes on (eye mode "waits")
-        _tavs_end=complete _tavs_end_bg="$COLOR_COMPLETE" _tavs_end_image=complete
-        if [[ "${_TAVS_TURN_AFTER:-none}" == failed ]]; then
-            _tavs_end=error _tavs_end_bg="${COLOR_PERMISSION_QUESTION:-$COLOR_PERMISSION}" _tavs_end_image=permission
-        elif [[ "${_TAVS_TURN_AFTER:-none}" != none ]] && tavs_waits_mode && tavs_turn_background; then
-            _tavs_end=background _tavs_end_bg="$COLOR_SUBAGENT" _tavs_end_image=subagent
-        fi
+        tavs_turn_end_state
+        _tavs_end="$_TAVS_END_STATE"
+        case "$_tavs_end" in
+            error) _tavs_end_bg="${COLOR_PERMISSION_QUESTION:-$COLOR_PERMISSION}" _tavs_end_image=permission ;;
+            background) _tavs_end_bg="$COLOR_SUBAGENT" _tavs_end_image=subagent ;;
+            *) _tavs_end_bg="$COLOR_COMPLETE" _tavs_end_image=complete ;;
+        esac
 
         if [[ "$ENABLE_COMPLETE" == "true" ]]; then
             should_send_bg_color && send_osc_bg "$_tavs_end_bg"

@@ -134,6 +134,7 @@ def session():
             time.sleep(0.5)
     elif scenario == "just-ended":
         running = int(sys.argv[4])
+        time.sleep(0.5)  # the prompt's state is protected from lower ones for 0.4 s
         for _ in range(running):
             start("agent").wait()
         # The turn's end is known, but its state is not in the table yet, because its render waits

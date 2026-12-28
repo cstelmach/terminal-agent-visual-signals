@@ -170,6 +170,7 @@ SH
     printf '%s' '{"prompt":"PROMPT_BODY_SENTINEL","tool_input":{"x":"TOOL_BODY_SENTINEL"},"permission_mode":"plan","session_id":"fixture","cwd":"/fixture","hook_event_name":"PermissionRequest"}' > "$CASE_DIR/payload.json"
     run _owned_pty bash -c '
         bash "$1/src/agents/claude/trigger.sh" permission ARG_BODY_SENTINEL < "$2/payload.json"
+        sleep 0.5 # a permission is protected from lower states for 0.4 s
         bash "$1/src/core/trigger.sh" processing ARG_BODY_SENTINEL < "$2/payload.json"
     ' _ "$REPO_ROOT" "$CASE_DIR"
     [ "$status" -eq 0 ]

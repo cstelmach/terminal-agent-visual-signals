@@ -79,27 +79,39 @@ _tavs_organizer_begin() {
     _tavs_organizer_observe || printf 'tavs: organizer observation unavailable\n' >&2
 }
 
-# Every hook that is going to paint a whole state leaves its delivery time here, without a lock, before the helper can hold
-# it up. An observation can pass its time limit like a render, and then nothing else would tell an older hook's repeat that
-# a newer one is there. A hook that paints nothing must not: the older one's lost colour would never come.
+# Every hook that is going to paint a whole state leaves its delivery time and that state here, without a lock, before the
+# helper can hold it up. An observation can pass its time limit like a render, and then nothing else would tell an older
+# hook's repeat that a newer one is there. A hook that paints nothing must not: the older one's lost colour would never come.
 _tavs_hook_started() {
     local file="${_TAVS_TMP_DIR:-}/hooks.${TTY_SAFE:-}"
     [[ -O "${_TAVS_TMP_DIR:-}" && -n "${TTY_SAFE:-}" && ! -L "$file" && "${TAVS_DELIVERED_MS:-}" =~ ^[0-9]+$ ]] || return 0
     # A prompt and a session's start and end begin the list anew, unless a newer hook is on it already
     case "$1" in
         reset:*|processing:new-prompt)
-            if ! _tavs_hook_overtaken; then printf '%s\n' "$TAVS_DELIVERED_MS" 2>/dev/null > "$file" || true; return 0; fi ;;
+            if ! _tavs_hook_overtaken; then printf '%s %s\n' "$TAVS_DELIVERED_MS" "${1%%:*}" 2>/dev/null > "$file" || true; return 0; fi ;;
     esac
-    printf '%s\n' "$TAVS_DELIVERED_MS" 2>/dev/null >> "$file" || true
+    printf '%s %s\n' "$TAVS_DELIVERED_MS" "${1%%:*}" 2>/dev/null >> "$file" || true
 }
 
 _tavs_hook_overtaken() {
-    local file="${_TAVS_TMP_DIR:-}/hooks.${TTY_SAFE:-}" time
+    local file="${_TAVS_TMP_DIR:-}/hooks.${TTY_SAFE:-}" time state
     [[ -f "$file" && "${TAVS_DELIVERED_MS:-}" =~ ^[0-9]+$ ]] || return 1
-    while read -r time; do
+    while read -r time state; do
         [[ "$time" =~ ^[0-9]+$ ]] && (( time > TAVS_DELIVERED_MS )) && return 0
     done < "$file"
     return 1
+}
+
+# The state of the newest hook on the list, into _TAVS_NEWEST_STATE: what stays on the screen once all have painted. Empty
+# when nobody knows (no list, or a line without a state from before an update).
+_tavs_hook_newest() {
+    local file="${_TAVS_TMP_DIR:-}/hooks.${TTY_SAFE:-}" time state newest=0
+    _TAVS_NEWEST_STATE=""
+    [[ -f "$file" ]] || return 0
+    while read -r time state; do
+        [[ "$time" =~ ^[0-9]+$ ]] && (( time > newest )) && newest="$time" _TAVS_NEWEST_STATE="$state"
+    done < "$file"
+    return 0
 }
 
 # Publishes the hook's observation, once: _TAVS_OBSERVATION keeps the state until the helper has answered. Without it no

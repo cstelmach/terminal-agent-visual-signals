@@ -228,6 +228,30 @@ The repairs of Phase 6 after `295b4a0` go live here too: no third interim landin
 ### Definition of Done
 - [ ] The three acceptance criteria of SPEC Phase 8
 
+## Phase 9: The overtaken prompt
+
+The person's yes of 2026-12-28 covers the repair, its landing and the sync. Do it before the board chain.
+
+### Implementation Steps
+1. Take `f2839aa` in again (`git revert d9e3306`) and add the condition the review tried (`/Volumes/external/agent-data/scratch/tavs/aligned-titles/review-repairs-4e8d6ad/fix2.patch`):
+   each line of `hooks.<tty>` gets the hook's state after its time (`_tavs_hook_started`, both `printf`), `_tavs_hook_overtaken [state]` can ask for a newer hook with that
+   state, and the permission branch takes its row back only when no newer hook on the list shows a prompt (`! _tavs_hook_overtaken permission`).
+2. Check what the review left out: three hooks at once; workers that already run and read the list's old form; the `permission_prompt` notification.
+3. Then `docs/BUG_REFERENCE.md` (the known limit of the overtaken prompt goes, the two repairs that did not hold stay named).
+
+### Files to Create/Modify
+- `src/core/organizer-state.sh`, `src/core/trigger.sh`, `docs/BUG_REFERENCE.md`
+
+### Tests to Write
+- `tests/integration/open-dialogs.bats`: the test of `f2839aa`, and the one in finding 4 of
+  `/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-repairs-4e8d6ad_claude_1758.md` (a late prompt that another prompt's hook overtook).
+
+### Check
+- The review's driver without artificial delay (`nat.sh` beside the patch), 25 rounds each: nothing rings twice, nothing stays hidden, no red after the answer.
+
+### Definition of Done
+- [ ] The three acceptance criteria of SPEC Phase 9, with one independent review and a full run (`verify_lanes.py <commit>`)
+
 ## Risk Areas
 
 | Risk | Phase | Mitigation |
