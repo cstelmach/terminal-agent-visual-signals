@@ -30,7 +30,7 @@
 | Phase 6: Reliable delivery | DONE | 2026-12-28 12:51 | 2026-12-28 17:15 | 88d22d6 | full run good | | reviewed (go live), findings repaired; `295b4a0` is live, the rest goes live with Phase 8 |
 | Phase 7: Preset, tools and docs | DONE | 2026-12-28 15:59 | 2026-12-28 17:15 | 073927e | full run good | | all four steps; the same full run of `88d22d6` |
 | Phase 8: Landing | DONE | 2026-12-28 17:01 | 2026-12-28 19:36 | bd4cc1d | full run good | | live since 18:31, 13 of 13 sessions agree after an hour; the person's own layout since 19:28 |
-| Phase 9: The overtaken prompt | Not Started | | | | | | the person's yes covers repair, landing and sync |
+| Phase 9: The overtaken prompt | In Progress | 2026-12-28 21:26 | | | | | the person's yes covers repair, landing and sync |
 
 **Status values:** Not Started, In Progress, DONE, Blocked
 
