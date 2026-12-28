@@ -304,7 +304,8 @@ _checkpoint_title_conf() {
 }
 
 @test "during the idle fade {CACHE} follows the minutes, and a cache cold at the fade's end shows ❄️ (review 10b)" {
-    _signal 62
+    # The worker has four seconds to start: its first title has to show the two minutes
+    _signal 64
     FIXTURE_STAGE=5 _run idle
     _until 60 _rendered '^|.*🪫1m'
     _run kill
