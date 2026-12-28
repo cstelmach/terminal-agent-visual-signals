@@ -307,6 +307,12 @@ case "$STATE" in
         record_state "$_tavs_permission_base"
         # The prompt cache keeps counting while the prompt hides the status line
         _tavs_cache_restart "$_tavs_permission_base" "${_TAVS_STATE_TIME_MS:-}"
+        # A parallel call's result that overtook this hook had its colour refused: the row, written first so that no other hook
+        # paints the same prompt meanwhile, must not go on saying that the prompt is on the screen, or no later hook shows it
+        if [[ "${_TAVS_MANAGED_STALE:-0}" == 1 ]] && read_session_state \
+            && [[ "$SESSION_STATE $SESSION_TIME" == "$_tavs_permission_base ${_TAVS_STATE_TIME_MS:-}" ]]; then
+            record_state processing
+        fi
         ;;
 
     complete)
