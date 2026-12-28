@@ -238,6 +238,36 @@ get_fallback_title() {
     esac
 }
 
+# The format of a state's title into _TAVS_TITLE_FORMAT_NOW, with 4-level fallback:
+#   Level 1: {AGENT}_TITLE_FORMAT_{STATE} (agent+state specific)
+#   Level 2: {AGENT}_TITLE_FORMAT          (agent-wide)
+#   Level 3: TAVS_TITLE_FORMAT_{STATE}     (global per-state)
+#   Level 4: TAVS_TITLE_FORMAT             (global default)
+# Levels 1-2 resolved by _resolve_agent_variables() into TITLE_FORMAT_* / TITLE_FORMAT
+_tavs_title_format() {
+    # Note: zsh has issues with brace expansion in ${:-} defaults, use intermediate var
+    local _default_format='{DIR_ICON} {FACE} {AGENTS} «{CONTEXT_FOOD}{CONTEXT_PCT}» {SESSION_ID} {BASE}'
+    # Normalize idle variants (idle_1, idle_2, ...) to base state "idle"
+    local _format_state="$1" state_upper format=""
+    [[ "$_format_state" == idle_* ]] && _format_state="idle"
+    case "$_format_state" in error|background) _format_state="complete" ;; esac
+    state_upper=$(printf '%s' "$_format_state" | tr '[:lower:]' '[:upper:]' | tr '-' '_')
+
+    eval "format=\${TITLE_FORMAT_${state_upper}:-}"
+    [[ -z "$format" ]] && format="${TITLE_FORMAT:-}"
+    [[ -z "$format" ]] && eval "format=\${TAVS_TITLE_FORMAT_${state_upper}:-}"
+    _TAVS_TITLE_FORMAT_NOW="${format:-${TAVS_TITLE_FORMAT:-$_default_format}}"
+}
+
+# A column in a format (title-columns.sh)
+_TAVS_COLUMN_RE='\{[A-Z0-9_]+:[1-9][0-9]{0,3}\}'
+
+# True when the titles of a state have columns
+tavs_title_has_columns() {
+    _tavs_title_format "$1"
+    [[ "$_TAVS_TITLE_FORMAT_NOW" =~ $_TAVS_COLUMN_RE ]]
+}
+
 # Compose the full title with face, status icon, and base
 # Usage: compose_title "processing" -> "Ǝ[• •]E 🟠 ~/projects"
 compose_title() {
@@ -342,38 +372,17 @@ compose_title() {
         session_icon=$(get_session_icon 2>/dev/null)
     fi
 
-    # Compose using format template with 4-level fallback:
-    #   Level 1: {AGENT}_TITLE_FORMAT_{STATE} (agent+state specific)
-    #   Level 2: {AGENT}_TITLE_FORMAT          (agent-wide)
-    #   Level 3: TAVS_TITLE_FORMAT_{STATE}     (global per-state)
-    #   Level 4: TAVS_TITLE_FORMAT             (global default)
-    # Levels 1-2 resolved by _resolve_agent_variables() into TITLE_FORMAT_* / TITLE_FORMAT
-    # Note: zsh has issues with brace expansion in ${:-} defaults, use intermediate var
-    local _default_format='{DIR_ICON} {FACE} {AGENTS} «{CONTEXT_FOOD}{CONTEXT_PCT}» {SESSION_ID} {BASE}'
-    # Normalize idle variants (idle_1, idle_2, ...) to base state "idle"
-    local _format_state="$state"
-    [[ "$_format_state" == idle_* ]] && _format_state="idle"
-    case "$_format_state" in error|background) _format_state="complete" ;; esac
-    local state_upper
-    state_upper=$(printf '%s' "$_format_state" | tr '[:lower:]' '[:upper:]' | tr '-' '_')
-
-    # Level 1: Agent-specific + state-specific (e.g., CLAUDE_TITLE_FORMAT_PERMISSION)
-    local _agent_state_var="TITLE_FORMAT_${state_upper}"
-    local format=""
-    eval "format=\${${_agent_state_var}:-}"
-
-    # Level 2: Agent-specific all-states (e.g., CLAUDE_TITLE_FORMAT)
-    [[ -z "$format" ]] && format="${TITLE_FORMAT:-}"
-
-    # Level 3: Global state-specific (e.g., TAVS_TITLE_FORMAT_PERMISSION)
-    if [[ -z "$format" ]]; then
-        eval "format=\${TAVS_TITLE_FORMAT_${state_upper}:-}"
+    # {TOKEN:N}: the token takes N points of the menu font. Only such a format reads the module and pays for it
+    _tavs_title_format "$state"
+    local title="$_TAVS_TITLE_FORMAT_NOW" _columns=false
+    if [[ "$title" =~ $_TAVS_COLUMN_RE ]]; then
+        source "${_TITLE_SCRIPT_DIR}/title-columns.sh"
+        tavs_columns_mark "$title"
+        title="$_TAVS_COLUMNS" _columns=true
     fi
-
-    # Level 4: Global default (backward compatible)
-    [[ -z "$format" ]] && format="${TAVS_TITLE_FORMAT:-$_default_format}"
-
-    local title="$format"
+    # Asked before a path or a title of the user's own is filled in, which can hold the same letters
+    local _facts=false
+    case "$title" in *"{PROJECT}"*|*"{WORKTREE}"*|*"{NAME}"*|*"{USAGE}"*) _facts=true ;; esac
 
     # When compact context eye is active, the right eye already shows the
     # context visual (food/circle/block/etc.). Suppress the matching
@@ -459,6 +468,18 @@ compose_title() {
         title="${title//\{MODE\}/${TAVS_PERMISSION_MODE:-}}"
     fi
 
+    # What the session works on (session-facts.sh). The session's name last, and quoted: it is taken as it is, also with
+    # a token's name or an "&" in it
+    if [[ "$_facts" == true ]]; then
+        local _TAVS_FACT_PROJECT="" _TAVS_FACT_WORKTREE="" _TAVS_FACT_NAME="" _TAVS_USAGE=""
+        type tavs_facts_load &>/dev/null && tavs_facts_load
+        [[ "$title" == *"{USAGE}"* ]] && type tavs_usage_load &>/dev/null && tavs_usage_load
+        title=${title//\{USAGE\}/"$_TAVS_USAGE"}
+        title=${title//\{WORKTREE\}/${_TAVS_FACT_WORKTREE:+⎇}}
+        title=${title//\{PROJECT\}/"$_TAVS_FACT_PROJECT"}
+        title=${title//\{NAME\}/"$_TAVS_FACT_NAME"}
+    fi
+
     # Clean up guillemet formatting and empty pipe-delimited fields, then collapse spaces
     # Guillemets: «|🦊» → «🦊», «🇩🇪|» → «🇩🇪», «|» → «» → (empty)
     # Pipes: (🟠||🇩🇪|🦊) → (🟠|🇩🇪|🦊) — collapse empty fields from missing context
@@ -471,6 +492,11 @@ compose_title() {
         -e 's/|)/)/g' \
         -e 's/||*/|/g' \
         -e 's/  */ /g; s/^ *//; s/ *$//')
+
+    if [[ "$_columns" == true ]]; then
+        tavs_columns_place "$title"
+        title="$_TAVS_COLUMNS"
+    fi
 
     printf '%s\n' "$title"
 }

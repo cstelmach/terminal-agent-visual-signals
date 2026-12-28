@@ -17,6 +17,11 @@ from portable_records import StaleRecordError
 
 
 _children = set()
+# What a terminal that takes nothing may cost its writer, and the whole transaction where somebody waits for it
+DEVICE_BUDGET = 100_000_000
+# A hook's transaction. On a busy Mac its many small look-ups take most of a second, and nobody waits for it. Whether it is
+# still the newest is decided under the lock right before the write, so a longer one paints nothing outdated.
+HOOK_BUDGET = 2_000_000_000
 
 
 def reap_completed():
@@ -87,16 +92,16 @@ def _perform(path, lock_path, before_open, prepare, deadline, after_write):
                 return False
             if not isinstance(data, bytes) or len(data) > 32_768:
                 raise OSError(errno.EINVAL, "Invalid output payload")
-            written = 0
+            written, device_deadline = 0, min(deadline, time.monotonic_ns() + DEVICE_BUDGET)
             try:
                 while written < len(data):
-                    _check(deadline)
+                    _check(device_deadline)
                     try:
                         count = os.write(fd, data[written:])
                     except InterruptedError:
                         continue
                     except BlockingIOError:
-                        left = max(0, (deadline - time.monotonic_ns()) / 1e9)
+                        left = max(0, (device_deadline - time.monotonic_ns()) / 1e9)
                         select.select([], [fd], [], left)
                         continue
                     if count == 0:
@@ -114,9 +119,9 @@ def _perform(path, lock_path, before_open, prepare, deadline, after_write):
         os.close(fd)
 
 
-def write_managed(path, lock_path, before_open, prepare, after_write=None):
+def write_managed(path, lock_path, before_open, prepare, after_write=None, budget=DEVICE_BUDGET):
     reap_completed()
-    deadline = time.monotonic_ns() + 100_000_000
+    deadline = time.monotonic_ns() + budget
     read_fd, write_fd = os.pipe()
     try:
         pid = os.fork()

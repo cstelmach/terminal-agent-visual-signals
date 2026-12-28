@@ -258,6 +258,8 @@ class PortableHelperTests(unittest.TestCase):
         token = encode_context(value, time.time())
         args = ["helper", "--managed-render", self.marker, self.runtime, "/dev/ttys043", token, "1"]
         for error, code in ((OSError(errno.ESTALE, "private-path target changed"), 1),
+                            # A rule owns the terminal: refused, not lost, so nothing tries again
+                            (OSError(errno.EBUSY, "private-path rule"), 4),
                             (StaleRecordError("private-token data changed"), 3)):
             with patch("portable_helper.device_number", return_value=123), \
                     patch("portable_helper.inspect", return_value={"generation": producer, "device": 123}), \
@@ -370,6 +372,21 @@ printf '%s' "$TTY_DEVICE" > "$HOME/registered-tty"
                 os.kill(actor, signal.SIGKILL)
                 os.waitpid(actor, 0)
             os.close(master)
+
+@unittest.skipUnless(sys.platform == "darwin", "Process start times are wall clock times only here")
+class PortableHelperDeliveryTests(unittest.TestCase):
+    def test_a_hook_is_delivered_when_its_process_started_and_not_when_the_helper_did(self):
+        # Hooks that start together reach the helper in any order on a busy Mac
+        path = Path(__file__).resolve().parents[2] / "src/core/portable_helper.py"
+        begin = time.time()
+        hook = subprocess.run(["/bin/bash", "-c", 'sleep 0.7; "$1" "$2" --organizer-intake claude "$PPID"; exit $?', "hook",
+                               sys.executable, str(path)], input=b'{"session_id":"a"}', capture_output=True, timeout=20)
+        fields = hook.stdout.decode().split("\0")
+        delivered = int(fields[fields.index("TAVS_DELIVERED_MS") + 1]) / 1000
+        self.assertLess(begin - 0.002, delivered)
+        self.assertLess(delivered, begin + 0.6)
+        self.assertEqual(int(decode_context(fields[fields.index("TAVS_ORGANIZER_CONTEXT") + 1], time.time())["observedAt"] * 1000),
+                         int(fields[fields.index("TAVS_DELIVERED_MS") + 1]))
 
 
 @unittest.skipUnless(sys.platform == "darwin", "Owned macOS helper/device acceptance")

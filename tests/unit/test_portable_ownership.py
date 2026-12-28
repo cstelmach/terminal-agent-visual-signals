@@ -214,6 +214,33 @@ class PortableOwnershipTests(unittest.TestCase):
         with self.assertRaises(OSError):
             self.store.cached_target(self.tty, self.deadline())
 
+    def test_dead_owners_are_passed_by_their_folder_name_and_the_living_owner_is_read(self):
+        # A terminal can have hundreds of them: reading each took longer than a render may
+        for pid in range(200, 230):
+            self.missing.add(pid)
+            path = self.save(dict(self.target, ttyOwner=generation(pid)))
+        path.write_bytes(b"broken")
+        self.save(self.target)
+        read = []
+        def counted(filename, *args, **kwargs):
+            read.append(filename)
+            return read_record(filename, *args, **kwargs)
+        with patch("portable_ownership.read_record", side_effect=counted):
+            self.assertEqual(self.store.cached(self.tty, self.deadline()), ([self.target], []))
+        self.assertEqual(read, ["target.json"])
+        # A process that cannot be looked up is not known to be dead
+        self.missing.discard(229)
+        with self.assertRaises(OSError):
+            self.store.cached(self.tty, self.deadline())
+
+    def test_a_bound_intent_without_its_target_binds_nothing_and_blocks_nothing(self):
+        path = target_path(self.store.directory, self.target, "bound-intent.json")
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({"schema": 1, "tty": self.tty, "device": 123, "producer": self.producer,
+                                    "deliveryID": "delivery-43", "updatedAt": 950, "background": "#112233"}))
+        self.assertEqual(self.store.cached(self.tty, self.deadline()), ([], []))
+        self.assertEqual(self.admit(), [])
+
     def test_residual_global_is_not_a_lease_and_canceled_corruption_is_still_rejected(self):
         path = self.save(self.target, "effect.json", kind="globalRestriction")
         self.identities.pop(80)

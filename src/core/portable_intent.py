@@ -138,7 +138,7 @@ class Intents:
         if cached is not None and (cached["schema"] != normalized["schema"]
                 or _binding(cached["target"]) != _binding(target)):
             raise OSError(errno.ESTALE, "Bound target changed")
-        if bound is not None and (cached is None or bound["tty"] != target["tty"]
+        if bound is not None and cached is not None and (bound["tty"] != target["tty"]
                 or bound.get("device") != target["device"] or bound.get("producer") is None
                 or bound["schema"] != normalized["schema"]
                 or bound["producer"].get("linuxScope") != target["ttyOwner"].get("linuxScope")):

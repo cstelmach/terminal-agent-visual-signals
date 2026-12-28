@@ -90,6 +90,11 @@ assert cuts == 7, cuts
 PYTHON
 }
 
+@test "a number that is wider than its column stands there whole and pushes the next one" {
+    /bin/bash -c 'source "$1"; tavs_columns_mark "{USAGE:47} {SESSION_ID}"; tavs_columns_place "${_TAVS_COLUMNS//\{USAGE\}/🍫381k}"
+        [[ "$_TAVS_COLUMNS" == "🍫381k {SESSION_ID}" ]] || { printf "%s\n" "$_TAVS_COLUMNS"; exit 1; }' _ "$REPO_ROOT/src/core/title-columns.sh"
+}
+
 @test "a title over 255 bytes loses agents, usage and name in this order, and keeps the id" {
     local family='👨‍👩‍👧‍👦' length
     # One family takes 25 bytes and 19 points. The id grows until nothing else is left to lose

@@ -4,6 +4,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import sys
 import time
 import uuid
 
@@ -87,6 +88,23 @@ def nested(provider, caller, lookup=inspect, executable=executable_path, command
             inner = True
         pid = source["parentPID"]
     return False
+
+
+def delivered(caller, lookup=inspect, clock=time.time):
+    """When the agent started this hook: the start of its process, the agent's own child above this one. Hooks that start
+    together get here in any order on a busy Mac, and the newest of them decides what the terminal shows."""
+    now, pid = clock(), os.getpid()
+    if sys.platform != "darwin":  # Linux counts a start from boot; not converted, because nobody has tried it there
+        return now
+    for _ in range(16):
+        source = lookup(pid)
+        if source is None:
+            break
+        if source["parentPID"] == caller:
+            started = source["generation"]["startSeconds"] + source["generation"]["startMicroseconds"] / 1_000_000
+            return started if 0 <= now - started < 60 else now
+        pid = source["parentPID"]
+    return now
 
 
 def capture(provider, caller, event=None, response_id=None, lookup=inspect, executable=executable_path,

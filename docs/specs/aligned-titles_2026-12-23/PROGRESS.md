@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 09:33
+**Last Updated:** 2026-12-28 14:16
 
 ---
 
@@ -14,7 +14,7 @@
 | Field | Value |
 |-------|-------|
 | Agent Model | claude-opus-5-6 |
-| Lead session | a427ae4b (2026-12-28 08:14); before it 0d324610, 773962ee, 73d06435, ae62e64f |
+| Lead session | 6ddcca3b (2026-12-28 12:49); before it f702f308, a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
 
 ---
 
@@ -26,8 +26,8 @@
 | Phase 2: Dialogs and true eyes | DONE | 2026-12-27 17:50 | 2026-12-27 22:59 | a8a87b4 | full run good | | 402290e, repaired in a8a87b4; the same full run |
 | Phase 3: Session facts | DONE | 2026-12-27 18:45 | 2026-12-27 22:59 | 4aaa145 | full run good | | the same full run |
 | Phase 4: The record and the check | DONE | 2026-12-27 19:02 | 2026-12-28 09:33 | 2de3422 | full run good | | G6 holds, hooks cost less than on `main`; landed as `28ff33e` and synced 2026-12-28 09:30 |
-| Phase 5: Columns | In Progress | 2026-12-27 22:21 | | bbba07d | 3 new pass | | widths, padding and cutting are built and measured (G1, G3 hold); open: the composer, the tokens, the worker's time-out |
-| Phase 6: Reliable delivery | Not Started | | | | | | |
+| Phase 5: Columns | DONE | 2026-12-27 22:21 | 2026-12-28 12:28 | f94efa3 | full run good | | G1, G3, G4 and G6 hold with the 721 real names; reviewed, findings repaired |
+| Phase 6: Reliable delivery | In Progress | 2026-12-28 12:51 | | 295b4a0 | 12 new pass | | full run of 2fc6153 good; two reviews, findings repaired; open: full run and review of 295b4a0, then the second interim landing |
 | Phase 7: Preset, tools and docs | Not Started | | | | | | |
 | Phase 8: Landing | Not Started | | | | | | |
 
@@ -38,6 +38,191 @@
 ## Log
 
 _(Most recent first)_
+
+### Handoff, 2026-12-28 14:16: the second review is repaired, one full run and one short review before the landing
+
+**Read first, in this order:** this entry; the person's answers below it; the entry "Phase 6 is built and reviewed" below that (what lost the renders);
+SPEC sections 4.5 and 6 (Phases 6 to 8); PLAN Phases 6 to 8; `git show 295b4a0`; the review it repairs
+(`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-repairs-2fc6153_claude_1346.md`); the top three entries of
+`docs/BUG_REFERENCE.md`.
+
+**Done since the last handoff**
+- Pushed with the person's yes: `main` (`50b6100`) and the branch (`f6fc9a7`). Everything after that is only here.
+- **Full run of `2fc6153`: good.** 1735 passed at once, 14 looked at alone, nothing fails only on the branch (done at 14:09).
+- **Review of `2fc6153`:** 0 critical, 2 important, 5 minor. The rule it found: **a hook that paints nothing must not count as the newest.**
+  Repaired in `295b4a0`, with tests:
+  - A hook refused by the grace period leaves before the observation (`trigger.sh`, before "Main Logic"). Before, it ended the repeat and the timer of
+    the hook before it. The same fault kept a failed tool's colour on the screen without any load; that one is also live now.
+  - A subagent's end while others run brings the working colour along, not only the title.
+  - The restoration after an error's flash tries five times in seven seconds instead of twice in 0.05 s.
+  - A worker that has a lost render to repeat stays when the state table is busy (it was ended while it painted, and the bell rang twice).
+  - A hook without its observation asks the list of started hooks (`hooks.<tty>`) before it paints; a prompt begins that list anew.
+- **Not adopted, named in BUG_REFERENCE:** two bells when a write arrives but its answer passes the limit; a state that is switched off counts.
+- 32 idea files in `docs/ideas/` (30 of mine, 2 of the reviewer's), committed, not pushed.
+
+**Tests of `295b4a0`:** `render-delivery` 8, `true-eyes` 15, `cache-worker`, `open-dialogs`, `board-record`, `priority-pinning`, `counter-integrity`,
+`identity-teardown`, `eye-modes-unchanged` and the tool-error tests of `managed-background` pass. The Python files did not change.
+
+**What worked:** a reviewer who gets the test's driver and is asked for the sequence that breaks it; a test on a real terminal that holds one lock; running
+each test alone and side by side (`phase6/b.py`); measuring the work, not the time.
+**What did not work**
+- My first repair (the list of started hooks) opened a new hole, and my own reading of it found nothing. Do not trust the author's look here.
+- A test scenario whose "answer" came from another tool than the prompt: the dialog stayed open, rightly.
+- `eye-modes-unchanged.bats` with `TMPDIR=/tmp` always fails (the shorter path changes the title); leave `TMPDIR` alone for it.
+- Two hooks started 0.15 s apart do not meet the grace period for certain: put the row's time ahead (`pinned()` in the driver).
+
+**Next steps**
+1. Read `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-295b4a0.txt` (started 14:15; at a load of 20 to 50 it takes about half an
+   hour). Good is a last line `done` and no `alone:` line with only `-` for the branch and a `+` for main. Otherwise start it again:
+   `python3 -c "import subprocess; subprocess.Popen(['python3','/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/verify_lanes.py','295b4a0'],start_new_session=True,cwd='/tmp',stdin=subprocess.DEVNULL)"`
+2. One short independent review of `295b4a0` only (`claude-reviewer`). Give it the driver of the last review
+   (`/Volumes/external/agent-data/scratch/terminal-agent-visual-signals/review-repairs-1346/`) and the question: which hook still counts and paints nothing, or paints
+   and does not count? Ask it to save ideas too.
+3. Set Phase 6 to DONE, then the **second interim landing** (approved, no question): merge `main` into the branch if it moved, `--no-ff` into `main`, `tavs sync` from
+   the main checkout, `tavs board check` after some minutes and after an hour. Way back: the sources of `50b6100` with the present sync script.
+   Correct the hook limits in `CLAUDE.md` of the main checkout (not in git; it says 5 s and 10 s, now 20 s and 5 s at the session's end).
+   Tell the person: the longer limit needs a restart or `/reload-plugins` per session. After an hour, look at the terminals with many old records.
+4. Phase 7: preset, tools and docs. Then Phase 8, approved as well.
+
+**Noticed on this Mac, not touched:** Cold Turkey's Safari extension (`NMHSafari`) used almost a full core for 52 minutes, and so did macOS's file watcher.
+
+### The person's answers, 2026-12-28 13:47
+
+Asked with AskUserQuestion; each time the recommended answer was chosen.
+
+1. **Push:** `main` and the branch, now. Done at 13:44: `50b6100` and `f6fc9a7`. The yes was for these two commits; a later push needs its own.
+2. **Phase 6 goes live before the final landing,** together with Phase 5, once the full run is good and the last repair commit is reviewed. Merge and
+   `tavs sync` need no further question; the layout stays off. Reason: 6 of 15 open terminals carry 37 or more old records in the live version.
+3. **The final landing (Phase 8) needs no further question** once all tests and two reviews are good: merge, sync, the preset in `~/.tavs/user.conf` with a
+   backup, and `title` out of Ghostty's `bell-features`. Try the way back first. The person then reloads Ghostty's config and looks.
+4. **The board chain starts after the titles are done,** not in parallel.
+
+**Standing request:** every agent saves stray ideas while working, one file each, in `docs/ideas/YYYYMMDD-HHMM_<title>.md`; another session judges them. Tell
+subagents too. The repository is public: no private names in them, and pushing them needs a yes.
+
+### Handoff, 2026-12-28 13:38: Phase 6 is built and reviewed, the full run decides
+
+**The prompt again named the spec "Attention".** Its start condition does not hold: the record folder exists since the interim landing, but the
+installed app has no board. So the work went on here.
+
+**What lost the renders** (measured at a load of 80 to 200, `phase6/parts.py` in the scratch folder)
+- **Dead owners, the main cause.** Each render read the records of every process that ever owned the terminal, several times. Four of 13 live
+  terminals had 37 to 193 of them.
+
+  | Old records | processor, before | elapsed, before | processor, now | elapsed, now |
+  |---|---|---|---|---|
+  | 0 | 30 ms | 531 ms | 24 to 44 ms | 1817 ms (at a load of 130) |
+  | 37 | 113 | 701 | | |
+  | 176 | 433 | 2862 | 37 ms | 132 ms |
+
+- The limit of 100 ms counted the preparation, which mostly waits for the processor. In a short run of the counter 14 renders were lost
+  before and 1 now.
+
+**Built**
+- `edc6026` a dead owner is known by its folder's name; a `bound-intent.json` without its `target.json` binds nothing and is written again.
+- `e83cbb8`, `301b6be` a hook's transaction has 2 s, the write to the terminal keeps 100 ms; hooks count from the start of their process
+  (macOS); the helper starts with `-S` (245 instead of 467 million instructions per call).
+- `b4ebb0f`, `2fc6153` the one background process that goes on for a hook first repeats its lost render; hooks may take 20 s (`hooks.json`).
+- `1f91de6` docs: `BUG_REFERENCE.md`, `API_REFERENCE.md`, `architecture.md`, `README.md`.
+
+**G6** (counter, 2 rounds, `b4ebb0f`): 2853 to 3894 million instructions per hook, 3346 to 4373 on `main` before the interim landing. Against Phase 5
+about the same: what the lighter start saves, the renders that now arrive cost. Not counted again after `2fc6153` (it adds builtins only).
+
+**Review** (`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-delivery_claude_1312.md`): 0 critical, 3 important, 5 minor. Repaired in
+`2fc6153`, with tests: a stale green about a second before a newer prompt's red; a repeat dropped when the state table was busy; no bell on
+a repeated prompt; 20 useless tries under a lock or a pause; a hook without its observation called overtaken. **Not adopted:** the lost reset
+at `/exit` (there before; the agent that would authorise the repaint is gone; known limit in BUG_REFERENCE), the 100 ms for reading a render's
+input (the repeat covers it), the order of hooks on Linux (nobody can try it here; the comment is corrected). `2fc6153` itself has had no review yet.
+
+**Tests:** `render-delivery.bats` 5 (new, on a real terminal; before the change every scenario lost its render), `true-eyes.bats` 3 new, four in the
+Python files. At loads of 74 to 362 only tests of reconcile, register and the shell's start fail, with error 60: those keep their 100 ms.
+**Scope:** DIVERGENCE: more Python files than planned (context, device_writer, helper, intent, observation, policy, render) and both `hooks.json`, by the numbers.
+
+**Decisions, open to a veto**
+- The repeat gives up after 20 tries in about a minute and a half; the spec says "until it is delivered". An ordinary turn's end goes on
+  after that with its fade, every 15 s.
+- A tool error's flash is not repeated.
+
+**For the board chain:** the app's own writer has the same two faults (dead owners, the orphaned intent) and orders hooks by the intake. Its
+`--managed-render` knows neither code 4 nor the word `repeat`; the shell sends `repeat` only to the portable helper.
+
+**What did not work:** a measuring script named `profile.py` (it hides Python's module); counting before asking what was delivered (a lost render
+looks cheap).
+
+**Next steps**
+1. Read `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-2fc6153.txt`. Good is a last line `done` and nothing that fails only on
+   the branch. No `done` and no such process: start it again:
+   `python3 -c "import subprocess; subprocess.Popen(['python3','/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/verify_lanes.py','2fc6153'],start_new_session=True,cwd='/tmp',stdin=subprocess.DEVNULL)"`
+2. Look once with fresh eyes at `git show 2fc6153`, then set Phase 6 to DONE.
+3. Phase 7: preset, tools and docs.
+4. At the landing: `CLAUDE.md` in the main checkout (not in git) still names hook limits of 5 s and 10 s.
+
+**Tools:** `phase6/b.py <lanes> <file>[:regex] ...` runs each test on its own, side by side; `phase6/run.sh phase6/parts.py <checkout> <old records> <runs>`.
+**To clean up later** (nothing deleted): `/tmp/tavs-before.*`, `/tmp/tavs-p6*`, `/tmp/tavs-pr.*`, `/tmp/tavs-lookup.py`, `/tmp/tavs-pystart.sh`, the scratch folder's `phase6/copy` and
+`count/before`, `count/now`, `/Volumes/external/agent-data/scratch/terminal-agent-visual-signals/review-delivery-1312/`, and the lists below.
+
+### Phase 5 COMPLETE: Columns, 2026-12-28 12:28
+
+**The prompt again named the spec "Attention".** Its start condition does not hold (the installed app is the build of 3 October, without a board), so
+the work went on here.
+
+**First check:** `tavs board check` at 10:35, an hour after the sync: 13 of 13 sessions agree, 5 had no hook since. The interim landing holds.
+
+**Built** (`bbba07d`, `161017f`, `f94efa3`)
+- `compose_title` places `{TOKEN:N}` at its column; only a format that has one reads `title-columns.sh`. The look-up of a state's format is a function
+  of its own now (`_tavs_title_format`), because the idle worker asks it too.
+- The tokens `{PROJECT}`, `{WORKTREE}`, `{NAME}` and `{USAGE}`, with and without a width.
+- The idle worker's time-out leaves the resting title in the same columns; a format without columns keeps the bare path.
+
+**Measured** through the real `compose_title`: 3605 titles from the 721 real names (`phase5/composed.py <checkout>` in the scratch folder, 4 minutes; the names
+stay outside the repository).
+
+| Column | Apart, menu font | Limit | Ends at most, tab font | Limit |
+|---|---|---|---|---|
+| project | 0.79 pt | 1 | 218.6 pt | 220 |
+| worktree mark | 1.05 | | 233.0 | 235 |
+| usage | 1.21 | 5 | | |
+| id | 1.03 | 5.5 | | |
+
+The longest title has 142 bytes (limit 255).
+
+**G6 with the new layout,** million instructions per hook, 2 rounds of the counter (a copy whose name ends in `board` runs with the layout):
+
+| Hook | `main` before the interim landing | branch, old format | branch, new layout |
+|---|---|---|---|
+| session start | 4377 | 4041 | 3889 |
+| prompt | 4443 | 3756 | 3587 |
+| tool result | 3728 | 3138 | 3211 |
+| the same again | 3868 | 3100 | 3189 |
+| turn's end | 3304 | 2857 | 3040 |
+
+**Review** (`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-columns_claude_1056.md`): 0 critical, 1 important, 8 minor. It compared 3,360
+titles per shell before and after: formats without columns are the same byte for byte. Repaired in `f94efa3`, each with a test that fails without it:
+- **Important:** a session name with a joined emoji (🧑‍💻) made the time-out's reset fail as a whole, because the reset had a stricter rule for its
+  title than a render. Now both have the same.
+- `{NAME}` in a person's own title was replaced in formats without the new tokens; a number could have been cut without a test noticing; the formats of
+  idle stages and of an API error had no test.
+
+**Not adopted:** a name of 255 characters costs about 30 ms instead of 4 to 8 (bounded; hooks have more than that to spare); a folder that is itself called
+`{NAME}`; a worker whose plugin folder was removed (its helper is gone too, so it paints nothing).
+
+**Tests:** `aligned-titles.bats` 3 (new), `title-columns.bats` 4. Full run of `f94efa3`, 11:20 to 12:25 at a load of 50 to 115: 1654 good
+in the first pass. Of the 33 failures on the branch, each repeated alone, none fails only here: they are time limits and fail on `main` as well. One of
+`test_portable_renderer.py` passed on `main` in one of three tries and never here; in ten more rounds on each side it passes and fails on both, always with
+the write's time limit (error 60).
+**Scope:** 4/4 files, plus `portable_helper.py` and `portable_renderer.py` for the important finding.
+
+**For the board chain:** the app's forced reset refuses U+200D in the same way (`managed-output-entry.swift:106`, `visual-recovery.swift:146`); its render does
+not (`terminal-render.swift:68`).
+
+**What did not work:** a run with `TMPDIR=/tmp` fails `eye-modes-unchanged.bats`, here and on `main`: the shorter path changes the title. `timeout` does not
+exist on this Mac.
+
+**To clean up later** (nothing deleted): `/tmp/tavs-mut.*`, `/tmp/tavs-*.sh`, `/tmp/tavs-renderer-*.py`, `/tmp/tavs-entry.md`, the scratch folder's `phase5/home.*` and
+`phase5/c.*`, `count/board`, `/Volumes/external/agent-data/scratch/tavs/aligned-titles-review-claude-1056/`, and the lists below.
+
+**Next:** Phase 6: Reliable delivery. The numbers for it stand in PLAN.md (Phase 6, step 1) and in the entry of 08:37 ("For Phase 6, measured").
+- First checks for the next run: none.
 
 ### Phase 4 COMPLETE, the interim landing is live, 2026-12-28 09:33
 

@@ -5,13 +5,13 @@ import errno
 import os
 import stat
 
-from portable_device_writer import output_lock, write_managed
+from portable_device_writer import DEVICE_BUDGET, HOOK_BUDGET, output_lock, write_managed
 from portable_intent import Intents
 from portable_policy import check_deadline
 from portable_ownership import _binding
 import portable_record_io as records
-from portable_records import _text, generation_schema, key, target_path
-from portable_render import Render
+from portable_records import generation_schema, key, target_path
+from portable_render import Render, _safe_text
 
 
 class Renderer:
@@ -19,8 +19,8 @@ class Renderer:
         self.store = store
         self.intents = Intents(store)
 
-    def render(self, display, record, synthetic, intake_at):
-        return self._execute(display, record, synthetic, intake_at)
+    def render(self, display, record, synthetic, intake_at, repeat=False):
+        return self._execute(display, record, synthetic, intake_at, repeat=repeat)
 
     def background(self, record, synthetic, intake_at):
         fields = [""]*23
@@ -75,11 +75,12 @@ class Renderer:
             check_deadline(deadline)
             return None
 
-        return write_managed(tty, lock_path, before_open, prepare)
+        return write_managed(tty, lock_path, before_open, prepare,
+                             budget=HOOK_BUDGET if operation == "check" else DEVICE_BUDGET)
 
     def forced_reset(self, record, intake_at, title):
         try:
-            _text(title, 512, nonempty=False)
+            _safe_text(title, 512)
         except ValueError as error:
             raise OSError(errno.EINVAL, "Invalid reset title") from error
         fields = [""] * 23
@@ -176,7 +177,7 @@ class Renderer:
                 check_deadline(deadline)
         check_deadline(deadline)
 
-    def _execute(self, display, record, synthetic, intake_at, forced=False, ordinary_only=False):
+    def _execute(self, display, record, synthetic, intake_at, forced=False, ordinary_only=False, repeat=False):
         if not isinstance(display, Render):
             raise OSError(errno.EINVAL, "Invalid finite render")
         incoming = dict(record)
@@ -216,7 +217,7 @@ class Renderer:
             if display.background is not None or obsolete:
                 rendered.background = self.intents.ordinary_background_unlocked(target, deadline) or "reset"
             prefix = b"\x1b]104\a\x1b]110\a" if legacy else b"\x1b]104\a" if forced else b""
-            data = prefix + rendered.encode(synthetic=synthetic)
+            data = prefix + rendered.encode(synthetic=synthetic, repeat=repeat)
             if ordinary_only and self.store.policy.restricted(deadline, unavailable_disabled=True):
                 raise OSError(errno.EBUSY, "Native visual rule owns output")
             if ((revision is not None and not self.store.policy.matches(revision, deadline))
@@ -229,4 +230,4 @@ class Renderer:
         def after_write(fd, deadline):
             self._complete_effects(context["obsolete"], deadline)
 
-        return write_managed(tty, lock_path, before_open, prepare, after_write=after_write)
+        return write_managed(tty, lock_path, before_open, prepare, after_write=after_write, budget=HOOK_BUDGET)

@@ -209,8 +209,10 @@ class PortableRendererTests(ownership_fixture.OwnedPTYFixture, unittest.TestCase
             time.sleep(0.001)
         self.assertIsNone(self.store.lookup(self.producer_pid))
         reset = dict(record, background="reset", updatedAt=time.time())
-        self.assertTrue(Renderer(self.store).forced_reset(reset, record["updatedAt"], ""))
-        self.assertEqual(self.received(), b"\x1b]104\a\x1b]111\x1b\\\x1b]0;\x1b\\")
+        # A session's name can hold a joined emoji, which every render takes
+        title = "\U0001f9d1\u200d\U0001f4bb phase"
+        self.assertTrue(Renderer(self.store).forced_reset(reset, record["updatedAt"], title))
+        self.assertEqual(self.received(), b"\x1b]104\a\x1b]111\x1b\\\x1b]0;" + title.encode() + b"\x1b\\")
 
     def test_forced_reset_title_controls_are_rejected(self):
         with self.assertRaises(OSError):

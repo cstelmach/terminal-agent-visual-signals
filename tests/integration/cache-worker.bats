@@ -571,6 +571,8 @@ PY
     _signal 1200
     local state pid last=""
     for state in processing subagent-start subagent-stop compacting tool_error; do
+        # Past the grace period, which would refuse the lower subagent state
+        [[ -z "$last" ]] || _row_time "$(( ($(date +%s) - 1) * 1000 ))"
         _trigger "$state"
         pid=$(_timer_pid)
         [[ -n "$pid" ]] || { echo "no timer after $state"; return 1; }
@@ -583,31 +585,24 @@ PY
     _until 30 _gone "$last"
 }
 
-@test "a hook the grace period refuses restarts the timer for the state that holds, with its time; a stale one ends nothing (P.11, review 12b)" {
+@test "a hook the grace period refuses leaves the timer of the state that holds, and the terminal, alone" {
     _checkpoint_title_conf
     _signal 1200
     _trigger processing
-    local pid next future
+    local pid future renders
     pid=$(_timer_pid)
     [[ -n "$pid" ]]
     # A row time ahead of now: every lower state is refused for certain
     future=$(( $(date +%s) * 1000 + 600000 ))
     _row_time "$future"
-    # A refused hook that a newer one superseded already ends nothing and writes nothing
-    touch "$RUNTIME_DIR/fixture-stale"
+    renders=$(grep -c 🟨 "$RUNTIME_DIR/renders" || true)
     _trigger subagent-start
     sleep 0.5
     kill -0 "$pid"
     [ "$(_row)" = "processing $future $pid" ]
-    rm -f "$RUNTIME_DIR/fixture-stale"
-    _trigger subagent-start
-    next=$(_timer_pid)
-    [[ -n "$next" && "$next" != "$pid" ]]
-    kill -0 "$next"
-    [ "$(_row)" = "processing $future $next" ]
-    _until 30 _gone "$pid"
+    [ "$(grep -c 🟨 "$RUNTIME_DIR/renders" || true)" = "$renders" ]
     _run kill
-    _until 30 _gone "$next"
+    _until 30 _gone "$pid"
 }
 
 @test "a hook that is stale already ends no timer and starts none; the next current hook ends it (review 12b)" {

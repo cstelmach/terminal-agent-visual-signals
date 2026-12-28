@@ -81,31 +81,31 @@ def _policy_path(path, deadline):
     if (not path.is_absolute() or ".." in path.parts or len(path.parts) < 3
             or len(str(path).encode("utf-8")) > 4096):
         raise OSError(errno.EINVAL, "Unavailable policy path")
-    parts, current = path.parts[1:-1], Path("/")
-    temporary = {Path("/private/tmp"), Path("/private/var/tmp")} if sys.platform == "darwin" else {
-        Path("/tmp"), Path("/var/tmp")}
+    # Plain strings: a render checks some 80 paths, and a Path object for each of their folders cost more than the checks
+    parts, current = path.parts[1:-1], ""
+    temporary = {"/private/tmp", "/private/var/tmp"} if sys.platform == "darwin" else {"/tmp", "/var/tmp"}
     for index, part in enumerate(parts):
         check_deadline(deadline)
-        current = current / part
+        current += "/" + part
         try:
             info = os.lstat(current)
         except FileNotFoundError:
             check_deadline(deadline)
-            return current.joinpath(*parts[index + 1:], path.name)
+            return Path("/".join((current, *parts[index + 1:], path.name)))
         check_deadline(deadline)
         leaf = index == len(parts) - 1
         if stat.S_ISLNK(info.st_mode):
-            if (leaf or sys.platform != "darwin" or current not in {Path("/tmp"), Path("/var")}
+            if (leaf or sys.platform != "darwin" or current not in {"/tmp", "/var"}
                     or info.st_uid != 0):
                 raise OSError(errno.EACCES, "Linked policy directory")
-            target = "/private" + str(current)
+            target = "/private" + current
             if os.readlink(current) not in {target, target[1:]}:
                 raise OSError(errno.EACCES, "Changed system policy alias")
             private = os.lstat("/private")
             if (not stat.S_ISDIR(private.st_mode) or private.st_uid != 0
                     or private.st_mode & 0o022 or not os.access("/private", os.X_OK)):
                 raise OSError(errno.EACCES, "Unavailable system policy directory")
-            current = Path(target)
+            current = target
             info = os.lstat(current)
             check_deadline(deadline)
         owner = info.st_uid == os.geteuid() if leaf else info.st_uid in {0, os.geteuid()}
@@ -114,7 +114,7 @@ def _policy_path(path, deadline):
                 or not os.access(current, os.X_OK)):
             raise OSError(errno.EACCES, "Unavailable policy directory")
         check_deadline(deadline)
-    return current / path.name
+    return Path(current + "/" + path.name)
 
 
 class Revision:
