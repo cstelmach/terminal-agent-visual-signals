@@ -165,7 +165,10 @@ unified_timer_worker() {
 
     [[ "$IDLE_DEBUG" == "1" ]] && echo "[$(date)] Unified timer started, tty=$tty_device, pid=$my_pid" >> "$IDLE_DEBUG_LOG"
 
+    # The fade counts from the moment the terminal has taken the hook's colour: while it stood still nobody saw it
+    local repeat_began=$SECONDS
     _tavs_render_repeat || return 0
+    start_seconds=$(( start_seconds + SECONDS - repeat_began ))
 
     while true; do
         sleep "$UNIFIED_CHECK_INTERVAL"

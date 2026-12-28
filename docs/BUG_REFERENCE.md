@@ -37,8 +37,9 @@ succeeds, neither TAVS's nor the agent's; the sessions themselves go on. How to 
 priority of its threads and a processor time that does not move. It ends when the app comes to the front or the load falls. To
 prevent it: `defaults write com.mitchellh.ghostty NSAppSleepDisabled -bool YES`, effective from the app's next start.
 
-TAVS used to give up a lost colour after a minute and a half, so a question that opened meanwhile could have kept the old colour
-afterwards. Now it waits for the terminal (see the repeat above).
+TAVS used to give up a lost colour after a minute and a half. A question that opened during the standstill kept the title from
+before it, also after the app ran again. Now TAVS waits for the terminal (see the repeat above), and a finished turn's fade begins
+when its colour has arrived. Known limit: while it waits, the board's record does not follow a new checkpoint.
 
 ## A failed tool's colour stays, or a lost colour never comes back
 
@@ -54,8 +55,9 @@ A second review the same day found more of this kind, repaired as well:
   message to the helper was lost, the working colour covered the prompt until it was answered. Every background process now asks
   the list of started hooks first.
 - A subagent that ended with its permission prompt still open left the terminal red when the state table was busy.
-- Several subagents that ended during a compaction changed its colour to theirs.
-- A subagent that ended up to half a second after the turn showed "working" over the finished turn, also without any load.
+- Several subagents that ended during a compaction changed its colour to theirs (the last one still does).
+- Subagents that ended up to half a second after the turn showed "working" over the finished turn, also without any load. One
+  that ends within about 0.03 s still can: it asks before the turn's end is written down.
 - A subagent that started within the grace period was not counted, so the first end of another one looked like the last.
 
 Known limits: a state that is switched off (`ENABLE_SUBAGENT="false"`, `ENABLE_IDLE="false"`) still counts and paints nothing; when

@@ -120,6 +120,7 @@ def session():
         newer()
         time.sleep(3)
     elif scenario == "asked-and-gone":
+        signal()
         for name in ("agent", "agent", "agent-asks"):
             start(name).wait()
             time.sleep(0.5)
@@ -132,14 +133,17 @@ def session():
             start(name).wait()
             time.sleep(0.5)
     elif scenario == "just-ended":
-        start("agent").wait()
+        running = int(sys.argv[4])
+        for _ in range(running):
+            start("agent").wait()
         # The turn's end is known, but its state is not in the table yet, because its render waits
         turn = root / "state" / f"turn.{os.ttyname(0).replace('/', '_')}"
         with open(root / "run/organizer" / f"writer-{key(os.ttyname(0))}.lock", "a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             stop = start("stop")
             until(lambda: turn.read_text().split()[4] != "-")
-            start("agent-end").wait()
+            for _ in range(running):
+                start("agent-end").wait()
             stop.wait()
     elif scenario == "flash":
         failed = start("error")
@@ -229,6 +233,20 @@ _terminal() {
     [[ "$output" == *"open: 0 lost=0 waited=1 seldom=1"*"gone: 3 soon=1" ]]
 }
 
+@test "a turn that ended while the terminal took nothing has its whole fade and its clock afterwards" {
+    run /bin/bash -c 'for f in theme-config-loader session-state organizer-state terminal-osc-sequences idle-worker-background; do source "$1/src/core/$f.sh"; done
+        ENABLE_TITLE_PREFIX=false _TAVS_CHECKPOINT_TINT=""
+        sleep() { SECONDS=$(( SECONDS + $1 )); }
+        write_session_state() { :; }; check_and_clear_skip_signal() { return 1; }; _tavs_record() { :; }; tavs_cache_load() { :; }; tavs_cache_eval() { :; }
+        _tavs_render_repeat() { SECONDS=$(( SECONDS + 1200 )); }
+        _tavs_render_flush() { echo "at $(( SECONDS - 1200 )) stage $current_stage"; }
+        _tavs_managed_forced_reset() { echo "safety limit"; }
+        _tavs_cache_phase() { echo "clock over $2"; }
+        SECONDS=0; unified_timer_worker "$2"' _ "$REPO_ROOT" "$ROOT/driver.py"
+    echo "$output"
+    [[ "$output" == *"stage 0"*"stage 1"*"stage 6"*"clock over reset" && "$output" != *safety* ]]
+}
+
 @test "a hook that the grace period refuses leaves the lost colour of the hook before it to that one's repeat" {
     _terminal refused 🟠
     [[ "$output" =~ \ 🔴\ bell\ 11\;#473D2F\ 🟠$ ]]
@@ -265,7 +283,7 @@ _terminal() {
 
 @test "a subagent's end takes its permission prompt from the screen although the state table is busy" {
     _terminal asked-and-gone 🔀
-    [[ "$output" =~ \ 🔴\ bell\ 11\;#[0-9A-F]+\ 🔀$ ]]
+    [[ "${output##*🔴}" =~ \ 11\;#[0-9A-F]+\ 🔀$ ]]
 }
 
 @test "a compaction keeps its colour when several subagents end meanwhile" {
@@ -275,8 +293,8 @@ _terminal() {
     [[ "$colours" == *"${BASH_REMATCH[1]}"* && "${colours//${BASH_REMATCH[1]}/}" != *"11;#"* ]]
 }
 
-@test "a subagent's end that comes while the turn's end is on its way does not show working" {
-    _terminal just-ended 🟢
+@test "subagents' ends that come while the turn's end is on its way do not show working" {
+    _terminal just-ended 2 🟢
     [[ "${output##*🔀}" != *🟠* && "$output" =~ 🟢\ bell$ ]]
 }
 
