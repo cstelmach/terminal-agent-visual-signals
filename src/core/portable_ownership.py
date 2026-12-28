@@ -3,6 +3,7 @@
 import errno
 import os
 from pathlib import Path
+import re
 import stat
 import time
 
@@ -82,7 +83,7 @@ def _same_directory(path, fd, deadline):
     check_deadline(deadline)
 
 
-def _walk(path, fd, deadline):
+def _walk(path, fd, deadline, skip=None):
     with os.scandir(fd) as entries:
         for entry in entries:
             check_deadline(deadline)
@@ -93,6 +94,8 @@ def _walk(path, fd, deadline):
             if stat.S_ISLNK(info.st_mode):
                 raise OSError(errno.EINVAL, "Linked visual state")
             if stat.S_ISDIR(info.st_mode):
+                if skip is not None and skip(entry.name):
+                    continue
                 child_fd = _open_directory(child, deadline, fd)
                 if child_fd is None:
                     raise OSError(errno.ESTALE, "Changed visual directory")
@@ -161,6 +164,19 @@ class Store:
         check_deadline(deadline)
         return "valid"
 
+    def _dead_owner(self, name, deadline):
+        """Whether a folder below a terminal's belongs to an owner that status() would call vanished, from its name alone
+        (generation_key). A terminal collects hundreds of them, and reading each took longer than a render may."""
+        found = re.match(r"(?:linux2_)?([0-9]{1,10})[-_]", name)
+        if found is None or not 0 < int(found[1]) <= 2**31-1:
+            return False
+        # Most of them are gone, and that is the cheap question
+        if self.process_missing(int(found[1])):
+            check_deadline(deadline)
+            return True
+        owner = self._lookup(int(found[1]), deadline)
+        return owner is not None and generation_key(owner["generation"]) != name
+
     def cached(self, tty, deadline, targets_only=False, identity_hints=False):
         targets, effects, descriptors = [], [], []
         path = self.directory
@@ -176,7 +192,7 @@ class Store:
                     return targets, effects
                 descriptors.append((path, fd))
                 parent = fd
-            for record_path, parent_fd in _walk(path, fd, deadline):
+            for record_path, parent_fd in _walk(path, fd, deadline, lambda name: self._dead_owner(name, deadline)):
                 filename = record_path.name
                 if targets_only and filename != "target.json" and not (
                         identity_hints and filename in {"effect.json", "preview.json", "focus.json"}):
@@ -202,7 +218,8 @@ class Store:
                 if kind == "intent":
                     saved = read_record("target.json", "target", self.clock(), deadline, dir_fd=parent_fd)
                     if saved is None:
-                        raise OSError(errno.EINVAL, "Unbound visual intent")
+                        # macOS removes old files in /tmp one by one: without its target it binds nothing any more
+                        continue
                     target = saved["target"]
                     if (record["tty"] != target["tty"] or record.get("device") != target["device"]
                             or record.get("producer") is None or record["schema"] != saved["schema"]
