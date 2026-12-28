@@ -56,7 +56,7 @@ _dispatch() {
     env -i HOME="$TEST_HOME" PATH="$PATH" \
         TAVS_RUNTIME_DIR="$RUNTIME_DIR" \
         TTY_DEVICE="$tty_dev" \
-        bash "$REPO_ROOT/src/core/trigger.sh" "$state" "$@" 2>/dev/null || true
+        bash "$REPO_ROOT/src/core/trigger.sh" "$state" "$@" 2>/dev/null 3>&- || true
 }
 
 # The counter file path mirrors what subagent-counter.sh produces. We

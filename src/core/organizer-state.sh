@@ -261,7 +261,9 @@ _tavs_render_repeat() {
         ! _tavs_hook_overtaken || return 3
         if (( try > 20 )); then
             [[ -w "$TTY_DEVICE" ]] || return 3
-            [[ -z "${TAVS_AGENT_PID:-}" ]] || kill -0 "$TAVS_AGENT_PID" 2>/dev/null || return 3
+            # Of an agent without an intake nobody knows whether it still runs
+            [[ -n "${TAVS_AGENT_PID:-}" ]] || break
+            kill -0 "$TAVS_AGENT_PID" 2>/dev/null || return 3
             # The board reads the record, not the terminal
             ! type tavs_record_follow &>/dev/null || tavs_record_follow
         fi
