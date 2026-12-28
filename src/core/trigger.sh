@@ -307,6 +307,16 @@ case "$STATE" in
         record_state "$_tavs_permission_base"
         # The prompt cache keeps counting while the prompt hides the status line
         _tavs_cache_restart "$_tavs_permission_base" "${_TAVS_STATE_TIME_MS:-}"
+        # Refused, because a newer hook owns the terminal. The row, written first so that no other hook paints the same prompt
+        # meanwhile, says that a prompt is on the screen. That is right when the newest hook shows one, often this very prompt.
+        # When a parallel call's result is the newest, the row has to go back, or no later hook shows the prompt.
+        if [[ "${_TAVS_MANAGED_STALE:-0}" == 1 ]]; then
+            _tavs_hook_newest
+            if [[ -n "$_TAVS_NEWEST_STATE" && "$_TAVS_NEWEST_STATE" != permission ]] && read_session_state \
+                && [[ "$SESSION_STATE $SESSION_TIME" == "$_tavs_permission_base ${_TAVS_STATE_TIME_MS:-}" ]]; then
+                record_state processing
+            fi
+        fi
         ;;
 
     complete)

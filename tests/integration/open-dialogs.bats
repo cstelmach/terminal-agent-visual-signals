@@ -79,6 +79,33 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
     _shows '🟥 🟥' "one still runs"; [[ "$(_bg)" = "$PERMISSION" && "$(_state)" = permission ]]
 }
 
+@test "prompts whose colour was refused, because a parallel result overtook them, are shown and rung by the next hook" {
+    local now=$(( $(date +%s) * 1000 ))
+    FIXTURE_MS=$(( now - 9000 )) _fire UserPromptSubmit
+    FIXTURE_MS=$(( now - 3000 )) _fire PostToolUse '"tool_name":"Read"'
+    touch "$RUNTIME_DIR/fixture-stale"
+    FIXTURE_MS=$(( now - 4000 )) _fire PermissionRequest "\"tool_name\":\"Bash\",$SUB"
+    # The other prompt is newer than this one, but the result is what stands on the screen
+    FIXTURE_MS=$(( now - 5000 )) _fire PermissionRequest '"tool_name":"Bash"'
+    rm "$RUNTIME_DIR/fixture-stale"
+    _shows '🟧 🟧' refused; [ "$(_count bells)" = 0 ]
+    _fire PostToolUse '"tool_name":"Read"'
+    _shows '🟥 🟥' "the next hook"; [ "$(_count bells)" = 1 ]
+    _leaves PostToolUse '"tool_name":"Read"'
+}
+
+@test "a late prompt that another prompt's hook overtook leaves the window alone: nothing is painted or rung twice" {
+    local now=$(( $(date +%s) * 1000 ))
+    FIXTURE_MS=$(( now - 9000 )) _fire UserPromptSubmit
+    FIXTURE_MS=$(( now - 4000 )) _fire PermissionRequest "\"tool_name\":\"Bash\",$SUB"
+    _shows '🟥 🟥' "the newer prompt"; [ "$(_count bells)" = 1 ]
+    touch "$RUNTIME_DIR/fixture-stale"
+    FIXTURE_MS=$(( now - 5000 )) _fire PermissionRequest '"tool_name":"Bash"'
+    rm "$RUNTIME_DIR/fixture-stale"
+    _leaves PostToolUse '"tool_name":"Read"'
+    [ "$(_count bells)" = 1 ]
+}
+
 @test "a subagent stopped while it asks sends no hook: the prompt that names it, or an end with no agent left, closes its dialog" {
     # Measured, for TaskStop and for the person's keys. A person can also type while the subagent's prompt is on the screen
     _fire UserPromptSubmit
