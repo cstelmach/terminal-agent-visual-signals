@@ -55,7 +55,10 @@ sys.stdout.write("".join(k + "\0" + v + "\0" for k, v in fields.items()))' ;;
         [[ "${fields[22]}" == 1 ]] && printf 'bell\n' >> "$TAVS_RUNTIME_DIR/bells"
         printf '%s|%s\n' "${fields[0]}" "${fields[19]}" >> "$TAVS_RUNTIME_DIR/renders"
         printf 'rendered\n' ;;
-    --managed-forced-reset) printf 'forced-reset|%s\n' "$6" >> "$TAVS_RUNTIME_DIR/renders" ;;
+    --managed-forced-reset)
+        python3 -I -c 'import os, sys; sys.path.insert(0, os.environ["FIXTURE_REPO"] + "/src/core")
+from portable_render import _safe_text; _safe_text(sys.argv[1], 512)' "$6" 2>/dev/null || exit 1
+        printf 'forced-reset|%s\n' "$6" >> "$TAVS_RUNTIME_DIR/renders" ;;
     *) exit 1 ;;
 esac
 HELPER

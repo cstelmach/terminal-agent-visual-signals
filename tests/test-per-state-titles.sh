@@ -398,6 +398,9 @@ assert_eq "State: complete" "DONE-p" "$result"
 result=$(compose_title "idle" "p")
 assert_eq "State: idle" "IDLE-p" "$result"
 
+assert_eq "State: an idle stage uses idle's format" "IDLE-p" "$(compose_title "idle_3" "p")"
+assert_eq "State: error uses complete's format" "DONE-p" "$(compose_title "error" "p")"
+
 result=$(compose_title "compacting" "p")
 assert_eq "State: compacting" "CMPCT-p" "$result"
 

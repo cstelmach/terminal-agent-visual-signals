@@ -211,12 +211,13 @@ _tavs_columns_lay_out() {
 tavs_columns_place() {
     [[ -z "${ZSH_VERSION:-}" ]] || setopt local_options ksh_arrays
     local LC_ALL=C without
-    # Too long, it loses its columns from the right; the session's id stays
+    # Too long, it loses its columns from the right; the session's id stays, unless a text that is never dropped (a path in
+    # {BASE}) fills the title alone
     for without in " " " AGENTS " " AGENTS USAGE " " AGENTS USAGE NAME "; do
         _tavs_columns_lay_out "$1" "$without"
         (( ${#_TAVS_COLUMNS} > _TAVS_TITLE_BYTES )) || return 0
     done
     _tavs_columns_measure "$_TAVS_COLUMNS"
-    while (( _TAVS_ENDS[_TAVS_CHARS] > _TAVS_TITLE_BYTES - ${#_TAVS_COLUMNS_ELLIPSIS} )); do _TAVS_CHARS=$(( _TAVS_CHARS - 1 )); done
+    while (( _TAVS_CHARS > 0 && _TAVS_ENDS[_TAVS_CHARS] > _TAVS_TITLE_BYTES - ${#_TAVS_COLUMNS_ELLIPSIS} )); do _TAVS_CHARS=$(( _TAVS_CHARS - 1 )); done
     _TAVS_COLUMNS="${_TAVS_COLUMNS:0:${_TAVS_ENDS[$_TAVS_CHARS]}}$_TAVS_COLUMNS_ELLIPSIS"
 }

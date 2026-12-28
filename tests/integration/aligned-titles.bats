@@ -111,4 +111,8 @@ PYTHON
     _fire Stop '"background_tasks":[]'
     echo "$(_title)"
     [[ "$(_title)" == 'api-server/R&D {BASE} \1 at 10:30 (🥗42k) {NO:0}{face:9}' ]]
+    # In a format without them they are plain letters of the person's own title
+    _conf mirror 'TAVS_TITLE_FORMAT="{BASE}"' 'TAVS_TITLE_BASE="my {NAME} {PROJECT}"'
+    _fire UserPromptSubmit
+    [[ "$(_title)" == 'my {NAME} {PROJECT}' ]]
 }

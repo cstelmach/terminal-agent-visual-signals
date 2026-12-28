@@ -10,8 +10,8 @@ from portable_intent import Intents
 from portable_policy import check_deadline
 from portable_ownership import _binding
 import portable_record_io as records
-from portable_records import _text, generation_schema, key, target_path
-from portable_render import Render
+from portable_records import generation_schema, key, target_path
+from portable_render import Render, _safe_text
 
 
 class Renderer:
@@ -79,7 +79,7 @@ class Renderer:
 
     def forced_reset(self, record, intake_at, title):
         try:
-            _text(title, 512, nonempty=False)
+            _safe_text(title, 512)
         except ValueError as error:
             raise OSError(errno.EINVAL, "Invalid reset title") from error
         fields = [""] * 23

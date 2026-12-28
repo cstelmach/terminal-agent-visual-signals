@@ -179,8 +179,6 @@ def run(args, environment=None):
                     raise StaleRecordError("Context producer stale")
             synthetic = True if forced or verb == "--managed-check-context" else _flag(args[7] if verb == "--managed-background" else args[6])
             background = normalized_background(args[6]) if verb == "--managed-background" else "reset"
-            if forced:
-                _text(args[6], 512, nonempty=False)
             if not synthetic and caller_ancestor(producer["pid"], device) != producer:
                 raise StaleRecordError("Caller generation stale")
             record = {"schema": context["schema"], "tty": tty, "device": device, "producer": producer,
