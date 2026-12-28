@@ -48,7 +48,7 @@ prevent it: `defaults write com.mitchellh.ghostty NSAppSleepDisabled -bool YES`,
 
 TAVS used to give up a lost colour after a minute and a half. A question that opened during the standstill kept the title from
 before it, also after the app ran again. Now TAVS waits for the terminal (see the repeat above), and a finished turn's fade begins
-when its colour has arrived. Known limit: while it waits, the board's record does not follow a new checkpoint.
+when its colour has arrived. After the first minute and a half the board's record follows a new checkpoint also while it waits.
 
 ## A failed tool's colour stays, or a lost colour never comes back
 

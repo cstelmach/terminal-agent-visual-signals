@@ -262,6 +262,8 @@ _tavs_render_repeat() {
         if (( try > 20 )); then
             [[ -w "$TTY_DEVICE" ]] || return 3
             [[ -z "${TAVS_AGENT_PID:-}" ]] || kill -0 "$TAVS_AGENT_PID" 2>/dev/null || return 3
+            # The board reads the record, not the terminal
+            ! type tavs_record_follow &>/dev/null || tavs_record_follow
         fi
         result=0 _TAVS_RENDER_PENDING=1
         _tavs_render_flush "$synthetic" || result=$?
