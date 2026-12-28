@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 16:55
+**Last Updated:** 2026-12-28 18:42
 
 ---
 
@@ -29,7 +29,7 @@
 | Phase 5: Columns | DONE | 2026-12-27 22:21 | 2026-12-28 12:28 | f94efa3 | full run good | | G1, G3, G4 and G6 hold with the 721 real names; reviewed, findings repaired |
 | Phase 6: Reliable delivery | DONE | 2026-12-28 12:51 | 2026-12-28 17:15 | 88d22d6 | full run good | | reviewed (go live), findings repaired; `295b4a0` is live, the rest goes live with Phase 8 |
 | Phase 7: Preset, tools and docs | DONE | 2026-12-28 15:59 | 2026-12-28 17:15 | 073927e | full run good | | all four steps; the same full run of `88d22d6` |
-| Phase 8: Landing | In Progress | 2026-12-28 17:01 | | | | | two final reviews under way |
+| Phase 8: Landing | In Progress | 2026-12-28 17:01 | | bd4cc1d | full run good | | live since 18:31; open: the check after an hour, the person's look |
 
 **Status values:** Not Started, In Progress, DONE, Blocked
 
@@ -38,6 +38,56 @@
 ## Log
 
 _(Most recent first)_
+
+### Phase 8: the landing is live, 2026-12-28 18:42
+
+**The prompt again named the spec "Attention".** Its start condition does not hold (the installed app is the build of 3 October, without a board), so the work
+went on here.
+
+**Landed:** `bd4cc1d` on `main` (`--no-ff`, 18:30), `tavs sync` 18:30:56 to 18:31:06, all 12 plugin copies equal the source (87 files each). 18:31: preset `board` in
+`~/.tavs/user.conf`, `no-title` in Ghostty's `bell-features`. Backups of both files: `~/.tavs/backups/2026-12-28-title-preset/`. Not pushed: that needs its own yes.
+
+**Way back:** `tavs set title-preset none`, then `tavs sync` from a checkout of `fbede67`. Tried once before the landing in a throwaway home with a copy of the live
+plugin folder and of the live settings: after each sync every code file equals its source, and `none` brings every setting back.
+
+**Tests**
+- Full run of `88d22d6` (17:15): 1742 good in the first pass, nothing fails only on the branch. That closed Phases 6 and 7.
+- Full run of `4e8d6ad` (18:13): 1752 good in the first pass, nothing fails only on the branch.
+- After that only `f2839aa` was taken out again; 182 of 183 tests in the ten files around it pass. The other one ("a warm cache keeps the worker on") gives the worker 3 s
+  and fails 1 of 3 times on the old code too.
+
+**Reviews** (`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-*`)
+
+| Report | Verdict | What came of it |
+|---|---|---|
+| `final_claude_1703` | go live after one step; 0 critical, 3 important, 5 minor | 1 repaired (`3e1591b`), 3 repaired (`4e8d6ad`), 2 is a known limit |
+| `final_codex_1703` | not yet; 0 critical, 1 important, 11 minor | B1 repaired (`e448789`), the rest older or needing exact timing |
+| `repairs-4e8d6ad_claude_1758` | go live without `f2839aa` | taken out (`d9e3306`) |
+
+**Found while preparing the landing**
+- `tavs set` deleted the last setting of a file without a final newline, and the live `user.conf` was one. The switch would have lost `TAVS_PAUSE_FG_DARK`.
+- Ghostty keeps an omitted `bell-features` entry at its default, and `title` is on by default. SPEC step 4 ("take `title` out") would have changed nothing.
+
+**Live measurement** (`python3 /Volumes/external/agent-data/scratch/tavs/aligned-titles/phase8/live_columns.py`, read-only, 3 s)
+
+| Time | Aligned titles | Project apart (limit 1 pt) | Usage (5) | Id (5.5) | `tavs board check` |
+|---|---|---|---|---|---|
+| 18:37 | 4 | 0.46 | 0.59 | 0.19 | 17 of 18 agree, the other one "perhaps a background command" |
+
+A session takes the new layout with its next hook; a resting one keeps the old one until then. Ghostty's bell still stands in front of 8 titles until its config is reloaded.
+
+**What did not work:** my own repair for the overtaken prompt (`f2839aa`). It took the state row back after a refusal, but the overtaking hook is often showing that
+prompt itself, so it rang twice (10 of 25 rounds). The reviewer's trial (`/Volumes/external/agent-data/scratch/tavs/aligned-titles/review-repairs-4e8d6ad/fix2.patch`, with the
+test in finding 4 of that report) removed both faults in the same rounds. It needs its own review and full run.
+
+**Next steps**
+1. The check after an hour (19:33): `tavs board check` and `live_columns.py`. No difference, and the columns within the limits.
+2. The person reloads Ghostty's config (Cmd+Shift+,), looks at the Window menu, and restarts or runs `/reload-plugins` in sessions from before 09:30 (10 of 13 with a record).
+3. Then the board chain: SPEC `docs/specs/session-board_2026-12-23/`, in its own worktree.
+4. Later, not part of this spec: `fix2.patch` for the overtaken prompt; the other minor findings of the two final reviews; 41 idea files in `docs/ideas/`.
+
+**To clean up later** (nothing deleted): the scratch folder's `phase8/` and `review-final-claude/`, `review-repairs-4e8d6ad/`; about 600 `tavs-isolated.*` folders in the
+temporary folder; the lists below. The temporary worktree `aligned-titles-phase8` is removed, its commits are on the branch.
 
 ### Handoff, 2026-12-28 16:55: Phases 6 and 7 are built, one full run decides about both
 
