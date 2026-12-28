@@ -250,7 +250,7 @@ The person's yes of 2026-12-28 covers the repair, its landing and the sync. Do i
 - The review's driver without artificial delay (`nat.sh` beside the patch), 25 rounds each: nothing rings twice, nothing stays hidden, no red after the answer.
 
 ### Definition of Done
-- [ ] The three acceptance criteria of SPEC Phase 9, with one independent review and a full run (`verify_lanes.py <commit>`)
+- [x] The three acceptance criteria of SPEC Phase 9, with one independent review and a full run (`verify_lanes.py <commit>`)
 
 ## Risk Areas
 

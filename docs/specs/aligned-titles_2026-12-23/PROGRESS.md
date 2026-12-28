@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 19:36
+**Last Updated:** 2026-12-28 22:20
 
 ---
 
@@ -14,7 +14,7 @@
 | Field | Value |
 |-------|-------|
 | Agent Model | claude-opus-5-6 |
-| Lead session | a7b63d7b (2026-12-28 15:58); before it 5953f26a, 6ddcca3b, f702f308, a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
+| Lead session | the one of 2026-12-28 21:24 (Phase 9); before it a7b63d7b (2026-12-28 15:58); before it 5953f26a, 6ddcca3b, f702f308, a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
 
 ---
 
@@ -30,7 +30,7 @@
 | Phase 6: Reliable delivery | DONE | 2026-12-28 12:51 | 2026-12-28 17:15 | 88d22d6 | full run good | | reviewed (go live), findings repaired; `295b4a0` is live, the rest goes live with Phase 8 |
 | Phase 7: Preset, tools and docs | DONE | 2026-12-28 15:59 | 2026-12-28 17:15 | 073927e | full run good | | all four steps; the same full run of `88d22d6` |
 | Phase 8: Landing | DONE | 2026-12-28 17:01 | 2026-12-28 19:36 | bd4cc1d | full run good | | live since 18:31, 13 of 13 sessions agree after an hour; the person's own layout since 19:28 |
-| Phase 9: The overtaken prompt | In Progress | 2026-12-28 21:26 | | | | | the person's yes covers repair, landing and sync |
+| Phase 9: The overtaken prompt | DONE | 2026-12-28 21:26 | 2026-12-28 22:20 | 2aed330 | full run good | | reviewed twice (approved), live since 22:15 as `8c297de`; 13 of 13 sessions agree |
 
 **Status values:** Not Started, In Progress, DONE, Blocked
 
@@ -39,6 +39,52 @@
 ## Log
 
 _(Most recent first)_
+
+### Phase 9 COMPLETE: the overtaken prompt, 2026-12-28 22:20
+
+**The prompt again named the spec "Attention".** Its start condition does not hold: the record folder is there, but the installed app is the build of 3 October, without
+a board. The start card, this file and git all named Phase 9, so the work went on here.
+
+**Done** (`16dea75`, `2aed330`; landed as `8c297de`, `tavs sync` 22:15:39 to 22:15:54, all 12 plugin copies equal the source)
+- Each hook that paints leaves its state beside its time in `hooks.<tty>`. A prompt's hook that finds a newer one there takes its row back to what the **newest** hook shows,
+  unless that is a prompt. Then the next hook shows and rings it.
+- After a turn's end, an answer also paints when its prompt was not on the screen yet (`turn-state.sh`): before, that prompt turned the window red afterwards.
+- `tavs_turn_end_state` says how an ended turn stands on the screen; the `complete` branch uses it too (80 cases compared by the reviewer, identical).
+
+**Differs from the plan:** the plan's condition ("no newer hook shows a prompt") left two prompts hidden that one result overtook. Seen in a test and with real hooks.
+The newest hook decides, because its paint stays.
+
+**Tests**
+- Four new tests in `open-dialogs.bats`, 21 of 21; each part of the repair taken out makes exactly one of them fail (reviewer).
+- Full run of `2aed330` (22:05): 1772 good in the first pass, the other 8 pass alone. After it only tests and docs changed.
+- Two older tests passed only on a slow Mac, because a hook within 0.4 s of a protected state is refused: `684f514`, and the commit "subagents that start after a prompt".
+- Real hooks, no artificial delay (`/Volumes/external/agent-data/scratch/tavs/aligned-titles/phase9/`: `rounds.sh`, `sum.py`, `all.log`, `all-final.log`):
+
+| Load | Rounds each (a result; two prompts and a result) | Old: still hidden after the next hook | New: hidden, rung again, red after the answer |
+|---|---|---|---|
+| 50 to 95 (`16dea75`) | 50 | 3 | 0, 0, 0 |
+| 30 to 55 (`2aed330`) | 160 | 2 | 0, 0, 0 |
+
+- Workers of the old version that still run after a sync paint nothing outdated (two sequences with both versions).
+- Live, four minutes after the sync: `tavs board check` agrees about 13 of 13 sessions.
+
+**Review** (`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-overtaken-*`): `16dea75` request changes (3 important: two older holes repaired, the third a
+known limit), `2aed330` approve, 0 important.
+
+**Decisions, open to a veto**
+- A prompt whose hook is slower than the person's answer and the whole call now shows red and rings after its answer; before it stayed orange by luck. Accepted as rare, as the
+  reviewer advised: nothing here answers prompts by itself. A repair of about ten lines was tried (`trial3` in the review's folder).
+- The other rare cases stand under "Known limits, all rare" in `docs/BUG_REFERENCE.md`.
+
+**Scope:** the 4 planned files, and 4 more: `turn-state.sh` (the answer, from the review), the two repaired tests, and one idea file (one bell per prompt).
+
+**Way back:** `tavs sync` from a checkout of `bd4cc1d`.
+
+**Next steps**
+1. Completion mode: the final check of the whole spec. First `tavs board check` once more, an hour after the sync.
+2. Then the board chain: merge `main` into `feat/session-board` (worktree `session-board`), then its SPEC. Attention comes after it.
+
+**To clean up later** (nothing deleted): the scratch folders `phase9/` and `review-16dea75/`, more `/tmp/tavs-isolated.*` folders, and the lists below.
 
 ### The person's answers, 2026-12-28 19:27
 
