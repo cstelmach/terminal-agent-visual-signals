@@ -1,7 +1,7 @@
 #!/bin/bash
 
 source "${BASH_SOURCE[0]%/*}/helper-selection.sh"
-unset _TAVS_ORGANIZER_HELPER_CHECKED _TAVS_MANAGED_HELPER_CHECKED
+unset _TAVS_ORGANIZER_HELPER_CHECKED _TAVS_MANAGED_HELPER_CHECKED _TAVS_OBSERVATION _TAVS_RENDER_LOST
 export -n _TAVS_ORGANIZER_HELPER _TAVS_MANAGED_HELPER
 
 _tavs_organizer_helper() {
@@ -74,8 +74,19 @@ _tavs_organizer_begin() {
     fi
     unset TAVS_ORGANIZER_INTAKE
     [[ -n "${TAVS_ORGANIZER_CONTEXT:-}" ]] || return 0
-    _tavs_organizer_call --organizer-observe "$TTY_DEVICE" "$TAVS_ORGANIZER_CONTEXT" "$1" \
-        || printf 'tavs: organizer observation unavailable\n' >&2
+    _TAVS_OBSERVATION="$1"
+    _tavs_organizer_observe || printf 'tavs: organizer observation unavailable\n' >&2
+}
+
+# Publishes the hook's observation, once: _TAVS_OBSERVATION keeps the state until the helper has answered. Without it no
+# background process can paint for this hook, so what passed its time limit is published before the next render or check.
+# Returns 3 when a newer hook owns the terminal.
+_tavs_organizer_observe() {
+    local result=0
+    [[ -n "${_TAVS_OBSERVATION:-}" ]] || return 0
+    _tavs_organizer_call --organizer-observe "$TTY_DEVICE" "$TAVS_ORGANIZER_CONTEXT" "$_TAVS_OBSERVATION" || result=$?
+    [[ "$result" != 0 && "$result" != 3 ]] || _TAVS_OBSERVATION=""
+    return "$result"
 }
 
 _tavs_managed_helper() {
@@ -104,7 +115,8 @@ _tavs_managed_check_context() {
     _TAVS_MANAGED_STALE=0
     local result=0
     if _tavs_managed_helper && _tavs_managed_context; then
-        _tavs_helper_call --managed-check-context "$HOME/.tavs/visual-restrictions.state" \
+        _tavs_organizer_observe || result=$?
+        [[ "$result" != 0 ]] || _tavs_helper_call --managed-check-context "$HOME/.tavs/visual-restrictions.state" \
             "${TAVS_RUNTIME_DIR:-/tmp/tavs-$UID}" "$TTY_DEVICE" "$TAVS_ORGANIZER_CONTEXT" \
             >/dev/null || result=$?
     else
@@ -171,6 +183,11 @@ _tavs_render_flush() {
         result=1
     fi
     if [[ "$result" == 0 ]]; then
+        _tavs_organizer_observe || result=$?
+        # The hook itself may paint without its observation, a background process may not
+        [[ "$result" == 3 || "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]] || result=0
+    fi
+    if [[ "$result" == 0 ]]; then
         outcome=$(_tavs_render_payload | _tavs_helper_call --managed-render \
             "$HOME/.tavs/visual-restrictions.state" "${TAVS_RUNTIME_DIR:-/tmp/tavs-$UID}" \
             "$TTY_DEVICE" "$TAVS_ORGANIZER_CONTEXT" "${TAVS_ORGANIZER_SYNTHETIC:-0}") || result=$?
@@ -186,9 +203,26 @@ _tavs_render_flush() {
             *) result=1 ;;
         esac
     fi
+    _TAVS_RENDER_LOST=0
     if [[ "$result" != 0 ]]; then
-        [[ "$result" == 3 ]] && _TAVS_MANAGED_STALE=1
+        if [[ "$result" == 3 ]]; then _TAVS_MANAGED_STALE=1; else _TAVS_RENDER_LOST=1; fi
         printf 'tavs: current render unavailable\n' >&2
     fi
     return "$result"
+}
+
+# Paints the hook's own render again when it was lost (it passed its time limit, or another writer kept the lock), until it
+# is delivered or a newer hook owns the terminal; gives up after 20 tries in about a minute and a half. Only for the
+# background process that goes on for the hook, before it paints anything of its own: so one process paints, never two.
+# Returns 3 when a newer hook owns the terminal.
+_tavs_render_repeat() {
+    local try result
+    for (( try = 1; try <= 20; try++ )); do
+        [[ "${_TAVS_RENDER_LOST:-0}" == 1 ]] || return 0
+        sleep "$(( try < 5 ? try : 5 ))"
+        result=0 _TAVS_RENDER_PENDING=1
+        _tavs_render_flush || result=$?
+        [[ "$result" != 3 ]] || return 3
+    done
+    _TAVS_RENDER_LOST=0
 }

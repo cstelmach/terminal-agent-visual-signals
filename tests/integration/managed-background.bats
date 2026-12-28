@@ -67,6 +67,7 @@ print("rendered")'
         [[ "$MANAGED_TEST_MODE" != failed ]] || exit 1
         printf 'title=%s\n' "$6" >> "$MANAGED_TEST_LOG"
         exit 0 ;;
+    --organizer-observe) exit 0 ;;
     --managed-check-context)
         [[ "$5" == context-token ]] || exit 1
         [[ "$MANAGED_TEST_MODE" != restore-check-failed ]] || exit 1

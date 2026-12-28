@@ -108,14 +108,12 @@ cleanup_stale_timers() {
 # paints, and the timers end as before.
 _tavs_timers_supersede() {
     local result=0
-    _TAVS_SUPERSEDE_RESULT=0
     _tavs_timer_snapshot
     if [[ "${_TAVS_RENDER_PENDING:-0}" == 1 ]]; then
         _tavs_render_flush || result=$?
     else
         _tavs_managed_check_context || result=$?
     fi
-    _TAVS_SUPERSEDE_RESULT="$result"
     case "$result" in
         0) cleanup_stale_timers ;;
         3) return 1 ;;
@@ -167,6 +165,7 @@ unified_timer_worker() {
 
     [[ "$IDLE_DEBUG" == "1" ]] && echo "[$(date)] Unified timer started, tty=$tty_device, pid=$my_pid" >> "$IDLE_DEBUG_LOG"
 
+    _tavs_render_repeat || return 0
 
     while true; do
         sleep "$UNIFIED_CHECK_INTERVAL"
@@ -361,11 +360,11 @@ _tavs_cache_restore() {
     return 0
 }
 
-# Paints the turn's end $1 with the title $2 again after a render that passed its time limit: neither an API error nor
-# background work fades, so nothing else would before the next prompt.
-_tavs_restore_start() {
+# Repeats the hook's lost render for a state that started no timer: a timer repeats it itself, before its own painting.
+_tavs_repeat_start() {
     local pid
-    ( export TAVS_ORGANIZER_SYNTHETIC=1; _tavs_cache_restore "$1" "?" "$2" ) </dev/null >/dev/null 2>&1 &
+    [[ "${_TAVS_RENDER_LOST:-0}" == 1 ]] || return 0
+    ( export TAVS_ORGANIZER_SYNTHETIC=1; _tavs_render_repeat ) </dev/null >/dev/null 2>&1 &
     pid=$!
     disown "$pid" 2>/dev/null || true
     _tavs_timer_register "$pid"
@@ -533,6 +532,7 @@ _tavs_cache_worker() {
     export TAVS_ORGANIZER_SYNTHETIC=1
     TTY_DEVICE="$1"
     TTY_SAFE="${TTY_DEVICE//\//_}"
+    _tavs_render_repeat || return 0
     _tavs_cache_phase "$1" "$2"
 }
 
@@ -560,7 +560,7 @@ _tavs_cache_start() {
     _tavs_render_flush || flushed=$?
     [[ "$flushed" == 3 ]] && return 0
     ( _tavs_cache_worker "$TTY_DEVICE" "$base" ) </dev/null >/dev/null 2>&1 &
-    pid=$!
+    pid=$! _TAVS_RENDER_LOST=0  # the worker's now
     disown "$pid" 2>/dev/null || true
     _tavs_timer_register "$pid"
     write_session_state "$base" "$pid" "${2:-}" || kill "$pid" 2>/dev/null || true
@@ -574,6 +574,7 @@ _tavs_background_worker() {
     TTY_DEVICE="$1"
     TTY_SAFE="${TTY_DEVICE//\//_}"
     local checked=$SECONDS check
+    _tavs_render_repeat || return 0
     _TAVS_PHASE_UNTIL=""
     [[ "$_TAVS_TURN_AFTER" == shell ]] \
         && _TAVS_PHASE_UNTIL=$(( SECONDS + _TAVS_TURN_ENDED / 1000 + ${TAVS_BACKGROUND_LIMIT:-1800} - $(date +%s) ))
@@ -598,7 +599,7 @@ _tavs_background_start() {
     local pid
     [[ "$_TAVS_TURN_AFTER" == shell ]] || tavs_cache_load || return 0
     ( _tavs_background_worker "$TTY_DEVICE" ) </dev/null >/dev/null 2>&1 &
-    pid=$!
+    pid=$! _TAVS_RENDER_LOST=0  # the worker's now
     disown "$pid" 2>/dev/null || true
     _tavs_timer_register "$pid"
     write_session_state background "$pid" "$1" || kill "$pid" 2>/dev/null || true
@@ -612,8 +613,11 @@ _tavs_background_start() {
 _tavs_cache_restart() {
     _tavs_timers_supersede || return 0
     [[ -n "$1" ]] || return 0
+    # An error's flash that comes late would cover the state that is painted after it
+    [[ "$1" != tool_error ]] || _TAVS_RENDER_LOST=0
     _tavs_record "$1"
     _tavs_cache_start "$1" "${2:-}"
+    _tavs_repeat_start
     return 0
 }
 

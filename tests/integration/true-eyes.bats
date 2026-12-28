@@ -144,3 +144,16 @@ ROWS
     _until 80 eval '[[ "$(_bg)" == "$QUESTION" ]]' || { cat "$RUNTIME_DIR/renders"; return 1; }
     _shows '🟩 🟩' error
 }
+
+@test "a tool error's flash that passes its time limit is not painted late, over the working state" {
+    _conf mirror
+    _fire UserPromptSubmit
+    : > "$RUNTIME_DIR/fixture-late"
+    _fire PostToolUseFailure '"tool_name":"Bash"'
+    local flash working
+    IFS='|' read -r flash working < <(HOME="$TEST_HOME" TAVS_AGENT=claude TTY_DEVICE="$TTY_FILE" /bin/bash -c \
+        'source "$1/theme-config-loader.sh"; printf "%s|%s\n" "$COLOR_TOOL_ERROR" "$COLOR_PROCESSING"' _ "$REPO_ROOT/src/core" 2>/dev/null)
+    [[ "$flash" == '#'* && "$flash" != "$working" ]]
+    sleep 4
+    ! grep -q "^$flash" "$RUNTIME_DIR/renders" && [[ "$(_bg)" == "$working" ]] || { cat "$RUNTIME_DIR/renders"; return 1; }
+}
