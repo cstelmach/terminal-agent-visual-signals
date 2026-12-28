@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 12:28
+**Last Updated:** 2026-12-28 13:38
 
 ---
 
@@ -14,7 +14,7 @@
 | Field | Value |
 |-------|-------|
 | Agent Model | claude-opus-5-6 |
-| Lead session | f702f308 (2026-12-28 10:34); before it a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
+| Lead session | 6ddcca3b (2026-12-28 12:49); before it f702f308, a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
 
 ---
 
@@ -27,7 +27,7 @@
 | Phase 3: Session facts | DONE | 2026-12-27 18:45 | 2026-12-27 22:59 | 4aaa145 | full run good | | the same full run |
 | Phase 4: The record and the check | DONE | 2026-12-27 19:02 | 2026-12-28 09:33 | 2de3422 | full run good | | G6 holds, hooks cost less than on `main`; landed as `28ff33e` and synced 2026-12-28 09:30 |
 | Phase 5: Columns | DONE | 2026-12-27 22:21 | 2026-12-28 12:28 | f94efa3 | full run good | | G1, G3, G4 and G6 hold with the 721 real names; reviewed, findings repaired |
-| Phase 6: Reliable delivery | Not Started | | | | | | |
+| Phase 6: Reliable delivery | In Progress | 2026-12-28 12:51 | | 2fc6153 | 9 new pass | | built and reviewed, findings repaired; open: the full run of 2fc6153 |
 | Phase 7: Preset, tools and docs | Not Started | | | | | | |
 | Phase 8: Landing | Not Started | | | | | | |
 
@@ -38,6 +38,67 @@
 ## Log
 
 _(Most recent first)_
+
+### Handoff, 2026-12-28 13:38: Phase 6 is built and reviewed, the full run decides
+
+**The prompt again named the spec "Attention".** Its start condition does not hold: the record folder exists since the interim landing, but the
+installed app has no board. So the work went on here.
+
+**What lost the renders** (measured at a load of 80 to 200, `phase6/parts.py` in the scratch folder)
+- **Dead owners, the main cause.** Each render read the records of every process that ever owned the terminal, several times. Four of 13 live
+  terminals had 37 to 193 of them.
+
+  | Old records | processor, before | elapsed, before | processor, now | elapsed, now |
+  |---|---|---|---|---|
+  | 0 | 30 ms | 531 ms | 24 to 44 ms | 1817 ms (at a load of 130) |
+  | 37 | 113 | 701 | | |
+  | 176 | 433 | 2862 | 37 ms | 132 ms |
+
+- The limit of 100 ms counted the preparation, which mostly waits for the processor. In a short run of the counter 14 renders were lost
+  before and 1 now.
+
+**Built**
+- `edc6026` a dead owner is known by its folder's name; a `bound-intent.json` without its `target.json` binds nothing and is written again.
+- `e83cbb8`, `301b6be` a hook's transaction has 2 s, the write to the terminal keeps 100 ms; hooks count from the start of their process
+  (macOS); the helper starts with `-S` (245 instead of 467 million instructions per call).
+- `b4ebb0f`, `2fc6153` the one background process that goes on for a hook first repeats its lost render; hooks may take 20 s (`hooks.json`).
+- `1f91de6` docs: `BUG_REFERENCE.md`, `API_REFERENCE.md`, `architecture.md`, `README.md`.
+
+**G6** (counter, 2 rounds, `b4ebb0f`): 2853 to 3894 million instructions per hook, 3346 to 4373 on `main` before the interim landing. Against Phase 5
+about the same: what the lighter start saves, the renders that now arrive cost. Not counted again after `2fc6153` (it adds builtins only).
+
+**Review** (`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-delivery_claude_1312.md`): 0 critical, 3 important, 5 minor. Repaired in
+`2fc6153`, with tests: a stale green about a second before a newer prompt's red; a repeat dropped when the state table was busy; no bell on
+a repeated prompt; 20 useless tries under a lock or a pause; a hook without its observation called overtaken. **Not adopted:** the lost reset
+at `/exit` (there before; the agent that would authorise the repaint is gone; known limit in BUG_REFERENCE), the 100 ms for reading a render's
+input (the repeat covers it), the order of hooks on Linux (nobody can try it here; the comment is corrected). `2fc6153` itself has had no review yet.
+
+**Tests:** `render-delivery.bats` 5 (new, on a real terminal; before the change every scenario lost its render), `true-eyes.bats` 3 new, four in the
+Python files. At loads of 74 to 362 only tests of reconcile, register and the shell's start fail, with error 60: those keep their 100 ms.
+**Scope:** DIVERGENCE: more Python files than planned (context, device_writer, helper, intent, observation, policy, render) and both `hooks.json`, by the numbers.
+
+**Decisions, open to a veto**
+- The repeat gives up after 20 tries in about a minute and a half; the spec says "until it is delivered". An ordinary turn's end goes on
+  after that with its fade, every 15 s.
+- A tool error's flash is not repeated.
+
+**For the board chain:** the app's own writer has the same two faults (dead owners, the orphaned intent) and orders hooks by the intake. Its
+`--managed-render` knows neither code 4 nor the word `repeat`; the shell sends `repeat` only to the portable helper.
+
+**What did not work:** a measuring script named `profile.py` (it hides Python's module); counting before asking what was delivered (a lost render
+looks cheap).
+
+**Next steps**
+1. Read `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-2fc6153.txt`. Good is a last line `done` and nothing that fails only on
+   the branch. No `done` and no such process: start it again:
+   `python3 -c "import subprocess; subprocess.Popen(['python3','/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/verify_lanes.py','2fc6153'],start_new_session=True,cwd='/tmp',stdin=subprocess.DEVNULL)"`
+2. Look once with fresh eyes at `git show 2fc6153`, then set Phase 6 to DONE.
+3. Phase 7: preset, tools and docs.
+4. At the landing: `CLAUDE.md` in the main checkout (not in git) still names hook limits of 5 s and 10 s.
+
+**Tools:** `phase6/b.py <lanes> <file>[:regex] ...` runs each test on its own, side by side; `phase6/run.sh phase6/parts.py <checkout> <old records> <runs>`.
+**To clean up later** (nothing deleted): `/tmp/tavs-before.*`, `/tmp/tavs-p6*`, `/tmp/tavs-pr.*`, `/tmp/tavs-lookup.py`, `/tmp/tavs-pystart.sh`, the scratch folder's `phase6/copy` and
+`count/before`, `count/now`, `/Volumes/external/agent-data/scratch/terminal-agent-visual-signals/review-delivery-1312/`, and the lists below.
 
 ### Phase 5 COMPLETE: Columns, 2026-12-28 12:28
 
