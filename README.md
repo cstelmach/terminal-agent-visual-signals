@@ -369,6 +369,7 @@ ready-made title layouts optimized for different workflows.
 ./tavs set title-preset dashboard     # Text faces with info group
 ./tavs set title-preset compact       # Emoji eyes with guillemet identity
 ./tavs set title-preset compact_project_sorted  # Dir flag anchor + info guillemets
+./tavs set title-preset board         # Aligned columns for the macOS Window menu, eyes show what waits
 ```
 
 #### Dashboard Preset

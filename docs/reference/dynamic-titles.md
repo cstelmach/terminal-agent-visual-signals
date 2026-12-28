@@ -14,6 +14,32 @@ Set `TAVS_TITLE_PRESET` in `~/.tavs/user.conf` or via `./tavs set title-preset <
 | `compact_project_sorted` **(default)** | compact (mirror) | Dir flag + mirror eyes + context guillemets | `🇩🇪 Ǝ[🟧 🟧]E «🧀50%» abc123de ~/proj` |
 | `compact` | compact (mirror) | Same as above (alias) | `🇩🇪 Ǝ[🟧 🟧]E «🧀50%» abc123de ~/proj` |
 | `dashboard` | standard (text) | Info group in parentheses after face | `Ǝ[• •]E˙°(🟠\|🧀\|🇩🇪\|🦊) +2 75% ~/proj  abc123de` |
+| `board` | compact (waits) | Aligned columns for the macOS Window menu; the right eye shows what is waited for | `Ǝ[🟥 💬]E 🔋55m web-shop ⎇ checkout-fix 🍟187k abc123de` |
+
+### Board Preset
+
+For many windows side by side. Ghostty and other apps list their windows in the Window menu, sorted by title. With this
+preset that list reads like a table: sessions that need you stand on top, and each part has its own column.
+
+```
+Ǝ[🟥 💬]E  🔋55m  web-shop                phase 4b      🍫381k       2a1b2c3d
+Ǝ[🟧 🟧]E  🔋60m  api-server          ⎇   checkout-fix  🥗42k   +2   3a1b2c3d
+│          │      │                   │   │             │       │    └─ session ID
+│          │      │                   │   │             │       └─ running subagents
+│          │      │                   │   │             └─ context: food and thousands of tokens
+│          │      │                   │   └─ worktree's folder, else the session's own name
+│          │      │                   └─ ⎇ in a linked worktree
+│          │      └─ the repository's folder (outside of one, the folder)
+│          └─ prompt cache minutes
+└─ left eye: state, right eye: what the session waits for (see Waits Mode)
+```
+
+Format: `{FACE:67} {CACHE:47} {PROJECT:132} {WORKTREE:13} {NAME:84} {USAGE:51} {AGENTS:17} {SESSION_ID}`
+(see [Columns](#columns)). `{CACHE}` and `{USAGE}` need claude-statusband's signal file and stay empty without it.
+
+Use it with `./tavs set title-mode full`: in the default mode `skip-processing` a working session shows Claude Code's own title,
+which has no columns. In Ghostty, take `title` out of `bell-features`: its 🔔 in front of a title would move the whole row.
+`./tavs status` shows three example rows, and `./tavs set title-preset none` brings your own format back.
 
 ### Dashboard Preset
 
@@ -66,12 +92,13 @@ Format: `{DIR_ICON} {FACE} «{CONTEXT_FOOD}{CONTEXT_PCT}» {SESSION_ID} {BASE}`
 
 ```bash
 # In ~/.tavs/user.conf
-TAVS_TITLE_PRESET="dashboard"    # "dashboard" | "compact" | "compact_project_sorted" | ""
+TAVS_TITLE_PRESET="dashboard"    # "dashboard" | "compact" | "compact_project_sorted" | "board" | "none"
 
 # Via CLI
 ./tavs set title-preset dashboard
 ./tavs set title-preset compact
 ./tavs set title-preset compact_project_sorted
+./tavs set title-preset board
 ```
 
 ### How Presets Work
@@ -80,6 +107,7 @@ When `TAVS_TITLE_PRESET` is set, the function `_apply_title_preset()` in
 `theme-config-loader.sh` **unconditionally overwrites** these variables:
 
 - `TAVS_FACE_MODE` — sets to `"standard"` or `"compact"` depending on preset
+- `TAVS_COMPACT_CONTEXT_EYE` — `"mirror"`, or `"waits"` for `board`; `dashboard` leaves it
 - `TAVS_TITLE_FORMAT` — the global default format (Level 4)
 - `TAVS_TITLE_FORMAT_PERMISSION` — permission-specific format (Level 3)
 - `TAVS_TITLE_FORMAT_IDLE` — idle-specific format (Level 3)
@@ -186,7 +214,7 @@ selection. Agent-prefixed variables (Levels 1-2) are resolved by
 
 ## Context Tokens
 
-Nineteen tokens display context window data, session metadata, identity and the prompt cache in
+These tokens display context window data, session metadata, identity, the project and the prompt cache in
 titles.
 
 ### Context Display Tokens
@@ -228,6 +256,28 @@ In dual mode, `compose_title()` dynamically injects guillemets around `{SESSION_
 `{SESSION_ICON}` → `«{DIR_ICON}|{SESSION_ICON}»`. This only happens when the format
 contains `{SESSION_ICON}` but not `{DIR_ICON}` (to avoid double-injection). Guillemet
 cleanup handles empty tokens: `«|🦊»` → `«🦊»`, `«🇩🇪|»` → `«🇩🇪»`, `«|»` → empty.
+
+### Project Tokens
+
+| Token | Shows | Example | Empty when |
+|-------|-------|---------|------------|
+| `{PROJECT}` | The repository's folder; in a linked worktree the main repository's; outside a repository the folder's own name; `~` at home | `web-shop` | never |
+| `{WORKTREE}` | A mark for a linked worktree | `⎇` | in an ordinary checkout or a submodule |
+| `{NAME}` | In a worktree its folder; else the session's own name (`--name`, `/rename`), of `web-shop · phase 4b` the part after the last ` · ` | `phase 4b` | the session has no name of its own |
+| `{USAGE}` | Context as food icon and thousands of tokens | `🍫381k` | there is no claude-statusband signal file |
+
+The first three are taken at the session's start and at each prompt. A `cd` during a turn does not change them, and a `/rename`
+shows at the next prompt.
+
+### Columns
+
+`{TOKEN:N}` gives any token a column of N points in the 13 pt font of the macOS menus, so that the titles of all windows line up in
+a list. Shorter text is padded with narrow spaces; a longer name is cut in its middle (`data_7_pipelin…_fruit`). Text that
+cannot be cut, such as an emoji, moves the rest of its row and breaks nothing. The widths fit only that font: in tabs and
+title bars the order stays, but the columns do not line up exactly.
+
+A title over 255 bytes, which Ghostty would ignore, first loses `{AGENTS}`, then `{USAGE}`, then `{NAME}`; the session ID stays.
+The widths are measured by `scripts/measure-title-widths.swift`; `--check` tells whether they still fit the installed macOS.
 
 ### Prompt Cache Token
 
@@ -467,7 +517,7 @@ state color, right eye = context fill.
 
 ```bash
 # In ~/.tavs/user.conf
-TAVS_COMPACT_CONTEXT_EYE="mirror"   # "mirror" (default) | "true" | "false"
+TAVS_COMPACT_CONTEXT_EYE="mirror"   # "mirror" (default) | "true" | "false" | "waits"
 TAVS_COMPACT_CONTEXT_STYLE="food"   # See style catalog below (used when context eye = "true")
 ```
 
@@ -484,6 +534,27 @@ Both eyes show the same state color square. Context data moves to title guilleme
 
 Mirror mode keeps the face simple and symmetrical while context data is shown separately
 in the title format via `{CONTEXT_FOOD}` and `{CONTEXT_PCT}` tokens.
+
+### Waits Mode
+
+`TAVS_COMPACT_CONTEXT_EYE="waits"`: the left eye shows the state, the right eye what the session waits for. The squares sort red,
+blue, orange, yellow, green, purple, brown, so a list sorted by title has the sessions that need you on top.
+
+| Face | Situation | Needs you |
+|------|-----------|-----------|
+| `Ǝ[🟥 💬]E` | A question dialog is open | yes |
+| `Ǝ[🟥 🟥]E` | A permission prompt is open | yes |
+| `Ǝ[🟥 ⚠️]E` | An API error ended the turn; stays until the next prompt | yes |
+| `Ǝ[🟦 🔖]E`, `Ǝ[🟦 ❔]E` | A workflow checkpoint waits, the second one with open questions | yes |
+| `Ǝ[🟧 🟧]E`, `Ǝ[🟧 🔄]E`, `Ǝ[🟧 ⏩]E` | Working; compacting; an automation carries the checkpoint on | no |
+| `Ǝ[🟨 🟨]E` | Subagents are running | no |
+| `Ǝ[🟨 ⏳]E` | The turn is over, background work still runs (shells alone count for 30 minutes) | no |
+| `Ǝ[🟩 🟩]E`, `Ǝ[🟩 🌟]E` | Finished; the final checkpoint | no |
+| `Ǝ[🟪 🟪]E` | Resting | no |
+| `Ǝ[🟫 🟫]E`, `Ǝ[🟫 —]E` | New, without a prompt so far; ended | no |
+
+A failed tool flashes the window and leaves the title. `{CHECKPOINT}` is empty in this mode, because the eye shows it; its icons are
+still set by `TAVS_CHECKPOINT_ICON_*`.
 
 ### Style Catalog
 
@@ -604,6 +675,8 @@ TAVS_TITLE_FORMAT_PERMISSION="{FACE} {STATUS_ICON} {CONTEXT_FOOD}{CONTEXT_PCT} {
 |------|---------|
 | `src/core/context-data.sh` | Context data resolution, token resolvers, fallback chain |
 | `src/agents/claude/statusline-bridge.sh` | Silent StatusLine bridge (reads JSON, writes state) |
+| `src/core/title-columns.sh` | `{TOKEN:N}`: width table, cut and padding |
+| `src/core/session-facts.sh` | `{PROJECT}`, `{WORKTREE}`, `{NAME}`, `{USAGE}` |
 | `src/core/title-management.sh` | `compose_title()` — per-state format selection, token substitution, guillemet injection, context eye suppression |
 | `src/core/idle-worker-background.sh` | Background idle timer — uses `compose_title()` for idle/complete titles |
 | `src/core/theme-config-loader.sh` | `_resolve_agent_variables()` — agent-prefixed TITLE_FORMAT_*, IDENTITY_MODE, DIR_ICON_TYPE resolution |

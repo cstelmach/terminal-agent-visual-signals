@@ -79,7 +79,8 @@
 # When no context data is available, right eye falls back to theme emoji.
 # When disabled, original compact behavior is restored (both eyes = status).
 #
-# TAVS_COMPACT_CONTEXT_EYE="true"     # "true" (default) | "false"
+# TAVS_COMPACT_CONTEXT_EYE="mirror"   # "mirror" (default) | "true" | "false" | "waits" (what the session waits for:
+#                                     # 💬 question, ⚠️ API error, 🔖 checkpoint, ⏳ background work)
 # TAVS_COMPACT_CONTEXT_STYLE="food"   # Style for right eye (see table below)
 #
 # Available styles:
@@ -152,7 +153,12 @@
 #                  claude-statusband's signal file
 #   {CHECKPOINT}   A workflow checkpoint waiting for you (🔖, ❔ with questions, ⏩ automation
 #                  carries it on, the final one's icon) or an open question dialog's icon
+#   {PROJECT}      The repository's folder (web-shop), also from inside a linked worktree
+#   {WORKTREE}     ⎇ in a linked worktree
+#   {NAME}         The worktree's folder, else the session's own name (phase 4b)
+#   {USAGE}        Context as food icon and thousands of tokens (🍫381k); needs the signal file too
 #   {BASE}         Base title (your tab name or fallback)
+#   {TOKEN:N}      Any token in a column of N points of the macOS menu font, e.g. {PROJECT:132}
 # TAVS_TITLE_FORMAT="{FACE} {STATUS_ICON} {AGENTS} {SESSION_ICON} {BASE}"
 
 # Subagent count format — {N} = count number
@@ -203,6 +209,10 @@
 #   CODEX_DIR_ICON_TYPE="plants"
 
 # ── Title Format Presets ──────────────────────────────────────────────────
+# Presets set the format and the eyes in one line: none, compact, compact_project_sorted (default), dashboard, or board
+# (aligned columns for the macOS Window menu). With "none" your own lines below count.
+# TAVS_TITLE_PRESET="board"
+#
 # Ready-made format strings. Uncomment ONE to use, or write your own.
 #
 # Minimal (no identity icons — backward compatible):

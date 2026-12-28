@@ -2,14 +2,14 @@
 title: "Show the session's own name in the title"
 description: "A {SESSION_TITLE} token from the hooks' session_title, so idle tabs of parallel sessions in one folder tell apart beside their cache countdown."
 created: 2026-12-19T20:07:37
-modified: 2026-12-19T20:07:37
+modified: 2026-12-28T16:17:10
 tags:
   - t/todo/task
-  - c/todo/task/planned
+  - c/todo/task/done
 cssclasses:
   - custom_todo-note
   - custom_todo-task
-status: open
+status: done
 priority: normal
 projects: "[[[[IPC17_terminal-agent-visual-signals]]]]"
 source: /Users/cs/.acms/docs/specs/cache-keepalive_2026-11-28/PROGRESS.md (Q&A after Phase 12b, 2026-12-19)
@@ -74,7 +74,7 @@ characters); a short look round decides.
 
 ### State at pause
 
-Not started. Facts from cache-keeper Phase 12b's live looks (2026-12-19): Claude Code's own title also
+Done on 2026-12-28: `{NAME}` in the title and the preset `board` (docs/reference/dynamic-titles.md, "Project Tokens"). Facts from cache-keeper Phase 12b's live looks (2026-12-19): Claude Code's own title also
 appears at idle after a `/rename` or an Esc interrupt; TAVS's 12b timer takes the tab back within a
 minute while the cache is warm.
 
