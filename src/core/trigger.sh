@@ -498,7 +498,11 @@ case "$STATE" in
                 _apply_palette_if_enabled
                 set_state_background_image "$_tavs_stop_state"
             fi
-            should_send_title "subagent" && set_tavs_title "subagent"
+            # An open prompt keeps its title: a session without the PostToolBatch route tracks no dialog that would stop this hook
+            case "$SESSION_STATE" in
+                permission|question) ;;
+                *) should_send_title "subagent" && set_tavs_title "subagent" ;;
+            esac
             # The row stays as it is (subagents still run, or a dialog is open): the timer restarts
             # for the state it holds, with its time
             if [[ "${_TAVS_DIALOG_CLOSED:-0}" == 1 ]]; then _tavs_cache_restart subagent "${_TAVS_STATE_TIME_MS:-}"

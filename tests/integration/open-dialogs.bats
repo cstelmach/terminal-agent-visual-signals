@@ -64,6 +64,21 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
     _shows '🟧 🟧' "the turn went on"
 }
 
+@test "a subagent's end leaves an open prompt's title, also in a session that tracks no dialog" {
+    FIXTURE_ROUTES="$TEST_HOME/old-routes.json"
+    jq 'del(.hooks.PostToolBatch) | (.hooks.PermissionRequest[].hooks[].command) |= sub(" batch$"; "")' \
+        "$REPO_ROOT/hooks/hooks.json" > "$FIXTURE_ROUTES"
+    _colours
+    _fire UserPromptSubmit
+    _fire PermissionRequest '"tool_name":"Bash"'
+    # Within the grace period: counted, not painted
+    FIXTURE_FRESH=1 _fire SubagentStart '"agent_type":"Explore","agent_id":"a0"'
+    FIXTURE_FRESH=1 _fire SubagentStart "$SUB"
+    [ "$(_subagents)" = 2 ]
+    _fire SubagentStop "$SUB"
+    _shows '🟥 🟥' "one still runs"; [[ "$(_bg)" = "$PERMISSION" && "$(_state)" = permission ]]
+}
+
 @test "a subagent stopped while it asks sends no hook: the prompt that names it, or an end with no agent left, closes its dialog" {
     # Measured, for TaskStop and for the person's keys. A person can also type while the subagent's prompt is on the screen
     _fire UserPromptSubmit
