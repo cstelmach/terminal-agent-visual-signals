@@ -30,7 +30,6 @@
 # ==============================================================================
 
 _TAVS_TURN_NUMBER_RE='^[0-9]{1,16}$'
-_TAVS_TURN_SESSION_RE='^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$'
 
 _tavs_turn_file() {
     _TAVS_TURN_FILE="${_TAVS_TMP_DIR:-${TAVS_TMP_DIR:-/tmp/tavs}}/turn.${TTY_SAFE:-unknown}"
@@ -40,7 +39,9 @@ tavs_turn_read() {
     local tty="" session="" prompted="" began="" ended="" after="" dialogs="" facts=""
     _TAVS_TURN_OWNER="" _TAVS_TURN_OWNER_BEGAN=0 _TAVS_TURN_SESSION="${TAVS_SESSION_ID:-}" _TAVS_TURN_PROMPTED=1 _TAVS_TURN_BEGAN=0
     _TAVS_TURN_ENDED="" _TAVS_TURN_AFTER=none _TAVS_TURN_DIALOGS="" _TAVS_TURN_FACTS=""
-    [[ "$_TAVS_TURN_SESSION" =~ $_TAVS_TURN_SESSION_RE ]] || _TAVS_TURN_SESSION=-
+    # No regular expression: one with {0,127} costs as much as a subshell, and every hook reads this several times
+    [[ "$_TAVS_TURN_SESSION" == [A-Za-z0-9]* && "$_TAVS_TURN_SESSION" != *[!A-Za-z0-9_-]* && ${#_TAVS_TURN_SESSION} -le 128 ]] \
+        || _TAVS_TURN_SESSION=-
     _tavs_turn_file
     [[ -f "$_TAVS_TURN_FILE" && ! -L "$_TAVS_TURN_FILE" && -O "$_TAVS_TURN_FILE" ]] || return 1
     { read -r tty session prompted began ended after dialogs; IFS= read -r facts; } 2>/dev/null < "$_TAVS_TURN_FILE" || true

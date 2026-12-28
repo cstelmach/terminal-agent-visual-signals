@@ -1,7 +1,25 @@
 # Bug Reference
 
-Last Updated: 2026-12-27 (Europe/Vienna)
-Version: 2.07
+Last Updated: 2026-12-28 (Europe/Vienna)
+Version: 2.08
+
+## Every hook started a process for each folder above its files
+
+Before a hook reads the pause and lock files or changes the state table, it checks that nobody else
+can write to the folders above them. Each folder cost a `stat` of its own, with a subshell around it:
+in the tests' folders 40 to 60 of the 80 to 100 programs that one hook started. One `stat` now looks
+at all of them, at the file itself and at its size. The checks and their results are the same.
+Prevention: two tests count the `stat` starts, whatever the depth of the folders.
+
+## Tests fail at random with status 139 under Homebrew's bash
+
+`bats` runs under Homebrew's bash 5.3. When neither `LANG` nor `LC_ALL` is set, as in
+`tests/run-isolated.sh`, that bash asks macOS for the user's language each time a function's own
+`LC_ALL` ends. In a forked child this can crash (`libintl_setlocale`, `CFLocaleCopyPreferredLanguages` in
+the crash report): in none or in all children of a run. Other tests are hit each time, mostly in
+`legacy-policy-read.bats` and `cmd-lock.bats`. Hooks run under `/bin/bash` 3.2, which does not do this.
+Open: a `LANG` in the runner prevents it, but also changes the locale all tests see. Until then such a
+failure counts only when it comes back alone.
 
 ## A waiting prompt loses its colour to an automatic prompt, or keeps it after the answer
 

@@ -123,13 +123,13 @@ PY
             _tavs_debug_append "$file" next-event
             foreign=$(_tavs_visual_restrictions_path "$file")
             stat() {
-                local argument
-                for argument in "$@"; do
-                    if [[ "$argument" == "$foreign" ]]; then
-                        printf "%s:640\n" "$((EUID+1))"; return 0
+                local option="$1" format="$2" place
+                shift 2
+                for place in "$@"; do
+                    if [[ "$place" == "$foreign" ]]; then printf "%s:640:12\n" "$((EUID+1))"
+                    else command stat "$option" "$format" "$place" || return 1
                     fi
                 done
-                command stat "$@"
             }
             _tavs_debug_append "$file" rejected-event
             test "$(wc -l < "$file" | tr -d " ")" = 2

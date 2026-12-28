@@ -303,19 +303,31 @@ exit 0
                         env["UNTRUSTED_PARENT"] = str(ancestor.resolve())
                         script = '''
 stat() {
-    for arg in "$@"; do
-        if [[ "$arg" == "$UNTRUSTED_PARENT" ]]; then
-            printf '%s:700\\n' "$((EUID+1))"
-            return 0
+    local option="$1" format="$2" place
+    shift 2
+    for place in "$@"; do
+        if [[ "$place" == "$UNTRUSTED_PARENT" ]]; then printf '%s:700\\n' "$((EUID+1))"
+        else command stat "$option" "$format" "$place" || return 1
         fi
     done
-    command stat "$@"
 }
 '''
                     result = self.run_shell(shell, script + "TTY_SAFE=tty; record_state idle", env)
                     self.assertNotEqual(result.returncode, 0, result.stderr)
                     self.assertEqual(db.read_text(), "tty original\n")
                     self.assertFalse((table_dir / "state.lock").exists())
+
+    def test_an_update_starts_one_stat_for_all_folders_and_files(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                root, env = self.fixture()
+                script = 'stat() { echo stat >> "$GATES/stats"; command stat "$@"; }\nTTY_SAFE=tty\n'
+                self.assertEqual(self.run_shell(shell, script + "record_state idle", env).returncode, 0)
+                (root / "gates/stats").unlink()  # the first update also creates the lock
+                result = self.run_shell(shell, script + "record_state processing", env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((root / "gates/stats").read_text(), "stat\n")
+                self.assertEqual((root / "state/state").read_text(), "tty processing 30 43000 \n")
 
     def test_safe_physical_ancestors_and_sticky_parent_preserve_standard_aliases(self):
         for shell in SHELLS:

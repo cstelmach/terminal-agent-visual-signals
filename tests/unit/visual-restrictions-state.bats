@@ -72,14 +72,13 @@ _check_readers() {
     cp "$file" "$BATS_TEST_TMPDIR/before"
     cat > "$BATS_TEST_TMPDIR/foreign-stat.sh" <<'SH'
 stat() {
-    local argument
-    for argument in "$@"; do
-        if [[ "$argument" == "$FOREIGN_OBJECT" ]]; then
-            printf '%s:700\n' "$((EUID+1))"
-            return 0
+    local option="$1" format="$2" place
+    shift 2
+    for place in "$@"; do
+        if [[ "$place" == "$FOREIGN_OBJECT" ]]; then printf '%s:700:44\n' "$((EUID+1))"
+        else command stat "$option" "$format" "$place" || return 1
         fi
     done
-    command stat "$@"
 }
 SH
     for object in "$file" "$HOME"; do
@@ -95,6 +94,21 @@ SH
             cmp "$file" "$BATS_TEST_TMPDIR/before"
         done
     done
+}
+
+@test "a hook's look at the pause and lock files starts one stat per file, however deep their folders are" {
+    export HOME="$HOME/a/b/c" TAVS_RUNTIME_DIR="$HOME/a/run"
+    (umask 077; mkdir -p "$HOME/.tavs" "$TAVS_RUNTIME_DIR")
+    printf 'SCHEMA_VERSION="1"\nSUSPENDED="false"\n' > "$HOME/.tavs/visual-restrictions.state"
+    printf 'LOCKED="false"\n' > "$TAVS_RUNTIME_DIR/lock.state"
+    printf 'MUTED="true"\nMUTE_LEVEL="soft"\nUNTIL_EPOCH="0"\nWRITTEN_EPOCH="%s"\nAPP_PID="%s"\n' "$(date +%s)" "$$" > "$HOME/.tavs/mute.state"
+    export STATS="$BATS_TEST_TMPDIR/stats"
+    run /bin/bash -c 'source "$1"
+        stat() { echo stat >> "$STATS"; command stat "$@"; }
+        _tavs_check_mute_state
+        echo "suppressed $_TAVS_SUPPRESS_OUTPUT"' _ "$REPO_ROOT/src/core/mute-gate.sh"
+    [ "$output" = "suppressed 1" ]
+    [ "$(grep -c stat "$STATS")" -eq 3 ]
 }
 
 @test "safe physical paths aliases and readable marker permissions retain exact state" {

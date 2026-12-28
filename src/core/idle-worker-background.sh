@@ -71,7 +71,7 @@ _tavs_timer_snapshot() {
     _TAVS_TIMER_SNAPSHOT=""
     local file="${_TAVS_TMP_DIR}/timers.${TTY_SAFE:-}" line
     [[ -n "${TTY_SAFE:-}" && -f "$file" ]] || return 0
-    _tavs_session_table_private_path "$_TAVS_TMP_DIR" && _tavs_session_table_private_path "$file" || return 0
+    _tavs_session_table_private_paths 2 "$_TAVS_TMP_DIR" "$file" || return 0
     while IFS= read -r line; do _TAVS_TIMER_SNAPSHOT+="$line"$'\n'; done < "$file"
     return 0
 }
