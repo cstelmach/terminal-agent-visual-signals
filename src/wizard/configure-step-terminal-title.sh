@@ -119,6 +119,7 @@ select_title_layout() {
     echo -e "  ${YELLOW}2)${NC} ${BOLD}Board${NC} ${DIM}(for many windows on macOS)${NC}"
     print_info "Ǝ[🟥 💬]E 🔋55m web-shop ⎇ checkout-fix 🍟187k abc123de"
     print_info "Columns that line up in the Window menu; the eyes show what a session waits for."
+    [[ "$SELECTED_TITLE_MODE" == "full" ]] || print_info "A working session has them only in title mode Full."
     echo ""
 
     local choice

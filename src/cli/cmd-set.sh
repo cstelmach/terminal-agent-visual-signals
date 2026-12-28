@@ -49,6 +49,8 @@ _handle_title_preset_set() {
             ;;
         board)
             cli_success "Set title-preset = board (aligned columns, eyes show what a session waits for)"
+            [[ "$(get_config_value TAVS_TITLE_MODE)" == full ]] \
+                || cli_info "A working session keeps Claude Code's own title, without columns, until: tavs set title-mode full"
             ;;
     esac
     cli_info "Takes effect on next state change."

@@ -259,7 +259,7 @@ class TestTitlePresetBoard:
 
         own = run(self.SHOW)
         assert own.strip() == "compact|mirror|{FACE} {BASE}|{BASE}"
-        run("./tavs set title-preset board")
+        assert "tavs set title-mode full" in run("./tavs set title-preset board")
         assert run(self.SHOW).strip() == f"compact|waits|{self.LAYOUT}|"
         status = run("./tavs status")
         assert "board" in status and "🟥 💬" in status and "phase 4b" in status and "{" not in status.split("Example")[1].split("Colors")[0]
