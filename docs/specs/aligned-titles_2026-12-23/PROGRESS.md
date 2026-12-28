@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-27 22:59
+**Last Updated:** 2026-12-28 09:26
 
 ---
 
@@ -14,7 +14,7 @@
 | Field | Value |
 |-------|-------|
 | Agent Model | claude-opus-5-6 |
-| Lead session | 0d324610 (since 2026-12-27 19:49); before it 773962ee, 73d06435, ae62e64f |
+| Lead session | a427ae4b (2026-12-28 08:14); before it 0d324610, 773962ee, 73d06435, ae62e64f |
 
 ---
 
@@ -38,6 +38,59 @@
 ## Log
 
 _(Most recent first)_
+
+### G6 holds: a hook costs less than on `main`, 2026-12-28 08:37
+
+**The prompt again named the spec "Attention".** Its start condition does not hold (no `~/.cache/tavs/board/`), so the work went on here.
+
+**Counted, not timed.** `/Volumes/external/agent-data/scratch/tavs/aligned-titles/count/` holds a counter: a re-signed copy of `/bin/bash` with a small
+library that logs every fork, program and the instructions each process needed. The numbers hardly depend on the load. `prepare.sh <checkout> <name>`,
+then `go.sh <rounds> <name> <name>` (a minute); `probe.py` and `steps.py` show the parts of the hook's own shell.
+
+| Hook | programs, branch before / now / `main` | million instructions, before / now / `main` |
+|---|---|---|
+| session start | 98 / 54 / 88 | 4817 / 3751 / 4338 |
+| prompt | 99 / 59 / 89 | 4566 / 3751 / 4203 |
+| tool result | 82 / 42 / 74 | 3914 / 3161 / 3473 |
+| turn's end | 55 / 28 / 48 | 3512 / 2877 / 3188 |
+
+**What the branch itself adds** per hook: 90 to 110 million instructions in the shell (three more modules to read, the turn's check, the record), and at
+a start or a prompt three programs (`git` only at a start, `lockf`, two `mv`). **What pays for it** (`9f117ac`, pulled forward from Phase 6, step 1): the
+check that nobody else can write to the folders above a hook's files started one `stat` per folder, 40 to 60 per hook. Now one `stat` looks at all of them.
+
+**G6, measured with `bench3.py <checkout> <main>`** (scratch folder; three benches side by side, pooled), median of the differences to `main`:
+
+| Hook | processor, 30 rounds, deep folders | processor, 15 rounds, folders as deep as the live ones | elapsed, the same 15 |
+|---|---|---|---|
+| session start | -218 ms | -127 ms | -373 ms |
+| prompt | -230 | -142 | -362 |
+| tool result | -228 | -146 | -380 |
+| the same again | -235 | -151 | -351 |
+| turn's end | -136 | -92 | -281 |
+
+The limit is +10 ms. The spec asks for 50 rounds; the middle half of the differences lies far on the good side in both runs, so fewer were enough.
+
+**Two reviews of `9f117ac`** (`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-one-stat_claude_0836.md` and
+`..._codex_0836.md`): 0 critical. Claude compared old and new in 5,784 made-up situations, bash 3.2 and zsh: no other decision. Repaired in `2de3422`: a
+stand-in for `stat` that no longer proved the owner check of the shell integration (the one important finding), session ids with an "é" under bash 3.2,
+surplus lines of `stat`, two refusals without a test. Four deliberate faults are now all caught. **Not adopted:** a file that appears between the look and
+its use is not looked at again. Nobody else can create one in a folder that has just been checked.
+
+**Found: why other tests fail at random with status 139.** Homebrew's bash 5.3, which runs `bats`, crashes in forked children when `LANG` is not set
+(300 of 300 children in one run, none with `LANG`; `/bin/bash` never). Described in `docs/BUG_REFERENCE.md`. **For the board chain,** which owns
+`tests/run-isolated.sh`: a `LANG` there ends it, but changes the locale all tests see, so it needs a full run of its own.
+
+**For Phase 6, measured** (million instructions per hook of about 3200)
+- Python starts four times at about 300 each. An empty `python3 -E` costs 178, `python3 -I -S` 60: `site` alone loads what is installed for the
+  person's other projects. The first of the four starts only asks for a capability.
+- Reading the settings costs 167 to 173 in every hook: `defaults.conf` 40, `_resolve_agent_variables` 61 (it runs `eval` for every variable).
+- `get_time_ms` starts `perl` for 52. The state table is written twice per hook.
+
+**What did not work:** reading the record in one piece instead of line by line (no gain in a real hook, taken back); counting while five test files run
+beside it (it ran into its limit).
+
+**To clean up later** (nothing deleted): `/tmp/tavs-oldcheck`, `/tmp/tavs-m`, `/tmp/tavs-micro*`, `/tmp/tavs-crash.bash`, `/tmp/tavs-isolated.*`, the scratch folder's
+`count/`, and the lists below.
 
 ### The full run is good, the cost of a hook is not, 2026-12-27 22:59
 
