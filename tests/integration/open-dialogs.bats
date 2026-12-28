@@ -94,6 +94,35 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
     _leaves PostToolUse '"tool_name":"Read"'
 }
 
+@test "a prompt whose colour was lost, while a parallel result overtook it, is shown and rung by the next hook" {
+    local now=$(( $(date +%s) * 1000 ))
+    FIXTURE_MS=$(( now - 9000 )) _fire UserPromptSubmit
+    FIXTURE_MS=$(( now - 3000 )) _fire PostToolUse '"tool_name":"Read"'
+    touch "$RUNTIME_DIR/fixture-late"
+    FIXTURE_MS=$(( now - 4000 )) _fire PermissionRequest '"tool_name":"Bash"'
+    _shows '🟧 🟧' lost; [ "$(_count bells)" = 0 ]
+    _fire PostToolUse '"tool_name":"Read"'
+    _shows '🟥 🟥' "the next hook"; [ "$(_count bells)" = 1 ]
+}
+
+@test "after the turn's end, an answer that comes before its prompt was shown leaves the background work on the screen" {
+    local now=$(( $(date +%s) * 1000 )) other='"agent_type":"Explore","agent_id":"a0"' observed
+    FIXTURE_MS=$(( now - 9000 )) _fire UserPromptSubmit
+    FIXTURE_MS=$(( now - 8000 )) _fire Stop '"background_tasks":[{"type":"subagent"}]'
+    FIXTURE_MS=$(( now - 7000 )) _fire PermissionRequest "\"tool_name\":\"Bash\",$other"
+    FIXTURE_MS=$(( now - 3000 )) _fire PostToolUse "\"tool_name\":\"Bash\",$other"
+    touch "$RUNTIME_DIR/fixture-stale"
+    FIXTURE_MS=$(( now - 4000 )) _fire PermissionRequest "\"tool_name\":\"Bash\",$SUB"
+    rm "$RUNTIME_DIR/fixture-stale"
+    [ "$(_state)" = background ]
+    # Published, so that the prompt's hook is outdated when it is still on its way
+    observed=$(_count observed)
+    _fire PostToolUse "\"tool_name\":\"Bash\",$SUB"
+    [ "$(_count observed)" -gt "$observed" ]
+    _shows '🟨 ⏳' answered; [ "$(_state)" = background ]
+    _leaves Notification '"notification_type":"idle_prompt"'
+}
+
 @test "a late prompt that another prompt's hook overtook leaves the window alone: nothing is painted or rung twice" {
     local now=$(( $(date +%s) * 1000 ))
     FIXTURE_MS=$(( now - 9000 )) _fire UserPromptSubmit
@@ -179,8 +208,8 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
 }
 
 @test "two prompts of one tool need two answers; a result from before a prompt does not answer it" {
-    _fire UserPromptSubmit
     local now=$(( $(date +%s) * 1000 ))
+    FIXTURE_MS=$now _fire UserPromptSubmit
     FIXTURE_MS=$(( now + 100 )) _fire PermissionRequest '"tool_name":"Bash"'
     FIXTURE_MS=$(( now + 200 )) _fire PermissionRequest '"tool_name":"Bash"'
     FIXTURE_MS=$(( now + 50 )) _leaves PostToolUse '"tool_name":"Bash"'

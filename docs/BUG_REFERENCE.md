@@ -23,16 +23,21 @@ Prevention: "a parallel call's result" in `tests/integration/open-dialogs.bats`.
 Another way to hide a prompt, found by review the same day and repaired: a subagent's end while others ran painted "subagents
 working" as the title over an open prompt, in sessions that started before the `PostToolBatch` route and so track no dialog.
 
-A third way: a parallel result that starts a moment after the prompt overtakes its hook on a busy Mac. The prompt's colour is refused as
-outdated, but the state table already said that it is on the screen, so the hooks after it left it alone until Claude Code's own
-notification, about six seconds later. Now each hook leaves its state beside its time in the list of started hooks
-(`/tmp/tavs/hooks.<tty>`), and a refused prompt looks at the newest one, whose paint is what stays: if that shows no prompt, the state
-goes back and the next hook shows and rings it. Three repairs did not hold. Writing the state only after the render lets the parallel hook
-paint and ring the same prompt too. Taking the state back after every refusal does the same whenever the overtaking hook is showing that
-prompt itself (10 of 25 rounds). Taking it back when no newer hook shows a prompt leaves two prompts hidden that one result overtook.
-Prevention: the two tests with "overtook" in `tests/integration/open-dialogs.bats`.
+A third way: a parallel result that starts a moment after the prompt overtakes its hook on a busy Mac. The prompt's colour is
+refused, lost or painted over, but the state table already said that it is on the screen, so the hooks after it left it alone until
+Claude Code's own notification, about six seconds later. Now each hook that paints leaves its state beside its time in the list of
+started hooks (`/tmp/tavs/hooks.<tty>`). A prompt's hook that finds a newer one there asks what the newest shows, because that paint is
+what stays. If it is no prompt, the table takes that state, and the next hook shows the prompt and rings. After a turn's end, an answer
+also paints when its prompt was not on the screen yet: before, that prompt turned the window red after its answer.
 
-Known limits: two parallel calls with the same tool and the same input share a mark, so the result of one closes the prompt of the
+Three repairs did not hold. Writing the state only after the render lets the parallel hook paint and ring the same prompt too. Taking
+the state back after every refusal does the same whenever the overtaking hook is showing that prompt itself (10 of 25 rounds). Taking it
+back when no newer hook shows a prompt leaves two prompts hidden that one result overtook. Prevention: four tests in
+`tests/integration/open-dialogs.bats`, from "prompts whose colour was refused" on.
+
+Known limits: a prompt whose hook is slower than the person's answer and the whole call is shown and rung after its answer, until
+that agent's next calls are done (not seen in 25 rounds). A parallel hook that starts between a prompt's dialog and its colour can ring the
+same prompt a second time within a second (2 of 25 rounds at a load of 90, older than this repair). Two parallel calls with the same tool and the same input share a mark, so the result of one closes the prompt of the
 other. While a compaction runs, the end of one of several subagents shows the eyes of working subagents on the compaction's colour.
 
 ## The end of a turn is lost, and the tab stays orange
