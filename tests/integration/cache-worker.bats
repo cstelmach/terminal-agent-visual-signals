@@ -120,6 +120,7 @@ CORE_DIR="$3"
 source "$CORE_DIR/mute-gate.sh"
 source "$CORE_DIR/theme-config-loader.sh"
 source "$CORE_DIR/session-state.sh"
+source "$CORE_DIR/turn-state.sh"
 source "$CORE_DIR/terminal-osc-sequences.sh"
 source "$CORE_DIR/spinner.sh"
 source "$CORE_DIR/palette-mode-helpers.sh"
@@ -476,7 +477,7 @@ def routes(event, name):
         if hit:
             out += [h["command"].split("trigger.sh ", 1)[1] for h in entry["hooks"]]
     return out
-for name, want in (("AskUserQuestion", ["permission question"]), ("Bash", ["permission"]), ("Edit", ["permission"])):
+for name, want in (("AskUserQuestion", ["permission question batch"]), ("Bash", ["permission batch"]), ("Edit", ["permission batch"])):
     got = routes("PermissionRequest", name)
     assert got == want, (sys.argv[1], name, got)
 assert routes("Notification", "permission_prompt") == ["permission notify"], routes("Notification", "permission_prompt")
@@ -772,9 +773,9 @@ PY
 @test "a turn that ends without a Stop (Esc, an API error) leaves the working state, also right after a tool" {
     local file event command
     for file in hooks/hooks.json src/agents/claude/hooks.json; do
-        for event in Interrupt StopFailure; do
-            command=$(jq -r --arg e "$event" '.hooks[$e][0].hooks[0].command // empty' "$REPO_ROOT/$file")
-            [[ "${command##*trigger.sh }" == "complete interrupted" ]] || { echo "$file: $event runs '$command'"; return 1; }
+        for event in "Interrupt interrupted" "StopFailure failed"; do
+            command=$(jq -r --arg e "${event% *}" '.hooks[$e][0].hooks[0].command // empty' "$REPO_ROOT/$file")
+            [[ "${command##*trigger.sh }" == "complete ${event#* }" ]] || { echo "$file: $event runs '$command'"; return 1; }
         done
     done
     _checkpoint_title_conf

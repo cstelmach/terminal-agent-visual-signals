@@ -84,6 +84,19 @@ class PortableContextTests(unittest.TestCase):
         self.assertFalse(result["verifiedAgent"])
         self.assertEqual(result["producer"], generation(43))
 
+    def test_an_agent_without_a_terminal_inside_a_session_is_nested(self):
+        def nested(agents, devices):
+            values = {pid: dict(self.values[43], parentPID=pid+1, device=device)
+                      for pid, device in enumerate(devices, 44)}
+            return context.nested("claude", 44, lookup=values.get, commands=[],
+                                  executable=lambda pid: "/opt/claude/versions/2.1.9" if pid in agents else "/bin/sh")
+        none = 2**32-1
+        self.assertTrue(nested({45, 47}, [none, none, none, 123]))
+        self.assertFalse(nested({45}, [123, 123, 123]))
+        # An agent without a terminal below a program that is no agent: that program shows it
+        self.assertFalse(nested({45}, [none, none, 123]))
+        self.assertFalse(nested({47}, [none, none, none, 123]))
+
     def test_missing_foreground_is_explicit_uncorrelated_context(self):
         self.values[43]["foregroundGroup"] = 0
         value = self.capture()
@@ -131,6 +144,38 @@ class PortableContextTests(unittest.TestCase):
         for value in (False, "x"*257, "bad\0turn"):
             with self.assertRaises(ValueError):
                 metadata.decode_intake(json.dumps({"turn-id": value}).encode(), "codex")
+
+    def test_hook_fields_arrive_and_a_bad_one_empties_only_itself(self):
+        def fields(**payload):
+            return metadata.decode_intake(json.dumps({"session_id": "session-43", **payload}).encode(), "claude")[0]
+        good = fields(hook_event_name="PostToolUse", session_title="Käse 👩\u200d💻 = 1", agent_id="agent-43", tool_name="Bash")
+        self.assertEqual([good[name] for name in ("TAVS_SESSION_TITLE", "TAVS_HOOK_AGENT_ID", "TAVS_HOOK_TOOL")],
+                         ["Käse 👩\u200d💻 = 1", "agent-43", "Bash"])
+        limits = {"session_title": ("TAVS_SESSION_TITLE", 256), "agent_id": ("TAVS_HOOK_AGENT_ID", 128),
+                  "tool_name": ("TAVS_HOOK_TOOL", 128)}
+        for key, (name, limit) in limits.items():
+            self.assertEqual(fields(**{key: "x"*limit})[name], "x"*limit)
+            for bad in (43, None, "x"*(limit+1), "line\nbreak", "nul\0", "\u202eright-to-left", "\ud800"):
+                with self.subTest(key=key, bad=bad):
+                    result = fields(cwd="/owned", **{key: bad})
+                    self.assertEqual((result[name], result["TAVS_CWD"]), ("", "/owned"))
+        self.assertEqual(fields(hook_event_name="SessionStart", source="compact")["TAVS_HOOK_SOURCE"], "compact")
+        self.assertEqual(fields(hook_event_name="Interrupt", source="user")["TAVS_HOOK_SOURCE"], "")
+
+    def test_a_prompt_about_ended_background_work_names_it(self):
+        for prompt, source in (("<task-notification>\n<task-id>a7</task-id>\n<status>", "task:a7"), ("<agent-message from=\"a\">x", ""),
+                               ("Go on with <task-notification>\n<task-id>a7</task-id>", ""), (7, "")):
+            data = json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": prompt}).encode()
+            self.assertEqual(metadata.decode_intake(data, "claude")[0]["TAVS_HOOK_SOURCE"], source)
+
+    def test_background_work_of_a_stop_is_one_word(self):
+        shell, work = {"type": "shell"}, {"type": "workflow"}
+        for tasks, word in (([], "none"), ([shell, shell], "shell"), ([shell, work], "work"),
+                            ([{"type": "subagent"}], "work"), (None, ""), ("shell", ""), ([43], ""), ([{}], "")):
+            with self.subTest(tasks=tasks):
+                for event, expected in (("Stop", word), ("SubagentStop", "")):
+                    data = json.dumps({"hook_event_name": event, "background_tasks": tasks}).encode()
+                    self.assertEqual(metadata.decode_intake(data, "claude")[0]["TAVS_HOOK_BACKGROUND"], expected)
 
 
 @unittest.skipUnless(sys.platform == "darwin", "Owned macOS foreground proof and native schema")

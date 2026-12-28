@@ -31,7 +31,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh permission question",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh permission question batch",
             "async": true,
             "timeout": 5
           }
@@ -42,7 +42,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh permission",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh permission batch",
             "async": true,
             "timeout": 5
           }
@@ -56,6 +56,18 @@
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh processing",
+            "async": true,
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolBatch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh processing batch",
             "async": true,
             "timeout": 5
           }
@@ -79,7 +91,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh complete interrupted",
+            "command": "${CLAUDE_PLUGIN_ROOT}/src/agents/claude/trigger.sh complete failed",
             "async": true,
             "timeout": 10
           }

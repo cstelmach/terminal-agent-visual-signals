@@ -1,0 +1,14 @@
+reset|Ǝ[⚪ ⚪]E 0a1b2c3d …/web-shop
+#473D2F|Ǝ[🟧 🟧]E 0a1b2c3d …/web-shop
+#473D2F|Ǝ[🟧 🟧]E 0a1b2c3d …/web-shop
+#4A2021|Ǝ[🟥 🟥]E 0a1b2c3d …/web-shop
+#4A2021|Ǝ[🟥 🟥]E 0a1b2c3d …/web-shop
+#473D2F|Ǝ[🟧 🟧]E 0a1b2c3d …/web-shop
+#612E2B|Ǝ[🟥 🟥]E 💬 0a1b2c3d …/web-shop
+#473D2F|Ǝ[🟧 🟧]E 0a1b2c3d …/web-shop
+#484530|Ǝ[🟨 🟨]E +1 0a1b2c3d …/web-shop
+#473D2F|Ǝ[🟧 🟧]E 0a1b2c3d …/web-shop
+#2B4645|Ǝ[🟦 🟦]E 0a1b2c3d …/web-shop
+#473046|Ǝ[🟩 🟩]E 0a1b2c3d …/web-shop
+#443147|Ǝ[🟪 🟪]E 0a1b2c3d …/web-shop
+reset|Ǝ[— —]E 0a1b2c3d …/web-shop

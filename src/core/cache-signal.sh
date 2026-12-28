@@ -116,6 +116,7 @@ _tavs_cache_mark_expiry() {
 tavs_cache_load() {
     _TAVS_CACHE_EXPIRES="" _TAVS_CACHE_TTL="" _TAVS_CACHE_TOKENS=0
     _TAVS_CACHE_KEEP=0 _TAVS_CACHE_KEEP_TEXT="" _TAVS_CACHE_REST=0 _TAVS_CACHE_CHECKPOINT=""
+    _TAVS_CHECKPOINT_SITUATION="" _TAVS_CACHE_WRITTEN=0
     _TAVS_CACHE_MARK_AT="" _TAVS_CACHE_MARK_EXPIRES=""
     local sid="${TAVS_SESSION_ID:-}"
     [[ "$sid" =~ $_TAVS_CACHE_SESSION_RE ]] || return 1
@@ -134,6 +135,7 @@ tavs_cache_load() {
             keep_text) _tavs_cache_text_safe "$value" && _TAVS_CACHE_KEEP_TEXT="${value:0:64}" ;;
             rest) [[ "$value" == 1 ]] && _TAVS_CACHE_REST=1 ;;
             checkpoint) case "$value" in waiting|questions|auto|final) _TAVS_CACHE_CHECKPOINT="$value" ;; esac ;;
+            written) [[ "$value" =~ ^[0-9]{1,16}$ ]] && _TAVS_CACHE_WRITTEN=$((10#$value)) ;;
         esac
     done < "$file"
     [[ "$version" == 1 && "$session" == "$sid" && -n "$_TAVS_CACHE_EXPIRES" && -n "$_TAVS_CACHE_TTL" ]] || return 1
@@ -147,6 +149,21 @@ tavs_cache_load() {
     return 0
 }
 
+# A checkpoint counts after a turn only once the file was written after the turn's end, or 15 s after it: until then the
+# file can still hold the checkpoint from before the turn. Else the seconds left until it counts go into
+# _TAVS_CHECKPOINT_WAIT. So for the board's record; of the eye modes only "waits" asks, the others take the file as it is.
+_tavs_checkpoint_counts() {
+    type tavs_waits_mode &>/dev/null && tavs_waits_mode || return 0
+    _tavs_checkpoint_settled "$1"
+}
+_tavs_checkpoint_settled() {
+    [[ -n "$_TAVS_CACHE_CHECKPOINT" ]] && type tavs_turn_read &>/dev/null || return 0
+    tavs_turn_read && [[ -n "$_TAVS_TURN_ENDED" ]] || return 0
+    (( _TAVS_CACHE_WRITTEN > _TAVS_TURN_ENDED || $1 * 1000 >= _TAVS_TURN_ENDED + 15000 )) && return 0
+    _TAVS_CHECKPOINT_WAIT=$(( _TAVS_TURN_ENDED / 1000 + 16 - $1 ))
+    return 1
+}
+
 # From the loaded file at unix time $1:
 #   _TAVS_CACHE_COLD   1 once expired
 #   _TAVS_CACHE_MIN    whole minutes left, rounded up (as the status line counts them)
@@ -155,20 +172,25 @@ tavs_cache_load() {
 #                      only a 1-hour cache of at least TAVS_CACHE_TINT_MIN_TOKENS tokens, with no
 #                      keep-alive promise, no rest and no situation at a checkpoint, tints
 #   _TAVS_CACHE_WAIT   seconds until the minutes change (or cold), at most TAVS_CACHE_TICK
+#   _TAVS_CHECKPOINT_SITUATION  the file's checkpoint, or empty while it does not count yet (_tavs_checkpoint_counts)
 #   _TAVS_CHECKPOINT_TOKEN  the situation's icon for {CHECKPOINT}, or empty
 #   _TAVS_CHECKPOINT_TINT   waiting, questions or auto while that situation's tint applies, or empty
 #   _TAVS_CHECKPOINT_HOLDS  1 while waiting, questions or auto holds (tinted or not), else 0
 tavs_cache_eval() {
     local now="$1" left minutes next tick min_tokens
+    _TAVS_CHECKPOINT_WAIT=""
+    _TAVS_CHECKPOINT_SITUATION="$_TAVS_CACHE_CHECKPOINT"
+    _tavs_checkpoint_counts "$now" || _TAVS_CHECKPOINT_SITUATION=""
     _tavs_cache_number "${TAVS_CACHE_TICK:-}" 15; tick="$_TAVS_CACHE_NUM"
     _tavs_cache_number "${TAVS_CACHE_TINT_MIN_TOKENS:-}" 150000; min_tokens="$_TAVS_CACHE_NUM"
     _TAVS_CACHE_COLD=0 _TAVS_CACHE_MIN=0 _TAVS_CACHE_STAGE="" _TAVS_CACHE_WAIT="$tick"
-    _tavs_checkpoint_icon "$_TAVS_CACHE_CHECKPOINT"
+    [[ -z "$_TAVS_CHECKPOINT_WAIT" ]] || (( _TAVS_CHECKPOINT_WAIT >= tick )) || _TAVS_CACHE_WAIT="$_TAVS_CHECKPOINT_WAIT"
+    _tavs_checkpoint_icon "$_TAVS_CHECKPOINT_SITUATION"
     _TAVS_CHECKPOINT_TOKEN="$_TAVS_CHECKPOINT_ICON" _TAVS_CHECKPOINT_TINT="" _TAVS_CHECKPOINT_HOLDS=0
-    case "$_TAVS_CACHE_CHECKPOINT" in
+    case "$_TAVS_CHECKPOINT_SITUATION" in
         waiting|questions|auto)
             _TAVS_CHECKPOINT_HOLDS=1
-            [[ "${ENABLE_CHECKPOINT_TINT:-true}" == "true" ]] && _TAVS_CHECKPOINT_TINT="$_TAVS_CACHE_CHECKPOINT" ;;
+            [[ "${ENABLE_CHECKPOINT_TINT:-true}" == "true" ]] && _TAVS_CHECKPOINT_TINT="$_TAVS_CHECKPOINT_SITUATION" ;;
     esac
     _tavs_cache_mark_expiry "$now"
     left=$(( _TAVS_CACHE_NOW_EXPIRES - now ))
@@ -186,7 +208,7 @@ tavs_cache_eval() {
         _TAVS_CACHE_TOKEN="🔋${minutes}m"
     fi
     if [[ "${ENABLE_CACHE_TINT:-true}" == "true" && "$_TAVS_CACHE_TTL" == 1h \
-          && "$_TAVS_CACHE_KEEP" != 1 && "$_TAVS_CACHE_REST" != 1 && -z "$_TAVS_CACHE_CHECKPOINT" ]] \
+          && "$_TAVS_CACHE_KEEP" != 1 && "$_TAVS_CACHE_REST" != 1 && -z "$_TAVS_CHECKPOINT_SITUATION" ]] \
           && (( _TAVS_CACHE_TOKENS >= min_tokens )); then
         if (( minutes <= 10 )); then _TAVS_CACHE_STAGE=red
         elif (( minutes <= 20 )); then _TAVS_CACHE_STAGE=orange
@@ -244,7 +266,7 @@ tavs_signal_tokens() {
         return 0
     fi
     case "$state" in
-        complete|idle*|reset) [[ "${_TAVS_RESET_FINAL:-}" == "true" ]] || _TAVS_TOKEN_CHECKPOINT="${_TAVS_CHECKPOINT_TOKEN:-}" ;;
+        complete|error|background|idle*|reset) [[ "${_TAVS_RESET_FINAL:-}" == "true" ]] || _TAVS_TOKEN_CHECKPOINT="${_TAVS_CHECKPOINT_TOKEN:-}" ;;
     esac
 }
 

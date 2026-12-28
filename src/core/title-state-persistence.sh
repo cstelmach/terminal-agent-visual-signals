@@ -113,18 +113,17 @@ _read_title_state_value() {
         # Skip comments and empty lines
         [[ "$k" =~ ^[[:space:]]*# ]] && continue
         [[ -z "$k" ]] && continue
-        # Strip quotes from value (key is already clean from save_title_state)
-        v="${v%\"}"
-        v="${v#\"}"
-        v="${v%\'}"
-        v="${v#\'}"
         if [[ "$k" == "$key" ]]; then
-            value="$v"
+            # Take off the quotes around the value, then undo what _escape_for_state_file did
+            v="${v#\"}"
+            v="${v%\"}"
+            _unescape_from_state_file "$v"
+            value="$_TITLE_STATE_VALUE"
             break
         fi
     done < "$state_file"
 
-    echo "$value"
+    printf '%s\n' "$value"
 }
 
 # Load all title state variables
@@ -167,6 +166,15 @@ _escape_for_state_file() {
     printf '%s' "$val"
 }
 
+# Undo _escape_for_state_file, into _TITLE_STATE_VALUE. A pair of backslashes waits as a control character, which no
+# saved title contains, so that the second one of a pair is not taken for the escape of a quote behind it.
+_unescape_from_state_file() {
+    local mark=$'\037' pair='\\' quote='\"' slash='\'
+    _TITLE_STATE_VALUE="${1//"$pair"/$mark}"
+    _TITLE_STATE_VALUE="${_TITLE_STATE_VALUE//"$quote"/\"}"
+    _TITLE_STATE_VALUE="${_TITLE_STATE_VALUE//"$mark"/$slash}"
+}
+
 # Save title state atomically
 # Usage: save_title_state [user_base] [last_set] [locked] [session_id]
 # Uses atomic temp file + mv pattern to prevent corruption
@@ -195,10 +203,9 @@ save_title_state() {
 
     {
         echo "# TAVS Title State - $(date -Iseconds 2>/dev/null || date)"
-        echo "USER_BASE_TITLE=\"$user_base\""
-        echo "LAST_TAVS_TITLE=\"$last_set\""
-        echo "TITLE_LOCKED=\"$locked\""
-        echo "SESSION_ID=\"$session_id\""
+        # Not echo: that of zsh reads backslashes
+        printf '%s="%s"\n' USER_BASE_TITLE "$user_base" LAST_TAVS_TITLE "$last_set" \
+            TITLE_LOCKED "$locked" SESSION_ID "$session_id"
     } > "$tmp_file" 2>/dev/null
 
     mv "$tmp_file" "$state_file" 2>/dev/null || {

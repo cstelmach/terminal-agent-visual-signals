@@ -63,7 +63,7 @@ get_state_priority() {
         tool_error)  echo 35 ;;   # Brief error flash, above processing
         processing)  echo 30 ;;   # Active work
         subagent)    echo 25 ;;   # Subagent work, between processing and complete
-        complete)    echo 20 ;;   # Just finished
+        complete|error|background) echo 20 ;;  # The turn is over: finished, by an API error, or with work left
         idle)        echo 15 ;;   # Lowest active - any activity overrides immediately
         reset)       echo 10 ;;   # Baseline
         *)           echo 0 ;;
@@ -82,50 +82,34 @@ read_session_state() {
     return 0
 }
 
-# Existing private roots and leaves must not permit another user to replace lock/state files.
-_tavs_session_table_private_path() {
-    local metadata owner mode
-    [[ ! -L "$1" ]] || return 1
+# Existing private roots and leaves must not permit another user to replace lock/state files. The first $1 paths have to be
+# the user's own, the others are the folders above them. One stat for all, because every hook asks this twice.
+_tavs_session_table_private_paths() {
+    local own="$1" metadata line owner mode place
+    shift
+    for place in "$@"; do [[ ! -L "$place" ]] || return 1; done
     case "$OSTYPE" in
-        darwin*) metadata=$(stat -f '%u:%Op' "$1") || return 1 ;;
-        linux*)  metadata=$(stat -c '%u:%a' "$1") || return 1 ;;
+        darwin*) metadata=$(stat -f '%u:%Op' "$@") || return 1 ;;
+        linux*)  metadata=$(stat -c '%u:%a' "$@") || return 1 ;;
         *) return 1 ;;
     esac
-    owner="${metadata%%:*}" mode="${metadata#*:}"
-    [[ "$owner" == "$EUID" || ( "${2:-}" == ancestor && "$owner" == 0 ) ]] || return 1
-    [[ -n "$mode" && "$mode" != *[!0-7]* ]] || return 1
-    (( (8#$mode & 8#22) == 0 )) && return 0
-    # A trusted sticky ancestor protects the next owned directory, as /tmp does.
-    [[ "${2:-}" == ancestor ]] && (( (8#$mode & 8#1000) != 0 ))
+    metadata+=$'\n'
+    for place in "$@"; do
+        line="${metadata%%$'\n'*}" metadata="${metadata#*$'\n'}" own=$(( own - 1 ))
+        owner="${line%%:*}" mode="${line#*:}"
+        [[ "$owner" == "$EUID" ]] || { (( own < 0 )) && [[ "$owner" == 0 ]]; } || return 1
+        [[ -n "$mode" && "$mode" != *[!0-7]* ]] || return 1
+        # A trusted sticky ancestor protects the next owned directory, as /tmp does.
+        (( (8#$mode & 8#22) == 0 || (own < 0 && (8#$mode & 8#1000) != 0) )) || return 1
+    done
+    # A line for each path and none left over
+    [[ -z "$metadata" ]]
 }
 
-# Keep the descriptor and cleanup scoped to this invocation, preserving caller traps/FDs.
-_tavs_update_session_table() (
-    local db="$1" operation="$2"
-    shift 2
-    local lock_file tmp_file="" row priority now_ms directory parent
-    [[ -n "$TTY_SAFE" && "$TTY_SAFE" != *[[:space:]]* ]] || return 1
-    [[ -d "${db%/*}" && ! -L "${db%/*}" ]] || return 1
-    directory=$(cd -P -- "${db%/*}" && pwd -P) || return 1
-    parent="$directory"
-    while :; do
-        _tavs_session_table_private_path "$parent" ancestor || return 1
-        [[ "$parent" == / ]] && break
-        parent="${parent%/*}"
-        [[ -n "$parent" ]] || parent=/
-    done
-    _tavs_session_table_private_path "$directory" || return 1
-    db="${directory}/${db##*/}" lock_file="${directory}/${db##*/}.lock"
-    umask 077
-
-    # Never unlink this stable inode. Kernel ownership ends when the shell's FD closes.
-    if [[ ! -e "$lock_file" ]]; then
-        (set -C; : > "$lock_file") 2>/dev/null || [[ -f "$lock_file" ]] || return 1
-    fi
-    [[ -f "$lock_file" ]] && _tavs_session_table_private_path "$lock_file" || return 1
-    exec 9>> "$lock_file" || return 1
+# Locks the file open as descriptor 9, for as long as the calling subshell keeps it open; gives up after a second.
+_tavs_lock_fd9() {
     case "$OSTYPE" in
-        darwin*) lockf -s -t 1 9 || return 1 ;;
+        darwin*) lockf -s -t 1 9 ;;
         linux*)
             python3 -I -c 'import fcntl, signal
 def expired(*_):
@@ -133,15 +117,47 @@ def expired(*_):
 signal.signal(signal.SIGALRM, expired)
 signal.alarm(1)
 fcntl.flock(9, fcntl.LOCK_EX)
-signal.alarm(0)' || return 1
+signal.alarm(0)'
             ;;
         *) return 1 ;;
     esac
+}
+
+# Keep the descriptor and cleanup scoped to this invocation, preserving caller traps/FDs.
+_tavs_update_session_table() (
+    local db="$1" operation="$2"
+    shift 2
+    local lock_file tmp_file="" row priority now_ms directory parent checked=1
+    local -a places
+    [[ -n "$TTY_SAFE" && "$TTY_SAFE" != *[[:space:]]* ]] || return 1
+    [[ -d "${db%/*}" && ! -L "${db%/*}" ]] || return 1
+    directory=$(cd -P -- "${db%/*}" && pwd -P) || return 1
+    db="${directory}/${db##*/}" lock_file="${directory}/${db##*/}.lock"
+    # The table and its lock too, if they are there; what comes later is made by TAVS in a folder that nobody else can write
+    places=("$directory")
+    if [[ -e "$lock_file" || -L "$lock_file" ]]; then places+=("$lock_file") checked=2; fi
+    if [[ -e "$db" || -L "$db" ]]; then places+=("$db") checked=$(( checked + 1 )); fi
+    parent="$directory"
+    while [[ "$parent" != / ]]; do
+        parent="${parent%/*}"
+        [[ -n "$parent" ]] || parent=/
+        places+=("$parent")
+    done
+    _tavs_session_table_private_paths "$checked" "${places[@]}" || return 1
+    umask 077
+
+    # Never unlink this stable inode. Kernel ownership ends when the shell's FD closes.
+    if [[ ! -e "$lock_file" ]]; then
+        (set -C; : > "$lock_file") 2>/dev/null || [[ -f "$lock_file" ]] || return 1
+    fi
+    [[ -f "$lock_file" && ! -L "$lock_file" ]] || return 1
+    exec 9>> "$lock_file" || return 1
+    _tavs_lock_fd9 || return 1
 
     trap '[[ -z "$tmp_file" ]] || rm -f -- "$tmp_file"' EXIT
     trap 'exit 1' HUP INT TERM
     if [[ -e "$db" || -L "$db" ]]; then
-        [[ -f "$db" ]] && _tavs_session_table_private_path "$db" || return 1
+        [[ -f "$db" && ! -L "$db" ]] || return 1
     elif [[ "$operation" == clear ]]; then
         return 0
     fi

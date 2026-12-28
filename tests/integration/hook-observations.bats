@@ -22,7 +22,9 @@ setup() {
 #!/bin/bash
 python3 -c 'import json,os,sys
 keys=["TAVS_AGENT","TAVS_PERMISSION_MODE","TAVS_TRANSCRIPT_PATH","TAVS_SESSION_ID",
-      "TAVS_CWD","TAVS_ORGANIZER_CONTEXT","TAVS_ORGANIZER_INTAKE","_TAVS_HOOK_PAYLOAD"]
+      "TAVS_CWD","TAVS_ORGANIZER_CONTEXT","TAVS_ORGANIZER_INTAKE","_TAVS_HOOK_PAYLOAD",
+      "TAVS_SESSION_TITLE","TAVS_HOOK_AGENT_ID","TAVS_HOOK_TOOL","TAVS_HOOK_SOURCE",
+      "TAVS_HOOK_BACKGROUND","TAVS_AGENT_PID","TAVS_AGENT_STARTED","TAVS_DELIVERED_MS"]
 with open(os.environ["CAPTURE"],"w") as f:
     json.dump({"args":sys.argv[1:],"env":{k:os.environ.get(k) for k in keys},
                "stdin":sys.stdin.read()},f)' "$@"
@@ -76,6 +78,26 @@ assert not {"cwd","session_id","transcript_path","prompt","tool_input"} & c.keys
 PY
 }
 
+# Without the organizer's switch file hooks use the portable helper, as they do live. The app's own intake learns the
+# newer fields and events with the board in the menu bar app (docs/specs/session-board_2026-12-23).
+_portable() { export TAVS_ORGANIZER_SWITCH="$BATS_TEST_TMPDIR/no-switch"; }
+
+@test "Claude intake hands the hook's own fields to the core and never an older hook's" {
+    _portable
+    printf '%s' '{"session_id":"s","cwd":"/owned","hook_event_name":"Stop","session_title":"spec \u00b7 phase 4b","background_tasks":[{"type":"shell"}],"tool_name":"two\nlines"}' \
+        > "$BATS_TEST_TMPDIR/payload.json"
+    TAVS_HOOK_AGENT_ID=left-over TAVS_HOOK_TOOL=left-over run _claude complete
+    [ "$status" -eq 0 ]
+    python3 - "$CAPTURE" <<'PY'
+import json,sys,time
+e=json.load(open(sys.argv[1]))["env"]
+assert e["TAVS_SESSION_TITLE"] == "spec \u00b7 phase 4b", e
+assert e["TAVS_HOOK_BACKGROUND"] == "shell" and e["TAVS_CWD"] == "/owned"
+assert not e["TAVS_HOOK_AGENT_ID"] and not e["TAVS_HOOK_TOOL"] and not e["TAVS_HOOK_SOURCE"]
+assert abs(int(e["TAVS_DELIVERED_MS"])/1000 - time.time()) < 60
+PY
+}
+
 @test "Claude reset keeps session-end and discards free-form arguments" {
     printf '%s' '{"session_id":"ending","hook_event_name":"SessionEnd"}' \
         > "$BATS_TEST_TMPDIR/payload.json"
@@ -90,6 +112,7 @@ PY
     while IFS='|' read -r state hook subtype expected; do
         printf '{"hook_event_name":"%s","notification_type":"%s","prompt":"BODY_SENTINEL"}' \
             "$hook" "$subtype" > "$BATS_TEST_TMPDIR/payload.json"
+        [[ "$state" != portable ]] || { _portable; continue; }
         run _claude "$state"
         [ "$status" -eq 0 ]
         _assert_private_dispatch "$state"
@@ -112,6 +135,10 @@ processing|UserPromptSubmit||UserPromptSubmit
 processing|PostToolUse||PostToolUse
 reset|SessionStart||SessionStart
 reset|SessionEnd||SessionEnd
+portable
+complete|StopFailure||StopFailure
+complete|Interrupt||Interrupt
+processing|PostToolBatch||PostToolBatch
 CASES
 }
 

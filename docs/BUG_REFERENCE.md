@@ -1,7 +1,84 @@
 # Bug Reference
 
-Last Updated: 2026-12-24 (Europe/Vienna)
-Version: 2.02
+Last Updated: 2026-12-28 (Europe/Vienna)
+Version: 2.08
+
+## Every hook started a process for each folder above its files
+
+Before a hook reads the pause and lock files or changes the state table, it checks that nobody else
+can write to the folders above them. Each folder cost a `stat` of its own, with a subshell around it:
+in the tests' folders 40 to 60 of the 80 to 100 programs that one hook started. One `stat` now looks
+at all of them, at the file itself and at its size, and accepts and refuses the same as before.
+Prevention: two tests count the `stat` starts, whatever the depth of the folders.
+
+## Tests fail at random with status 139 under Homebrew's bash
+
+`bats` runs under Homebrew's bash 5.3. When neither `LANG` nor `LC_ALL` is set, as in
+`tests/run-isolated.sh`, that bash asks macOS for the user's language each time a function's own
+`LC_ALL` ends. In a forked child this can crash (`libintl_setlocale`, `CFLocaleCopyPreferredLanguages` in
+the crash report): in none or in all children of a run. Other tests are hit each time, mostly in
+`legacy-policy-read.bats` and `cmd-lock.bats`. Hooks run under `/bin/bash` 3.2, which does not do this.
+Open: a `LANG` in the runner prevents it, but also changes the locale all tests see. Until then such a
+failure counts only when it comes back alone.
+
+## A waiting prompt loses its colour to an automatic prompt, or keeps it after the answer
+
+Ways in which the open dialogs of `turn-state.sh` went wrong, all found by review before they were live, and measured with
+Claude Code 2.1.358:
+
+- `UserPromptSubmit` comes while a background subagent's permission prompt is on the screen: Claude Code sends it by itself
+  when background work ends, and a person can type then. TAVS forgot the dialog and turned orange. No prompt closes a
+  subagent's dialog now, unless it reports that subagent's end.
+- A subagent that is stopped while it asks (by Claude, or with the person's keys) sends no hook, so its dialog stayed. The
+  prompt that reports it closes it, and so does a turn's end with no subagent and no workflow left.
+- A session that started before the `PostToolBatch` route keeps its old routes: after a refusal with a comment it would have
+  stayed red for the rest of the turn. Dialogs are tracked only when the permission route says that `PostToolBatch` comes too.
+- A hook's payload over 1 MB cannot be read. A subagent's large result closed the main agent's open question. While a
+  subagent runs, such a payload now closes nothing.
+
+Known limits: a permission hook that starts later than its own answer opens the dialog again until that agent's next batch of
+tools, or until a turn ends with no agent left. A `permission_prompt` notification that is overtaken by the answer paints red
+until the next tool result. Prevention: `tests/integration/open-dialogs.bats`, also with old routes.
+
+## An API error stays on "working" when its render is late
+
+A render that passes its 100 ms limit is lost. After an ordinary turn the idle fade paints again, but an API error and
+background work do not fade. Their lost render is now repeated up to three times, a second apart, until a newer hook owns the
+terminal. Prevention: "an API error whose render passes its time limit" in `tests/integration/true-eyes.bats`.
+
+## A Claude session inside another one paints the outer session's terminal
+
+`claude -p` in a tool call has no terminal of its own. Its hooks looked further up, found the outer session's and painted it;
+its end would also have removed the outer session's record. The intake now recognises such a hook (an agent without a
+terminal below an agent that has one), and the Claude adapter ends it. Known limits: only on macOS, and only for Claude inside
+Claude, not for `claude -p` below another agent. Prevention: "a session inside another one's tool call".
+
+## The end of a turn is refused and the tab stays orange
+
+A state of lower priority was refused for 400 ms after the last one was written. On a loaded Mac the hooks of a short turn run
+side by side: `processing` was written late, `Stop` came within those 400 ms and was refused. The tab never turned green; only
+the idle notification about a minute later could repair it. Esc and API errors were already exempt, for the same reason; now
+every end of a turn is. A `Stop` that a newer hook has overtaken still changes nothing. Found on 2026-12-27 with the first live
+run of `tavs board check` (load 120): the prompt's hook ran 9 s late and the turn's end 3 s late. Prevention: "a turn that ends
+right after its last hook is finished" in `tests/integration/board-record.bats`, and `tavs board check`.
+
+## A user title with a quote or a backslash grows at every hook
+
+`title-state-persistence.sh` escaped quotes and backslashes when it saved a title and never undid that when it loaded one.
+Each round doubled the backslashes, and a single quote at the end of a title was cut off. The load now undoes exactly what
+the save does, in one pass. The save uses `printf`, because the `echo` of zsh reads backslashes. Prevention: ten rounds in
+both shells in `tests/test_title_state_persistence.py`.
+
+## A background subagent takes an open dialog's colour and title
+
+While a question or a permission prompt waited, a background subagent's tool call painted "working" over it, its
+error flashed, and with two or more subagents a stop retitled it. A subagent's API error even turned the whole session
+green in the middle of a turn, because `StopFailure` fires for subagents too. The state table knows one word per terminal,
+not who opened a dialog. `src/core/turn-state.sh` now keeps the open dialogs (agent and tool), and while one is open every
+other hook leaves before its observation. A dialog closes with its tool's result, its agent's end, the turn's end or the
+next prompt, and with `PostToolBatch`: a refusal with a comment sends no other hook (measured with Claude Code 2.1.358).
+Known limit: two calls of one tool by one agent cannot be told apart, so a result of the one that needed no prompt closes
+the other's dialog. Prevention: `tests/integration/open-dialogs.bats` fires every hook of these cases through its real route.
 
 ## Resting sessions show as working
 
@@ -14,17 +91,13 @@ repair it. Now a stop while no turn runs changes nothing and leaves before the o
 resting state's timer keeps the terminal; the hook route asks for a named agent type (`.+`).
 Prevention: compare the states with `claude agents --json`, which shows such an error at once.
 
-Still open: a background subagent's tool call paints working over an open dialog, and with two or
-more subagents a stop retitles it. Both need the hook's `agent_id`
-([aligned titles, Phase 2](specs/aligned-titles_2026-12-23/SPEC.md)).
-
 ## A turn ended by Esc or an API error stays in the working state
 
 Claude Code runs no `Stop` hook then, but `Interrupt` (since 2.1.335) or `StopFailure`. Both now run
-`trigger.sh complete interrupted`, which the 400 ms grace period does not refuse: many API errors
-come within that time, and no later hook would repeat the change. A running session loads new routes
-only at its next start or `/reload-plugins`. Unverified: whether `StopFailure` also fires for a
-subagent.
+`trigger.sh complete` (with `interrupted` or `failed`), which the 400 ms grace period does not refuse:
+many API errors come within that time, and no later hook would repeat the change. An API error keeps
+the calm red of a question until the next prompt. A running session loads new routes only at its next
+start or `/reload-plugins`. `StopFailure` also fires for a subagent (see the entry above).
 
 ## A Python file in the session's folder stops every hook there
 

@@ -206,8 +206,8 @@ Explicit resumption writes `SUSPENDED="false"`; it does not delete saved schedul
 The shell and Swift stores classify absent state as active, valid true as suspended, and an
 existing malformed/unreadable/special marker as unavailable. Unavailable state disables
 restrictions visibly. Readers accept only the canonical schema, bound input and never source
-the marker. The standalone installed shellrc keeps marker checks self-contained and embeds the
-identical trust helpers/reader/predicate. Shared fixtures pin Bash, zsh and Swift agreement.
+the marker. The standalone installed shellrc keeps marker checks self-contained: its own trust
+helpers, reader and predicate decide as the core's do, which look at all folders at once. Shared fixtures pin Bash, zsh and Swift agreement.
 
 Shell checks validate ownership/write bits along the directory chain before reading, creating or
 replacing markers. Only the verified macOS system aliases are resolved; I/O uses the checked
@@ -386,6 +386,7 @@ Random face selection from per-agent face pools:
 - Reset distinction: `reset` uses standard eyes, `reset_final` uses em dash eyes (session-end)
 - Fallback to UNKNOWN_ faces for unrecognized agents
 - Compact mode: `TAVS_FACE_MODE="compact"` replaces text eyes with emoji from theme pools (semantic, circles, squares, mixed)
+- `tavs_waits_eyes()` - Eye mode `waits`: the left eye is the state, the right eye what the session waits for
 
 ### session-state.sh (State Management)
 
@@ -411,6 +412,52 @@ UID and reject group/other writes unless sticky; this prevents another UID subst
 between the lock check and open. Separate policy/registry trust gaps remain. Old lockless workers
 do not participate, and same-TTY admission/render ordering is outside this table transaction.
 Twelve isolated groups exercise real Bash 3.2 and zsh on macOS; Linux kernel acceptance is pending.
+
+### turn-state.sh (Turn and Open Dialogs)
+
+What the state table's one word cannot say: whether a turn runs, whether the session had a prompt, what still runs after
+the turn, and which dialogs are open (agent and tool). One line per terminal in `turn.<tty>` beside the state table,
+changed under a lock of its own and only when something changes. `tavs_turn_gate` runs before every hook's observation: while
+a dialog is open, hooks of other agents and tools update their counters and leave, so the dialog keeps its colour, title
+and timer. A `StopFailure` with an `agent_id` is that subagent's end. `PostToolBatch` closes its agent's dialogs, because a
+refusal with a comment sends no other hook; the adapter ends it before any process starts when the session has no dialog open.
+Dialogs are tracked only when the permission route ends in `batch`, which says that the session has the `PostToolBatch` route
+too: a session keeps the routes it started with. A prompt closes the main agent's dialogs that opened before it, and leaves the
+subagents': a person can type while one is on the screen, and Claude Code sends prompts of its own. A subagent that is
+stopped while it asks sends no hook. The prompt that reports it (`<task-notification>`, `TAVS_HOOK_SOURCE=task:<agent id>`)
+closes its dialogs, and a turn's end whose `background_tasks` lists no subagent and no workflow closes all. A late hook of a
+session that `/clear` or `/branch` has replaced on the terminal changes nothing.
+
+A session without a terminal inside another session's tool call (`claude -p`) is not that terminal's session: the intake
+says so with `TAVS_HOOK_NESTED=1`, and the adapter ends the hook.
+
+### session-facts.sh (Project, Worktree, Name and Usage)
+
+What a session works on, for titles and for the board: the project (the repository's folder, in a linked worktree the main
+repository's), the worktree's folder, a name (the worktree, else the session's own name after its last ` · `) and the size
+of the context (`🍫381k`). `tavs_facts_take` asks git once, at a session's start and at a prompt from another folder. The
+hook that begins a session or a turn stores the facts in the second line of `turn.<tty>`, before anything can find it
+overtaken; every other hook reads them there with `tavs_facts_load`. A session without them (older than this file, or after
+macOS has cleaned `/tmp`) takes them once from its next hook's folder. So a `cd` during a turn changes nothing, and a prompt
+from outside any repository keeps the last one. A linked worktree is one whose git folder differs from the common one:
+submodules and bare repositories do not count as worktrees.
+
+### board-record.sh (The Terminal's Record)
+
+`$HOME/.cache/tavs/board/ttysNNN.env` says what a terminal's session does: state, what it waits for and since when, the eyes,
+cache, usage, project, worktree, name, and the agent's process. The keys and a sample of every situation stand in
+`tests/fixtures/board-records/`. It does not depend on the title settings. A hook writes it after the helper has answered
+that no newer hook owns the terminal; the idle worker writes it when a state, an eye or the cache's minutes change; the
+session's end removes it if it is still that session's. At `/exit` the agent is often gone before its last hook looks for the
+terminal; then the session's id names the record. After a crash it stays, so readers drop a record whose process is gone.
+`tavs board check` compares the records with Claude Code's own list ([API](../API_REFERENCE.md#the-terminals-record-and-tavs-board-check)).
+
+The new file `ttysNNN.env.new` is the lock too, as git's `index.lock`: made only where none is, then renamed over the record.
+So a write costs one process and nothing has to be unlocked. A hook that would write the same text only notes its delivery
+time, in place and without a process: without it, an older hook that finishes last would find an old time and write its
+older state. A hook that waits for the lock judges only the times; whether anything is left to write is decided under the
+lock, because only there the record stands still. A lock that stays for two seconds without a new record belonged to a
+writer that died.
 
 ### terminal-osc-sequences.sh (OSC Functions)
 
@@ -595,7 +642,7 @@ the notification that follows (`permission notify`) keeps it.
 - **Method:** JSON hooks in `~/.claude/settings.json`
 - **Path:** `${CLAUDE_PLUGIN_ROOT}` variable
 - **Features:** Full event coverage (17 hook routes across 14 event types)
-- **Events:** UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest, Stop, StopFailure, Interrupt, Notification (permission_prompt, idle_prompt), SessionStart, SessionEnd, PreCompact (auto, manual), SubagentStart, SubagentStop
+- **Events:** UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PostToolBatch, PermissionRequest, Stop, StopFailure, Interrupt, Notification (permission_prompt, idle_prompt), SessionStart, SessionEnd, PreCompact (auto, manual), SubagentStart, SubagentStop
 - **Plugin:** Marketplace installation supported
 - **StatusLine Bridge:** Optional `statusline-bridge.sh` reads StatusLine JSON for context window data (silent data siphon — no stdout). See [Dynamic Titles](dynamic-titles.md).
 
@@ -712,7 +759,7 @@ A workflow checkpoint's tinted situation in the signal file (at the worker's sta
   the cache phase takes over: the situation's colour and {CHECKPOINT} until the next hook,
   past cold too; the base background returns when the situation ends
 
-PermissionRequest (permission; AskUserQuestion: permission question):
+PermissionRequest (permission batch; AskUserQuestion: permission question batch):
   1. Red background and permission title (the question dialog: its own red and icon)
   2. Cache warm: the cache phase starts with base permission or question (only red tints,
      the title's {CACHE} keeps counting while the prompt hides the status line)

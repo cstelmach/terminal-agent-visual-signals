@@ -4,6 +4,7 @@
 import fcntl
 import json
 import os
+import re
 import select
 import stat
 import sys
@@ -48,8 +49,42 @@ def reject_constant(_):
 
 
 PROVIDERS = {"claude", "codex", "gemini", "opencode", "unknown"}
-EVENTS = {"UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest",
-          "Stop", "SessionStart", "SessionEnd", "PreCompact", "SubagentStart", "SubagentStop"}
+EVENTS = {"UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch",
+          "PermissionRequest", "Stop", "StopFailure", "Interrupt", "SessionStart", "SessionEnd", "PreCompact", "SubagentStart",
+          "SubagentStop"}
+
+
+def _lenient(values, key, limit):
+    """A field whose bad value only empties itself: too long, or with a character that no title may carry."""
+    value = values.get(key)
+    if (not isinstance(value, str)
+            or any(unicodedata.category(char) in {"Cc", "Cs", "Cf"} and char != "\u200d" for char in value)
+            or len(value.encode("utf-8")) > limit):
+        return ""
+    return value
+
+
+def _source(event, values):
+    """Where a session's start comes from, and for a prompt that Claude Code writes when background work ends task:<id>. A
+    subagent's id there is its agent_id."""
+    if event == "SessionStart":
+        return _lenient(values, "source", 32)
+    prompt = values.get("prompt")
+    if event != "UserPromptSubmit" or not isinstance(prompt, str):
+        return ""
+    task = re.match(r"<task-notification>\s*<task-id>([A-Za-z0-9_-]{1,64})</task-id>", prompt)
+    return "task:" + task[1] if task else ""
+
+
+def _background(tasks):
+    """What still runs after a turn: none, shell (only shells: a development server never ends) or work."""
+    if not isinstance(tasks, list):
+        return ""
+    kinds = {task.get("type") if isinstance(task, dict) and isinstance(task.get("type"), str) else None
+             for task in tasks}
+    if None in kinds:
+        return ""
+    return "work" if kinds - {"shell"} else "shell" if kinds else "none"
 
 
 def _metadata(data, provider):
@@ -80,7 +115,7 @@ def _metadata(data, provider):
         "TAVS_SESSION_ID": string("thread-id" if provider == "codex" else "session_id", 512),
         "TAVS_CWD": string("cwd"),
     }
-    return fields, string
+    return fields, string, values
 
 
 def decode_metadata(data, provider):
@@ -88,7 +123,7 @@ def decode_metadata(data, provider):
 
 
 def decode_intake(data, provider):
-    fields, string = _metadata(data, provider)
+    fields, string, values = _metadata(data, provider)
     event, response = None, None
     if provider == "codex":
         if string("type", 128) == "agent-turn-complete":
@@ -102,6 +137,13 @@ def decode_intake(data, provider):
             kind = string("notification_type", 128)
             if kind in {"permission_prompt", "idle_prompt"}:
                 event = kind
+    fields.update({
+        "TAVS_SESSION_TITLE": _lenient(values, "session_title", 256),
+        "TAVS_HOOK_AGENT_ID": _lenient(values, "agent_id", 128),
+        "TAVS_HOOK_TOOL": _lenient(values, "tool_name", 128),
+        "TAVS_HOOK_SOURCE": _source(event, values),
+        "TAVS_HOOK_BACKGROUND": _background(values.get("background_tasks")) if event == "Stop" else "",
+    })
     return fields, event, response
 
 
