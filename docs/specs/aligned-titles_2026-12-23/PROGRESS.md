@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 13:47
+**Last Updated:** 2026-12-28 14:16
 
 ---
 
@@ -27,7 +27,7 @@
 | Phase 3: Session facts | DONE | 2026-12-27 18:45 | 2026-12-27 22:59 | 4aaa145 | full run good | | the same full run |
 | Phase 4: The record and the check | DONE | 2026-12-27 19:02 | 2026-12-28 09:33 | 2de3422 | full run good | | G6 holds, hooks cost less than on `main`; landed as `28ff33e` and synced 2026-12-28 09:30 |
 | Phase 5: Columns | DONE | 2026-12-27 22:21 | 2026-12-28 12:28 | f94efa3 | full run good | | G1, G3, G4 and G6 hold with the 721 real names; reviewed, findings repaired |
-| Phase 6: Reliable delivery | In Progress | 2026-12-28 12:51 | | 2fc6153 | 9 new pass | | built and reviewed, findings repaired; open: the full run of 2fc6153 |
+| Phase 6: Reliable delivery | In Progress | 2026-12-28 12:51 | | 295b4a0 | 12 new pass | | full run of 2fc6153 good; two reviews, findings repaired; open: full run and review of 295b4a0, then the second interim landing |
 | Phase 7: Preset, tools and docs | Not Started | | | | | | |
 | Phase 8: Landing | Not Started | | | | | | |
 
@@ -38,6 +38,53 @@
 ## Log
 
 _(Most recent first)_
+
+### Handoff, 2026-12-28 14:16: the second review is repaired, one full run and one short review before the landing
+
+**Read first, in this order:** this entry; the person's answers below it; the entry "Phase 6 is built and reviewed" below that (what lost the renders);
+SPEC sections 4.5 and 6 (Phases 6 to 8); PLAN Phases 6 to 8; `git show 295b4a0`; the review it repairs
+(`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-repairs-2fc6153_claude_1346.md`); the top three entries of
+`docs/BUG_REFERENCE.md`.
+
+**Done since the last handoff**
+- Pushed with the person's yes: `main` (`50b6100`) and the branch (`f6fc9a7`). Everything after that is only here.
+- **Full run of `2fc6153`: good.** 1735 passed at once, 14 looked at alone, nothing fails only on the branch (done at 14:09).
+- **Review of `2fc6153`:** 0 critical, 2 important, 5 minor. The rule it found: **a hook that paints nothing must not count as the newest.**
+  Repaired in `295b4a0`, with tests:
+  - A hook refused by the grace period leaves before the observation (`trigger.sh`, before "Main Logic"). Before, it ended the repeat and the timer of
+    the hook before it. The same fault kept a failed tool's colour on the screen without any load; that one is also live now.
+  - A subagent's end while others run brings the working colour along, not only the title.
+  - The restoration after an error's flash tries five times in seven seconds instead of twice in 0.05 s.
+  - A worker that has a lost render to repeat stays when the state table is busy (it was ended while it painted, and the bell rang twice).
+  - A hook without its observation asks the list of started hooks (`hooks.<tty>`) before it paints; a prompt begins that list anew.
+- **Not adopted, named in BUG_REFERENCE:** two bells when a write arrives but its answer passes the limit; a state that is switched off counts.
+- 32 idea files in `docs/ideas/` (30 of mine, 2 of the reviewer's), committed, not pushed.
+
+**Tests of `295b4a0`:** `render-delivery` 8, `true-eyes` 15, `cache-worker`, `open-dialogs`, `board-record`, `priority-pinning`, `counter-integrity`,
+`identity-teardown`, `eye-modes-unchanged` and the tool-error tests of `managed-background` pass. The Python files did not change.
+
+**What worked:** a reviewer who gets the test's driver and is asked for the sequence that breaks it; a test on a real terminal that holds one lock; running
+each test alone and side by side (`phase6/b.py`); measuring the work, not the time.
+**What did not work**
+- My first repair (the list of started hooks) opened a new hole, and my own reading of it found nothing. Do not trust the author's look here.
+- A test scenario whose "answer" came from another tool than the prompt: the dialog stayed open, rightly.
+- `eye-modes-unchanged.bats` with `TMPDIR=/tmp` always fails (the shorter path changes the title); leave `TMPDIR` alone for it.
+- Two hooks started 0.15 s apart do not meet the grace period for certain: put the row's time ahead (`pinned()` in the driver).
+
+**Next steps**
+1. Read `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-295b4a0.txt` (started 14:15; at a load of 20 to 50 it takes about half an
+   hour). Good is a last line `done` and no `alone:` line with only `-` for the branch and a `+` for main. Otherwise start it again:
+   `python3 -c "import subprocess; subprocess.Popen(['python3','/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/verify_lanes.py','295b4a0'],start_new_session=True,cwd='/tmp',stdin=subprocess.DEVNULL)"`
+2. One short independent review of `295b4a0` only (`claude-reviewer`). Give it the driver of the last review
+   (`/Volumes/external/agent-data/scratch/terminal-agent-visual-signals/review-repairs-1346/`) and the question: which hook still counts and paints nothing, or paints
+   and does not count? Ask it to save ideas too.
+3. Set Phase 6 to DONE, then the **second interim landing** (approved, no question): merge `main` into the branch if it moved, `--no-ff` into `main`, `tavs sync` from
+   the main checkout, `tavs board check` after some minutes and after an hour. Way back: the sources of `50b6100` with the present sync script.
+   Correct the hook limits in `CLAUDE.md` of the main checkout (not in git; it says 5 s and 10 s, now 20 s and 5 s at the session's end).
+   Tell the person: the longer limit needs a restart or `/reload-plugins` per session. After an hour, look at the terminals with many old records.
+4. Phase 7: preset, tools and docs. Then Phase 8, approved as well.
+
+**Noticed on this Mac, not touched:** Cold Turkey's Safari extension (`NMHSafari`) used almost a full core for 52 minutes, and so did macOS's file watcher.
 
 ### The person's answers, 2026-12-28 13:47
 
