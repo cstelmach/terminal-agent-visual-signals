@@ -193,6 +193,10 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 1. `theme-config-loader.sh` (preset `board`), `src/cli/aliases.sh`, `cmd-status.sh`, the wizard's title step.
 2. `docs/reference/dynamic-titles.md`, `API_REFERENCE.md`, `BUG_REFERENCE.md`, `ROADMAP.md`, `user.conf.template`; close
    the TaskNote about the session's name.
+3. The record goes on while the terminal takes nothing: after the first 20 tries the worker reads the signal file and writes the record between two tries
+   (review of 2026-12-28 15:15, finding B). Test: a checkpoint that appears during the standstill is in the record.
+4. Only with the person's yes (Q3 of 2026-12-28): dialogs told apart by their `tool_input`. First a probe whether `PermissionRequest` and `PostToolUse` carry the
+   same input; then the intake, 4.4 and 4.5 of the SPEC, and a test with two parallel calls of one tool.
 
 ### Files to Create/Modify
 - the files named above
