@@ -140,7 +140,8 @@ HEADER
         local tmp
         tmp=$(mktemp)
         local found=false
-        while IFS= read -r line; do
+        # An editor may leave out the last newline: that line counts too
+        while IFS= read -r line || [[ -n "$line" ]]; do
             if [[ "$found" == "false" ]] && [[ "$line" =~ ^#?[[:space:]]*${var}= ]]; then
                 echo "$value_str"
                 found=true

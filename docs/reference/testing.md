@@ -161,6 +161,7 @@ TAVS_TITLE_PRESET=compact ./src/core/trigger.sh permission
 # Switch between presets via CLI
 ./tavs set title-preset dashboard
 ./tavs set title-preset compact
+./tavs set title-preset board       # tavs status shows three example rows
 ```
 
 ### Test Reset Face Distinction

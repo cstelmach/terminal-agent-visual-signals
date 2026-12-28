@@ -165,7 +165,10 @@ unified_timer_worker() {
 
     [[ "$IDLE_DEBUG" == "1" ]] && echo "[$(date)] Unified timer started, tty=$tty_device, pid=$my_pid" >> "$IDLE_DEBUG_LOG"
 
+    # The fade counts from the moment the terminal has taken the hook's colour: while it stood still nobody saw it
+    local repeat_began=$SECONDS
     _tavs_render_repeat || return 0
+    start_seconds=$(( start_seconds + SECONDS - repeat_began ))
 
     while true; do
         sleep "$UNIFIED_CHECK_INTERVAL"
@@ -396,6 +399,12 @@ _tavs_turn_titled() {
     return 0
 }
 
+# Renders fail, but the session runs on: the terminal takes the next one again, or a later one, after a standstill as after
+# a pause or a lock
+_tavs_cache_phase_waits() {
+    [[ -n "${TAVS_AGENT_PID:-}" ]] && kill -0 "$TAVS_AGENT_PID" 2>/dev/null
+}
+
 # Paints until the cache is cold. $1: the TTY; $2: the base state, reset (after the idle stages,
 # or at a session's start), permission (a prompt waits) or question (permission's variant for a
 # question dialog), under the last two only the red stage paints, and none when the permission
@@ -407,7 +416,8 @@ _tavs_turn_titled() {
 # token changes. It also ends on a stale render, a gone signal file or TAVS_CACHE_MAX_RUNTIME
 # (8 hours; both repaint the base first, except that the cap leaves a painted situation as it is
 # until the person acts), a TTY no longer writable, a stale context check every five
-# minutes, and 20 failed renders in a row. At cold without a situation it ends after its last
+# minutes, and 20 failed renders in a row, unless the session runs on (a terminal app that stands still, a pause, a
+# lock): then it tries every 30 seconds. At cold without a situation it ends after its last
 # paint, or after 3 failed tries at it.
 _tavs_cache_phase() {
     local tty_device="$1" base="$2"
@@ -511,8 +521,11 @@ _tavs_cache_phase() {
         # a turn's clock stays on, to take the file the turn's next request brings
         [[ "$_TAVS_CACHE_COLD" == 1 && "$turn" != 1 ]] \
             && [[ ( "$base" != reset && "$base" != background ) || "$_TAVS_CHECKPOINT_HOLDS" != 1 ]] \
-            && (( result == 0 || fails >= 3 )) && return 0
-        (( fails >= 20 )) && return 0
+            && { (( result == 0 )) || { (( fails >= 3 )) && ! _tavs_cache_phase_waits; }; } && return 0
+        if (( fails >= 20 )); then
+            _tavs_cache_phase_waits || return 0
+            _TAVS_CACHE_WAIT=30
+        fi
         if (( SECONDS - started >= max_runtime )); then
             [[ "$last_stage" == checkpoint-* ]] || _tavs_cache_restore "$base" "$last_stage"
             return 0

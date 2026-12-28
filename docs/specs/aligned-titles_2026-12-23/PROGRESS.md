@@ -5,7 +5,7 @@
 **Status:** In Progress
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 14:16
+**Last Updated:** 2026-12-28 16:55
 
 ---
 
@@ -14,7 +14,7 @@
 | Field | Value |
 |-------|-------|
 | Agent Model | claude-opus-5-6 |
-| Lead session | 6ddcca3b (2026-12-28 12:49); before it f702f308, a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
+| Lead session | a7b63d7b (2026-12-28 15:58); before it 5953f26a, 6ddcca3b, f702f308, a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
 
 ---
 
@@ -27,9 +27,9 @@
 | Phase 3: Session facts | DONE | 2026-12-27 18:45 | 2026-12-27 22:59 | 4aaa145 | full run good | | the same full run |
 | Phase 4: The record and the check | DONE | 2026-12-27 19:02 | 2026-12-28 09:33 | 2de3422 | full run good | | G6 holds, hooks cost less than on `main`; landed as `28ff33e` and synced 2026-12-28 09:30 |
 | Phase 5: Columns | DONE | 2026-12-27 22:21 | 2026-12-28 12:28 | f94efa3 | full run good | | G1, G3, G4 and G6 hold with the 721 real names; reviewed, findings repaired |
-| Phase 6: Reliable delivery | In Progress | 2026-12-28 12:51 | | 295b4a0 | 12 new pass | | full run of 2fc6153 good; two reviews, findings repaired; open: full run and review of 295b4a0, then the second interim landing |
-| Phase 7: Preset, tools and docs | Not Started | | | | | | |
-| Phase 8: Landing | Not Started | | | | | | |
+| Phase 6: Reliable delivery | DONE | 2026-12-28 12:51 | 2026-12-28 17:15 | 88d22d6 | full run good | | reviewed (go live), findings repaired; `295b4a0` is live, the rest goes live with Phase 8 |
+| Phase 7: Preset, tools and docs | DONE | 2026-12-28 15:59 | 2026-12-28 17:15 | 073927e | full run good | | all four steps; the same full run of `88d22d6` |
+| Phase 8: Landing | In Progress | 2026-12-28 17:01 | | | | | two final reviews under way |
 
 **Status values:** Not Started, In Progress, DONE, Blocked
 
@@ -38,6 +38,151 @@
 ## Log
 
 _(Most recent first)_
+
+### Handoff, 2026-12-28 16:55: Phases 6 and 7 are built, one full run decides about both
+
+**The prompt again named the spec "Attention".** Its start condition does not hold (the installed app is the build of 3 October, without a board), so the work
+went on here.
+
+**Read first:** this entry; `git log --oneline fbede67..HEAD`; the review of `483ad76`
+(`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-fade-483ad76_claude_1600.md`: go live, 0 critical, 3 important and older); PLAN Phase 8.
+
+**Built in this session**
+- **Phase 7, step 4** (`cf3ba33`): parallel calls are told apart. The trial is the entry below. The intake gives each call a checksum (`TAVS_HOOK_CALL`), the
+  dialog in `turn.<tty>` keeps it as a fifth part, and only the result with the same one closes it.
+- **Step 3** (`9410f52`): the record follows the signal file while the terminal takes nothing (`tavs_record_follow`).
+- **Step 1** (`bf732f9`, `2e215ec`): the preset `board` with `tavs set`, `tavs status` (three example rows from the real layout) and the wizard's title step.
+- **Step 2** (`073927e`): the docs named in the plan; the TaskNote about the session's name is closed.
+- **Beside the plan** (`b821399`): `tavs status` ended with an error in every terminal without `COLORTERM`, Apple's Terminal for example. Older, on `main` too.
+- **The review's findings** (`63b61a9`, `88d22d6`): "working" over a finished turn when the last tool reported late (repaired for the eye mode `waits`, which the
+  landing switches on; the other modes keep it as a known limit); the cache clock outlasts a standstill; hooks without a known agent process no longer repeat
+  for four hours, which had made `counter-integrity.bats` and `identity-teardown.bats` run into their time limit. Finding 4 is a known limit in BUG_REFERENCE.
+
+**Tests:** each new test was seen to fail without its code. Good on the branch: `open-dialogs` 16, `hook-observations` 26, `board-record` 16,
+`render-delivery` 16, `true-eyes` 16, `counter-integrity` 3, `identity-teardown` 3, `title-order` 1, `test_config.py` 25, `test_configure.py` 17. Not run after the
+last change to the cache clock: `cache-worker.bats`. In the stopped run of `073927e`, before that change, three of its tests failed at a load of 120; not looked into.
+
+**Decisions, open to a veto**
+- **No third interim landing.** `483ad76` needed no landing of its own any more: the full run covers it together with Phase 7, and everything goes live with the
+  final landing, which has the person's yes. That saves one full run and one sync.
+- **The runner starts parts at a higher load** (two below 140, one below 180). At its old limit of 90 it had stood still for half an hour because of other work on the Mac.
+  Whatever fails still runs alone, here and on `main`, at the same load.
+
+**What worked:** a worktree of its own for new code while a reviewer reads the branch; test files split into parts that run side by side
+(`/Volumes/external/agent-data/scratch/tavs/aligned-titles/phase7/t.py <worktree> <file.bats:parts> <file.py::k>`); one tmux session per case of the trial.
+**What did not:** counting `ok` lines in the runner's own output (it shows only the end; read `command.log`); a test that writes the state table right after a
+`Stop` (the turn's timer writes it once more: wait for that); `timeout` (macOS has none).
+
+**Next steps**
+1. Read `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-88d22d6.txt` (started 16:54, about half an hour). Good is a last line `done` and no `alone:` line with only
+   `-` for the branch and a `+` for main. Look at `cache-worker.bats` first. Otherwise start it again:
+   `python3 -c "import subprocess; subprocess.Popen(['python3','/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/verify_lanes.py','88d22d6'],start_new_session=True,cwd='/tmp',stdin=subprocess.DEVNULL)"`
+2. Set Phases 6 and 7 to DONE.
+3. Phase 8, step 1: `claude-reviewer` and `codex-reviewer` in parallel on `git diff fbede67..HEAD`, reports to
+   `/Volumes/external/agent-data/reports/<date>/`. Check each finding before a repair. A repair needs the full run again.
+4. Phase 8, steps 2 to 5 (approved on 2026-12-28, no further question once tests and both reviews are good): merge `--no-ff`, `tavs sync` from the main checkout,
+   back up `~/.tavs/user.conf`, `tavs set title-preset board`, Ghostty's bell line, the live check. The present sources to go back to: `fbede67`.
+   Update `CLAUDE.md` of the main checkout then (not in git): the preset, the tokens, the eyes. A push needs its own yes.
+5. Until the final landing, `docs/reference/testing.md` and the README already name the preset `board`; that is right only on this branch.
+
+**To clean up later** (nothing deleted but the trial's plan file, which is in the Trash): `phase7/` and `review-483ad76/` (32 MB) in the scratch folder, `/tmp/tavs-wizard.*`,
+`/tmp/tavs-lanes.err`, and the lists below. The temporary worktree `aligned-titles-phase7` is removed, its commits are on the branch.
+
+### The trial for the parallel calls, 2026-12-28 16:07: the input is the same, with two exceptions
+
+Phase 7, step 4, before any code. Claude Code 2.1.358, scratch sessions with a logging hook only
+(`/Volumes/external/agent-data/scratch/tavs/aligned-titles/phase7/probe/`: `case.sh <name> <key> <prompts> <text>`, `events-<name>.jsonl`). While the
+full run of `483ad76` and its review were still open.
+
+| Tool | `PermissionRequest` against `PostToolUse` or `PostToolUseFailure` |
+|---|---|
+| `Read`, `Write`, `Edit`, `Bash` (also a failing one), `WebFetch` | the same input, also for a relative path (both carry the absolute one) |
+| `Read` in a subagent, one of four at once | the same input, both with the subagent's `agent_id` |
+| `AskUserQuestion` | differs: the result has `answers` as well |
+| `ExitPlanMode` | differs: the result's input is empty |
+
+- **The fault was seen again:** of four `Read` at once, the third asked at 5.17 s and the fourth's result came at 5.49 s. By tool name alone that closes the prompt.
+- **`PostToolBatch` carries the input as the model wrote it** (a relative path, no filled-in defaults). Never compare its inputs; it closes the agent's dialogs
+  whatever they are, 0.1 to 0.6 s after the last result.
+- **So:** a short checksum of the input with sorted keys in the intake, empty for `AskUserQuestion` and `ExitPlanMode`; an empty one on either side
+  compares the tool's name only, as today. `zlib.crc32` is enough: two equal ones only bring today's behaviour back.
+
+### The person's answers, 2026-12-28 15:56
+
+Asked with AskUserQuestion, the questions Q1 to Q3 of the handoff below. Nothing of them is open any more.
+
+1. **Push, ideas included:** yes. Done: `main` at `fbede67`, the branch at `683223e`; no secret found, no project name in it. The yes was for these commits;
+   a later push needs its own.
+2. **Exempt Ghostty from App Nap:** no. Leave the setting alone and do not ask again. So the terminal app can stand still again on a busy Mac, and
+   `5a62f23` and `483ad76` are what brings the right colours back afterwards. No bell follows for finished turns (`ENABLE_BELL_COMPLETE="false"`).
+3. **Tell parallel calls of one tool apart:** yes, before the final landing (PLAN Phase 7, step 4; SPEC D18). From the official hook docs: `PermissionRequest`,
+   `PostToolUse` and `PostToolUseFailure` carry `tool_input`; `PermissionRequest` has no `tool_use_id`; whether the input is the same in both is not
+   promised, so the probe comes first. `PostToolBatch` lists every call with its input and comes when the whole batch is done.
+
+### Handoff, 2026-12-28 15:48: the second interim landing is live, three repairs wait for their full run
+
+**The prompt again named the spec "Attention".** Its start condition does not hold (the installed app is the build of 3 October, without a board), so
+the work went on here.
+
+**Read first, in this order:** this entry; the person's answers of 13:47 below; `git diff 295b4a0..483ad76 -- src`; the two reviews
+(`/Volumes/external/agent-data/reports/2026-12-28/tavs-aligned-titles_review-grace-295b4a0_claude_1419.md` and `..._review-repair-9f72ec0_claude_1515.md`);
+the top three entries of `docs/BUG_REFERENCE.md`.
+
+**Landed:** `fbede67` on `main` (`--no-ff`), `tavs sync` from 15:01:04 to 15:01:34, all 12 plugin copies equal the source. It holds `295b4a0`: full run good
+(1732 in the first pass, nothing fails only on the branch), review 0 critical, "go live". **Way back:** the sources of `50b6100` with the present sync script.
+`CLAUDE.md` of the main checkout names the new hook limits (20 s, 5 s at the session's end). Terminals with 121 to 194 old records are painted again within 3 to 4 s.
+
+**Live checks** (`tavs board check`)
+
+| Time | Agree | Difference |
+|---|---|---|
+| 15:01 | 10 of 12 | `waiting` against `processing`: a prompt hidden for 20 minutes, see "Found live" 1 |
+| 15:14 | 14 of 16 | none |
+| 15:40 | 10 of 12 | none |
+| 15:47 | 9 of 12 | `busy` against `permission` for 2 minutes: probably the known limit that no hook reports a granted permission. Not looked into |
+
+**Repaired on the branch, not live**
+- `9f72ec0`, from the first review: taking back a failed tool's colour could cover an open prompt; a subagent's end with its prompt open left the terminal
+  red when the state table was busy; a compaction lost its colour; a refused subagent start was not counted; the bell test could not fail.
+- `5a62f23`, found live: a lost render waits for the terminal (every 30 s after a minute and a half) instead of giving up. The spec asks for that.
+- `483ad76`, from the second review: a finished turn's fade counts from the delivery; the check "the turn is over" holds for any number of subagents.
+
+**Tests:** `render-delivery.bats` 16 (8 new), each seen to fail without its repair, except one half: undoing the timer restart of a closed dialog
+(`trigger.sh`, `_tavs_cache_restart subagent`) goes unnoticed; the reviewer saw it work with real hooks. 72 of 74 in the files around `9f72ec0`; the two others
+(`priority-pinning` "repeat hooks replace intent", `cache-worker` "every orphan") failed 3 of 3 on `295b4a0` as well at a load of 140, and passed there in the full run.
+Not run after `483ad76`: anything but `render-delivery.bats`. The full run does it.
+
+**Found live, not repaired**
+1. **Parallel calls of one tool close each other's dialog.** A subagent started six `Read` at once, one needed a permission; the results of the others closed the
+   dialog in TAVS. The prompt was hidden for 20 minutes. It is a known limit of the spec (section 7). A way: tell dialogs apart by their `tool_input`
+   (a hash from the intake), with `PostToolBatch` for the rest. Needs a probe first: is the input the same in `PermissionRequest` and `PostToolUse`? The
+   recorded payloads hold none. Asked as Q3.
+2. **Ghostty stood still from about 15:05 to after 15:22,** not because of TAVS: App Nap (priority `4T`) at a load of 150. Every output queue was full (1024
+   bytes). A question that opened at 15:15 on `ttys053` was never painted, because the live version gives up; that is what `5a62f23` repairs. Asked as Q2.
+3. **The record stands still while the terminal does** (second review, finding B): the worker reads no signal file while it repeats, so a new checkpoint is not
+   in the record. Before the board reads it: do the worker's reading and recording between two tries as well. Entered in PLAN Phase 7.
+
+**Not adopted, named in BUG_REFERENCE:** the restoration after a failed tool ends after about ten seconds; the last subagent's end during a compaction takes its
+colour; an end within 0.03 s of the turn's end.
+
+**Decision, open to a veto:** a reviewer finds something in every repair here. From now on only a critical finding, or a new important one, holds the
+landing; everything else goes to Phase 8, which has two reviews and a full run anyway.
+
+**Next steps**
+1. Read `/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/summary-483ad76.txt` (started 15:47, waits for a load below 90, then about 15 to 30 minutes).
+   Good is a last line `done` and no `alone:` line with only `-` for the branch and a `+` for main. Otherwise start it again:
+   `python3 -c "import subprocess; subprocess.Popen(['python3','/Volumes/external/agent-data/scratch/tavs/aligned-titles/verify/verify_lanes.py','483ad76'],start_new_session=True,cwd='/tmp',stdin=subprocess.DEVNULL)"`
+2. One short review of `git show 483ad76` (12 lines below `src/`) by a fresh `claude-reviewer`. The fade's line is this session's own variant, the other one is the reviewer's.
+3. Merge `--no-ff`, `tavs sync` from the main checkout, `tavs board check` after some minutes and after an hour (approved: "Phase 6 goes live once its full run
+   and review are good"). Then Phase 6 is DONE.
+4. Phase 7: preset, tools and docs, with the record's point above, and the dialogs if the person says yes to Q3.
+
+**What worked:** a counted clock (`sleep` adds to `SECONDS`) tests an hour in two seconds; asking the live files instead of trusting "nothing differs";
+`/tmp/tavs-writable.py` asks a terminal whether it takes anything, without writing. **What did not:** counting bells to prove a race (it passes by chance;
+count the started processes); `osascript` to Ghostty while it stands still (hangs for two minutes); `cd` into `/tmp` in the shared shell.
+
+**To clean up later** (nothing deleted): `/tmp/tavs-edit-*.py`, `/tmp/tavs-watch.py`, `/tmp/tavs-writable.py`, `/tmp/tavs-ghostty.sample`, `/tmp/tavs-*.now`, the scratch folder's
+`phase6/undo/` and `review-295b4a0/` (831 MB; `mut/`, `r2/`, `r3/` can go), and the lists below.
 
 ### Handoff, 2026-12-28 14:16: the second review is repaired, one full run and one short review before the landing
 

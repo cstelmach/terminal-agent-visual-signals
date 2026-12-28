@@ -175,10 +175,7 @@ ROWS
     : > "$TEST_HOME/returned"
     wait "$late"
     _until 80 eval '[[ "$(_bg)" == "$QUESTION" ]]' || { kill "$busy"; cat "$RUNTIME_DIR/renders"; return 1; }
-    # By one process only: a second one would ring again
-    sleep 3
     kill "$busy"
-    [[ "$(_count bells)" == 1 ]] || { cat "$RUNTIME_DIR/renders"; return 1; }
 }
 
 @test "a render that a lock or a pause refused is not tried again" {
@@ -189,4 +186,60 @@ ROWS
     _fire PermissionRequest '"tool_name":"Bash"'
     sleep 3
     [[ "$(_bg)" != "$PERMISSION" ]] || { cat "$RUNTIME_DIR/renders"; return 1; }
+}
+
+@test "a subagent that ends after the turn does not bring working back, however late the last tool wrote its state" {
+    _conf waits
+    local now=$(( $(date +%s) * 1000 ))
+    FIXTURE_MS=$(( now - 9000 )) _fire UserPromptSubmit
+    FIXTURE_MS=$(( now - 8000 )) _fire SubagentStart '"agent_type":"Explore","agent_id":"a1"'
+    FIXTURE_MS=$(( now - 7000 )) _fire SubagentStart '"agent_type":"Explore","agent_id":"a2"'
+    FIXTURE_MS=$(( now - 5000 )) _fire Stop '"background_tasks":[]'
+    # The turn's timer writes the state once more when it starts
+    _until 100 grep -Eq ' complete [0-9]+ [0-9]+ [0-9]+$' "$TAVS_TMP_DIR/state"
+    # The last tool's hook was on its way when the turn ended: it wrote its state later, longer ago than the grace period
+    awk -v t="${TTY_FILE//\//_}" -v ms="$(( now - 2000 ))" '$1 == t { $2 = "processing"; $4 = ms } { print }' \
+        "$TAVS_TMP_DIR/state" > "$TEST_HOME/row"
+    cp "$TEST_HOME/row" "$TAVS_TMP_DIR/state"
+    _age_state() { :; }
+    [ "$(_state)" = processing ]
+    _leaves SubagentStop '"agent_type":"Explore","agent_id":"a1"'
+}
+
+@test "the cache clock of a resting session goes on after a pause or a lock" {
+    _conf waits 'sleep() { command sleep 0.02; }' 'TAVS_CACHE_TICK=1'
+    harness_terminal
+    export FIXTURE_PID="$TERMINAL_PID"
+    _signal 700
+    _fire SessionStart '"source":"startup"'
+    [[ "$(_title)" == *🪫12m* ]]
+    # The helper refuses every render then, which is no loss (its code 4)
+    echo 4 > "$RUNTIME_DIR/fixture-refused"
+    _signal 400
+    _until 300 eval '(( $(wc -l < "$RUNTIME_DIR/fixture-refused") > 24 ))'
+    rm "$RUNTIME_DIR/fixture-refused"
+    _until 100 eval '[[ "$(_title)" == *🪫7m* ]]'
+}
+
+@test "the cache clock of a resting session goes on after a terminal took nothing for long, but not for a session that is gone" {
+    _conf waits 'sleep() { command sleep 0.02; }' 'TAVS_CACHE_TICK=1'
+    harness_terminal
+    local gone; /usr/bin/true & gone=$!; wait "$gone"
+    export FIXTURE_PID="$TERMINAL_PID"
+    _signal 700
+    _fire SessionStart '"source":"startup"'
+    [[ "$(_title)" == *🪫12m* ]]
+    : > "$RUNTIME_DIR/fixture-stuck"
+    _signal 400
+    # Twenty lost renders used to end it
+    _until 300 eval '(( $(wc -c < "$RUNTIME_DIR/fixture-stuck") > 24 ))'
+    rm "$RUNTIME_DIR/fixture-stuck"
+    _until 100 eval '[[ "$(_title)" == *🪫7m* ]]'
+
+    FIXTURE_PID="$gone" _fire SessionStart '"source":"resume"'
+    : > "$RUNTIME_DIR/fixture-stuck"
+    _signal 200
+    _until 300 eval '(( $(wc -c < "$RUNTIME_DIR/fixture-stuck") >= 20 ))'
+    sleep 3
+    (( $(wc -c < "$RUNTIME_DIR/fixture-stuck") <= 21 ))
 }

@@ -418,7 +418,7 @@ Twelve isolated groups exercise real Bash 3.2 and zsh on macOS; Linux kernel acc
 ### turn-state.sh (Turn and Open Dialogs)
 
 What the state table's one word cannot say: whether a turn runs, whether the session had a prompt, what still runs after
-the turn, and which dialogs are open (agent and tool). One line per terminal in `turn.<tty>` beside the state table,
+the turn, and which dialogs are open (agent, tool and call). One line per terminal in `turn.<tty>` beside the state table,
 changed under a lock of its own and only when something changes. `tavs_turn_gate` runs before every hook's observation: while
 a dialog is open, hooks of other agents and tools update their counters and leave, so the dialog keeps its colour, title
 and timer. A `StopFailure` with an `agent_id` is that subagent's end. `PostToolBatch` closes its agent's dialogs, because a

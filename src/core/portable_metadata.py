@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Extract bounded legacy hook metadata without claiming organizer correlation."""
 
+import binascii
 import fcntl
 import json
 import os
@@ -87,6 +88,15 @@ def _background(tasks):
     return "work" if kinds - {"shell"} else "shell" if kinds else "none"
 
 
+def _call(event, values):
+    """A mark that tells a tool's parallel calls apart: a call's permission prompt and its result carry the same input. A
+    question comes back with its answers and a plan without its text, so these two have no mark."""
+    if (event not in {"PermissionRequest", "PostToolUse", "PostToolUseFailure"} or "tool_input" not in values
+            or values.get("tool_name") in ("AskUserQuestion", "ExitPlanMode")):
+        return ""
+    return format(binascii.crc32(json.dumps(values["tool_input"], sort_keys=True).encode()), "08x")
+
+
 def _metadata(data, provider):
     if provider not in PROVIDERS or len(data) > 1_048_576:
         raise ValueError("Invalid provider")
@@ -141,6 +151,7 @@ def decode_intake(data, provider):
         "TAVS_SESSION_TITLE": _lenient(values, "session_title", 256),
         "TAVS_HOOK_AGENT_ID": _lenient(values, "agent_id", 128),
         "TAVS_HOOK_TOOL": _lenient(values, "tool_name", 128),
+        "TAVS_HOOK_CALL": _call(event, values),
         "TAVS_HOOK_SOURCE": _source(event, values),
         "TAVS_HOOK_BACKGROUND": _background(values.get("background_tasks")) if event == "Stop" else "",
     })

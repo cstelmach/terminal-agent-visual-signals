@@ -15,7 +15,7 @@
 #   ended     when the turn ended, milliseconds; - while one runs
 #   after     what is left after the turn: none, shell (only background shells), work (a background subagent or
 #             workflow) or failed (an API error ended it)
-#   dialog    <opened, ms>:<permission|question>:<agent id, or main>:<tool>, the newest last
+#   dialog    <opened, ms>:<permission|question>:<agent id, or main>:<tool>[:<mark of the call>], the newest last
 # and a second line with the session's facts (session-facts.sh), taken by the hook that began the turn or the session.
 # Without a file (macOS cleans /tmp) a session counts as prompted, with no turn's end and no dialog.
 #
@@ -69,7 +69,8 @@ _tavs_turn_row() {
     _TAVS_TURN_ROW+=" ${_TAVS_TURN_ENDED:--} $_TAVS_TURN_AFTER${_TAVS_TURN_DIALOGS:+ $_TAVS_TURN_DIALOGS}"
 }
 
-# Applies one event to the line read: <event> <time, ms> <agent> <tool> [what is left after the turn, or a prompt's source]
+# Applies one event to the line read: <event> <time, ms> <agent> <tool> [what is left after the turn, a prompt's source,
+# or the call's mark]
 _tavs_turn_next() {
     local event="$1" ms="$2" agent="$3" tool="$4" entry rest kept="" closed=0 kind=permission
     case "$event" in
@@ -100,15 +101,17 @@ _tavs_turn_next() {
     esac
     if [[ "$event" == open ]]; then
         [[ "$tool" == AskUserQuestion ]] && kind=question
-        _TAVS_TURN_DIALOGS+="${_TAVS_TURN_DIALOGS:+ }$ms:$kind:$agent:$tool"
+        _TAVS_TURN_DIALOGS+="${_TAVS_TURN_DIALOGS:+ }$ms:$kind:$agent:$tool${5:+:$5}"
         return 0
     fi
     for entry in $_TAVS_TURN_DIALOGS; do
         [[ "${entry%%:*}" =~ $_TAVS_TURN_NUMBER_RE ]] || continue
         rest="${entry#*:}" rest="${rest#*:}"
         case "$event" in
-            # One result closes one dialog of its agent and tool, the oldest, unless that opened later
-            result) [[ "$closed" == 0 && "$rest" == "$agent:$tool" ]] && (( ${entry%%:*} <= ms )) && { closed=1; continue; } ;;
+            # One result closes one dialog of its call, the oldest, unless that opened later. Where one of the two has no mark,
+            # the agent and the tool say whose it is
+            result) [[ "$closed" == 0 && ( "$rest" == "$agent:$tool" || "$rest:" == "$agent:$tool:${5:+$5:}"* ) ]] \
+                && (( ${entry%%:*} <= ms )) && { closed=1; continue; } ;;
             batch) [[ "${rest%%:*}" == "$agent" ]] && (( ${entry%%:*} <= ms )) && continue ;;
             agent-end|end) [[ "$agent" == all || "${rest%%:*}" == "$agent" ]] && continue ;;
             # Both hooks ask git first, so a dialog can have opened since
@@ -140,7 +143,7 @@ _tavs_turn_write() (
     printf '%s\n%s\n' "$_TAVS_TURN_ROW" "$_TAVS_TURN_FACTS" > "$_TAVS_TURN_FILE.$$" && mv -f "$_TAVS_TURN_FILE.$$" "$_TAVS_TURN_FILE"
 ) 2>/dev/null
 
-# Records an event of the hook that runs: <event> <agent> <tool> [what is left after the turn]
+# Records an event of the hook that runs: <event> <agent> <tool> [_tavs_turn_next's last]
 _tavs_turn_apply() {
     local before ms="${TAVS_DELIVERED_MS:-}"
     if [[ ! "$ms" =~ $_TAVS_TURN_NUMBER_RE ]]; then
@@ -186,7 +189,7 @@ _tavs_turn_show() {
 
 tavs_turn_gate() {
     local state="$1" arg="${2:-}" agent="${TAVS_HOOK_AGENT_ID:-}" tool="${TAVS_HOOK_TOOL:-}" before top known=1 closed=0
-    local whose=main count=0
+    local whose=main count=0 call="${TAVS_HOOK_CALL//[!0-9a-f]/}"
     agent="${agent//[!A-Za-z0-9_-]/_}" tool="${tool//[!A-Za-z0-9_.-]/_}"
     agent="${agent:-main}"
     _TAVS_DIALOG_CLOSED=0
@@ -222,10 +225,10 @@ tavs_turn_gate() {
                 # Only Claude Code names the tool, and only a session with the PostToolBatch route tells every answer:
                 # without both nothing is tracked
                 [[ -n "$tool" && "${TAVS_HOOK_BATCH:-}" == 1 ]] || return 0
-                _tavs_turn_apply open "$agent" "$tool"
-                [[ " $_TAVS_TURN_DIALOGS " == *":$agent:$tool "* ]]; return ;;
+                _tavs_turn_apply open "$agent" "$tool" "$call"
+                [[ " $_TAVS_TURN_DIALOGS " == *":$agent:$tool${call:+:$call} "* ]]; return ;;
             processing:batch) _tavs_turn_apply batch "$agent" "" ;;
-            processing:*|tool_error:*) _tavs_turn_apply result "$agent" "$tool" ;;
+            processing:*|tool_error:*) _tavs_turn_apply result "$agent" "$tool" "$call" ;;
             subagent-stop:*) _tavs_turn_apply agent-end "$agent" "" ;;
             complete:failed) _tavs_turn_apply end main "" failed ;;
             complete:interrupted) _tavs_turn_apply end main "" none ;;

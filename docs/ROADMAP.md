@@ -1,7 +1,7 @@
 # Organizer and reversible focus roadmap
 
-Last Updated: 2026-12-24 (Europe/Vienna)
-Version: 1.57
+Last Updated: 2026-12-28 (Europe/Vienna)
+Version: 1.58
 
 ## Now: a board you can trust (2026-12-23)
 
@@ -12,7 +12,7 @@ measurements: `/Volumes/external/agent-data/reports/2026-12-23/tavs-board-discov
 |---|---|---|---|
 | 1 | True states: resting sessions no longer show as working | merged | live since 2026-12-24, proven after an hour |
 | 2 | Repairs: tests that leak processes, hooks that no longer ask the old app | merged | live since 2026-12-24; a hook chooses its helper in 41 instead of 63 ms |
-| 3 | [Aligned titles](specs/aligned-titles_2026-12-23/SPEC.md) | own specex chain, worktree `aligned-titles` | ready: the person starts it |
+| 3 | [Aligned titles](specs/aligned-titles_2026-12-23/SPEC.md) | own specex chain, worktree `aligned-titles` | built, two interim landings live; the layout is switched on at the final landing |
 | 4 | [Session board in the menu bar](specs/session-board_2026-12-23/SPEC.md) | own specex chain | spec reviewed; starts after phase 4 of the titles |
 | 5 | [Attention](specs/attention_2026-12-24/SPEC.md) (decisions below) | own specex chain | spec reviewed; starts after 4 |
 | 6 | Breaks and study: a break after X hours of work, pomodoro, a study set or a small task while agents work | spec to be written | after 5 |

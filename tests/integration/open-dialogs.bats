@@ -64,6 +64,21 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
     _shows '🟧 🟧' "the turn went on"
 }
 
+@test "a subagent's end leaves an open prompt's title, also in a session that tracks no dialog" {
+    FIXTURE_ROUTES="$TEST_HOME/old-routes.json"
+    jq 'del(.hooks.PostToolBatch) | (.hooks.PermissionRequest[].hooks[].command) |= sub(" batch$"; "")' \
+        "$REPO_ROOT/hooks/hooks.json" > "$FIXTURE_ROUTES"
+    _colours
+    _fire UserPromptSubmit
+    _fire PermissionRequest '"tool_name":"Bash"'
+    # Within the grace period: counted, not painted
+    FIXTURE_FRESH=1 _fire SubagentStart '"agent_type":"Explore","agent_id":"a0"'
+    FIXTURE_FRESH=1 _fire SubagentStart "$SUB"
+    [ "$(_subagents)" = 2 ]
+    _fire SubagentStop "$SUB"
+    _shows '🟥 🟥' "one still runs"; [[ "$(_bg)" = "$PERMISSION" && "$(_state)" = permission ]]
+}
+
 @test "a subagent stopped while it asks sends no hook: the prompt that names it, or an end with no agent left, closes its dialog" {
     # Measured, for TaskStop and for the person's keys. A person can also type while the subagent's prompt is on the screen
     _fire UserPromptSubmit
@@ -145,6 +160,23 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
     FIXTURE_MS=$(( now + 300 )) _leaves PostToolUse '"tool_name":"Bash"'
     FIXTURE_MS=$(( now + 400 )) _fire PostToolUse '"tool_name":"Bash"'
     _shows '🟧 🟧' "both answered"
+}
+
+@test "a parallel call's result leaves another call's prompt of the same tool open" {
+    local asked='"tool_name":"Edit","tool_input":{"file_path":"/b","old_string":"ä"}'
+    _fire UserPromptSubmit
+    _fire PermissionRequest "$asked,$SUB"
+    _leaves PostToolUse "\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"/a\",\"old_string\":\"ä\"},$SUB"
+    _leaves PostToolUseFailure "\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"/c\"},$SUB"
+    _fire PostToolUse "\"tool_name\":\"Edit\",\"tool_input\":{\"old_string\":\"ä\",\"file_path\":\"/b\"},$SUB"
+    _shows '🟧 🟧' "its own result"
+    # Measured: these two come back with another input than they asked with
+    _fire PermissionRequest '"tool_name":"ExitPlanMode","tool_input":{"plan":"x"}'
+    _fire PostToolUse '"tool_name":"ExitPlanMode","tool_input":{}'
+    _shows '🟧 🟧' "the plan"
+    _fire PermissionRequest '"tool_name":"AskUserQuestion","tool_input":{"questions":[]}'
+    _fire PostToolUse '"tool_name":"AskUserQuestion","tool_input":{"questions":[],"answers":{}}'
+    _shows '🟧 🟧' "the question"
 }
 
 @test "PostToolBatch of a session without a dialog reads nothing, also while another session has one open" {

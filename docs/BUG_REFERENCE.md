@@ -1,7 +1,37 @@
 # Bug Reference
 
 Last Updated: 2026-12-28 (Europe/Vienna)
-Version: 2.09
+Version: 2.12
+
+## `tavs set` deletes the last setting of a file without a final newline
+
+`tavs set` writes `user.conf` again line by line, and Bash's `read` reports the end of the file for a last line without a
+newline: that line was left out, without a word. `tavs migrate` lost it the same way (the old file stays as `user.conf.v2.bak`).
+Both loops now take such a line too. Found on 2026-12-28 by trying the switch to the preset `board`, and back, on a copy of real
+settings. Prevention: the config in "TestTitlePresetBoard" and "test_migrate_keeps_a_last_setting_without_a_newline"
+(`tests/test_config.py`) ends without a newline.
+
+## A permission prompt is hidden by the results of parallel calls
+
+A subagent started six `Read` at once and one of them needed a permission. TAVS told dialogs apart by agent and tool only, so the
+result of the next `Read` closed the prompt: the window showed "working" for 20 minutes while the session waited. A prompt and
+its result carry the same input (measured with Claude Code 2.1.358), so each dialog now keeps a checksum of it, and only the
+result with the same one closes it. `AskUserQuestion` and `ExitPlanMode` come back with another input and are compared by name.
+Whatever is left closes when the whole message's calls are done, so no result closes a prompt that is not its own.
+Prevention: "a parallel call's result" in `tests/integration/open-dialogs.bats`.
+
+Another way to hide a prompt, found by review the same day and repaired: a subagent's end while others ran painted "subagents
+working" as the title over an open prompt, in sessions that started before the `PostToolBatch` route and so track no dialog.
+
+Known limits: a parallel result that starts a moment after the prompt can overtake its hook (in 10 of 16 tries while the load rose).
+The prompt's colour is refused as outdated, but the state table already says that it is on the screen, so the hooks after it leave
+it alone, until Claude Code's own notification paints and rings it about six seconds later. Two repairs were tried and taken out
+again. Writing the state only after the render lets the parallel hook paint and ring the same prompt too. Taking the state back
+after a refusal does the same whenever the overtaking hook is showing that prompt itself (10 of 25 rounds). A third one worked in
+the reviewer's trial: each hook leaves its state in the list of started hooks, and the state is taken back only when no newer hook
+on that list shows a prompt. Two parallel calls with
+the same tool and the same input share a mark, so the result of one closes the prompt of the other. While a compaction runs, the
+end of one of several subagents shows the eyes of working subagents on the compaction's colour.
 
 ## The end of a turn is lost, and the tab stays orange
 
@@ -17,8 +47,8 @@ repairs:
   somebody waits for (a shell's start, recovery). Whether a hook is still the newest is decided right before the write, so a
   longer preparation paints nothing outdated.
 - **No repeat.** Only an ordinary turn's end (after 15 s) and an API error came back. Now the background process that goes on for
-  a hook first repeats its lost render, up to 20 times in about a minute and a half, until it is delivered or a newer hook owns
-  the terminal. A tool error's flash is not repeated, because it would cover the state painted after it, and neither is what
+  a hook first repeats its lost render, for a minute and a half every few seconds and then every 30, until it is delivered or a
+  newer hook owns the terminal. A tool error's flash is not repeated, because it would cover the state painted after it, and neither is what
   a lock or a pause refused. Every hook first leaves its start time in `/tmp/tavs/hooks.<tty>`, without a lock: so an older
   hook's repeat ends even when the newer hook's own messages were lost too (found by review before it was live).
 - **Order.** Hooks were ordered by when the helper read their input. Of hooks that start together, a tool's result could so count
@@ -26,8 +56,24 @@ repairs:
 - **Claude Code's own limit.** It ends a hook after the `timeout` in `hooks.json`. 5 s was too short under load; it is 20 s now.
   Running sessions keep the old limit until a restart or `/reload-plugins`.
 
-Known limits: a hook that could not paint for a minute and a half gives up. After `/exit` a terminal can keep its last colour when
+Known limits: after `/exit` a terminal can keep its last colour when
 `claude` is gone before its last hook paints. Prevention: `tests/integration/render-delivery.bats`, on a terminal of its own.
+
+## All windows of the terminal app stand still on a busy Mac
+
+Seen on 2026-12-28 at a load of 150, and not a fault of TAVS: macOS gives an app that is not in front its lowest priority (App Nap),
+and other work then left Ghostty no processor time for more than 15 minutes. Every terminal takes 1024 more bytes, then no write
+succeeds, neither TAVS's nor the agent's; the sessions themselves go on. How to tell: `ps -M <pid of Ghostty>` shows `4T` as the
+priority of its threads and a processor time that does not move. It ends when the app comes to the front or the load falls. To
+prevent it: `defaults write com.mitchellh.ghostty NSAppSleepDisabled -bool YES`, effective from the app's next start.
+
+TAVS used to give up a lost colour after a minute and a half. A question that opened during the standstill kept the title from
+before it, also after the app ran again. Now TAVS waits for the terminal (see the repeat above), and a finished turn's fade begins
+when its colour has arrived. After the first minute and a half the board's record follows a new checkpoint also while it waits. The
+prompt cache's clock of a resting session goes on afterwards as well, and after a pause or a lock; it used to end after 20 colours that
+did not arrive, about five minutes, and a turn that ended meanwhile kept its "working" title. It still does without claude-statusband's signal file, and after more than
+eight hours. Known limit: when
+the idle notification comes during the standstill, about a minute after the turn's end, the terminal turns purple at once, without the green and its bell.
 
 ## A failed tool's colour stays, or a lost colour never comes back
 
@@ -35,9 +81,25 @@ A hook that the 400 ms grace period refused had already told the helper that it 
 before it could no longer paint either: the colour of a failed tool stayed although the session went on (without any load,
 when two tools ran in parallel), and a lost colour was not repeated. Such a hook now leaves before it counts, like one that an
 open dialog stops. A subagent's end while others run painted only the title; it brings the working colour along now. Found by
-review on 2026-12-28. Known limits: a state that is switched off (`ENABLE_SUBAGENT="false"`) still counts and paints nothing; when
-the write arrives but its answer passes the time limit, a bell can ring twice. Prevention: the last tests of
-`tests/integration/render-delivery.bats`.
+review on 2026-12-28.
+
+A second review the same day found more of this kind, repaired as well:
+
+- Taking back a failed tool's colour asked only the helper for a newer hook. When a permission prompt had opened meanwhile and its
+  message to the helper was lost, the working colour covered the prompt until it was answered. Every background process now asks
+  the list of started hooks first.
+- A subagent that ended with its permission prompt still open left the terminal red when the state table was busy.
+- Several subagents that ended during a compaction changed its colour to theirs (the last one still does).
+- Subagents that ended up to half a second after the turn showed "working" over the finished turn, also without any load. One
+  that ends within about 0.03 s still can: it asks before the turn's end is written down. When the turn's last tool reported
+  late, any later one still can too, except in the eye mode "waits".
+- A subagent that started within the grace period was not counted, so the first end of another one looked like the last.
+
+Known limits: a state that is switched off (`ENABLE_SUBAGENT="false"`, `ENABLE_IDLE="false"`) still counts and paints nothing; when
+the write arrives but its answer passes the time limit, a bell can ring twice; a failed tool's colour is taken back for about ten
+seconds only, so a terminal that is blocked for longer keeps an older colour until the next hook. When a `Stop` hook sends the turn on and its first step is a foreground subagent, the eye mode
+"waits" shows the turn as finished until the main agent's first result. A background subagent's result that overtakes the end of
+the turn leaves "working" instead of ⏳. Prevention: the last tests of `tests/integration/render-delivery.bats`.
 
 ## A terminal is never painted again ("Unbound visual intent")
 

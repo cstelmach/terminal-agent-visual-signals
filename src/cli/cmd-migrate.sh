@@ -53,7 +53,8 @@ EOF
     # Step 1: Extract active settings from old config
     local settings=()
     local setting_count=0
-    while IFS= read -r line; do
+    # An editor may leave out the last newline: that line counts too
+    while IFS= read -r line || [[ -n "$line" ]]; do
         # Skip comments, empty lines, shebang
         [[ "$line" =~ ^[[:space:]]*# ]] && continue
         [[ "$line" =~ ^[[:space:]]*$ ]] && continue

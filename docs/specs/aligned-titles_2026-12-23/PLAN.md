@@ -193,6 +193,12 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 1. `theme-config-loader.sh` (preset `board`), `src/cli/aliases.sh`, `cmd-status.sh`, the wizard's title step.
 2. `docs/reference/dynamic-titles.md`, `API_REFERENCE.md`, `BUG_REFERENCE.md`, `ROADMAP.md`, `user.conf.template`; close
    the TaskNote about the session's name.
+3. (built, `tavs_record_follow`) The record goes on while the terminal takes nothing: after the first 20 tries the worker reads the signal file and writes the record between two tries
+   (review of 2026-12-28 15:15, finding B). Test: a checkpoint that appears during the standstill is in the record.
+4. (built, `cf3ba33`) Dialogs told apart by their `tool_input` (the person's yes of 2026-12-28, SPEC D18). First a probe with parallel calls whether `PermissionRequest` and
+   `PostToolUse` carry the same input, also for a path and for `AskUserQuestion` (its answers may come with the result: there the tool's name stays enough).
+   Then a short hash from the intake, 4.4 and 4.5 of the SPEC, and a test with two parallel calls of which one asks. A result that matches no dialog
+   closes none; `PostToolBatch` closes the rest, so a dialog is at worst shown too long and never hidden.
 
 ### Files to Create/Modify
 - the files named above
@@ -206,10 +212,12 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 ## Phase 8: Landing
 
 The person said yes to all of it on 2026-12-28, without a further question, once tests and two reviews are good.
+The repairs of Phase 6 after `295b4a0` go live here too: no third interim landing (lead, 2026-12-28).
 
 ### Implementation Steps
 1. `claude-reviewer` and `codex-reviewer`, findings checked before any fix. 2. Note the synced commit, merge `--no-ff`,
-   `tavs sync`. 3. Back up `user.conf`, set the preset. 4. Ghostty's bell line, the person reloads. 5. Live check.
+   `tavs sync`. 3. Back up `user.conf`, set the preset. 4. Ghostty's bell line: `no-title` instead of `title`,
+   because an omitted feature keeps its default, which is on (checked with Ghostty 1.4.1; SPEC step 4 says "take out"). The person reloads. 5. Live check.
 
 ### Files to Create/Modify
 - none in the repository besides PROGRESS.md

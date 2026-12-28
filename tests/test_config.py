@@ -236,3 +236,42 @@ class TestAgentConfigLoading:
         assert result.returncode == 0
         value = result.stdout.strip()
         assert value.startswith("#"), f"DARK_BASE should be hex color, got '{value}'"
+
+
+class TestTitlePresetBoard:
+    """The aligned titles as one switch: `tavs set title-preset board`."""
+
+    LAYOUT = "{FACE:67} {CACHE:47} {PROJECT:132} {WORKTREE:13} {NAME:84} {USAGE:51} {AGENTS:17} {SESSION_ID}"
+    SHOW = """TAVS_AGENT=claude; source src/core/theme-config-loader.sh
+        echo "$TAVS_FACE_MODE|$TAVS_COMPACT_CONTEXT_EYE|$TAVS_TITLE_FORMAT|$TAVS_TITLE_FORMAT_IDLE" """
+
+    def test_it_sets_format_and_eyes_together_and_none_brings_the_own_ones_back(self, clean_env, tmp_path):
+        config = tmp_path / ".tavs" / "user.conf"
+        config.parent.mkdir()
+        config.write_text('TAVS_TITLE_PRESET="none"\nTAVS_FACE_MODE="compact"\nTAVS_COMPACT_CONTEXT_EYE="mirror"\n'
+                          'TAVS_TITLE_FORMAT="{FACE} {BASE}"\nTAVS_TITLE_FORMAT_IDLE="{BASE}"')  # an editor may leave out the last newline
+        env = {**clean_env, "HOME": str(tmp_path)}
+
+        def run(command):
+            result = run_bash(command, env=env, cwd=PROJECT_ROOT, timeout=60)
+            assert result.returncode == 0, result.stdout + result.stderr
+            return result.stdout
+
+        own = run(self.SHOW)
+        assert own.strip() == "compact|mirror|{FACE} {BASE}|{BASE}"
+        assert "tavs set title-mode full" in run("./tavs set title-preset board")
+        assert run(self.SHOW).strip() == f"compact|waits|{self.LAYOUT}|"
+        status = run("./tavs status")
+        assert "board" in status and "🟥 💬" in status and "phase 4b" in status and "{" not in status.split("Example")[1].split("Colors")[0]
+        run("./tavs set title-preset none")
+        assert run(self.SHOW) == own
+        assert "Example" not in run("./tavs status")
+
+
+def test_migrate_keeps_a_last_setting_without_a_newline(clean_env, tmp_path):
+    config = tmp_path / ".tavs" / "user.conf"
+    config.parent.mkdir()
+    config.write_text('ENABLE_IDLE="false"\nTAVS_PAUSE_FG_DARK="#123456"')
+    result = run_bash("./tavs migrate", env={**clean_env, "HOME": str(tmp_path)}, cwd=PROJECT_ROOT, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert 'TAVS_PAUSE_FG_DARK="#123456"' in config.read_text()

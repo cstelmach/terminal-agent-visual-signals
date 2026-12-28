@@ -17,6 +17,8 @@
 # Public functions (Bash 3.2; no process unless something changes):
 #   tavs_record_write <state> [count]  the record of a terminal that shows this state (a state of the state table); with
 #                              "count" only the number of subagents has changed
+#   tavs_record_follow         the same state again with what the signal file says now: a worker's, while it waits for a
+#                              terminal that takes nothing
 #   tavs_record_remove         at the session's end: removes the record, if it is still this session's
 # ==============================================================================
 
@@ -228,6 +230,12 @@ tavs_record_write() {
 # The record is this session's, and no newer hook wrote it: a /clear or a resume can have started the next session here
 _tavs_record_ours() {
     _tavs_record_read && _tavs_record_same && (( _TAVS_RECORD_OLD_AT <= TAVS_DELIVERED_MS ))
+}
+
+tavs_record_follow() {
+    local _TAVS_RECORD_SESSION="${TAVS_SESSION_ID:-}"
+    _tavs_record_begin && _tavs_record_ours || return 0
+    tavs_record_write "$_TAVS_RECORD_OLD_STATE"
 }
 
 # At /exit the agent is often gone before its last hook looks for the terminal, and a hook has no other way to it. Then

@@ -60,6 +60,7 @@ show_preview() {
         echo -e "  ${BOLD}Backgrounds Dir:${NC}     $SELECTED_STYLISH_DIR"
     fi
     echo -e "  ${BOLD}Title Mode:${NC}          $SELECTED_TITLE_MODE"
+    [[ -z "$SELECTED_TITLE_PRESET" ]] || echo -e "  ${BOLD}Title Layout:${NC}        $SELECTED_TITLE_PRESET"
     if [[ "$SELECTED_TITLE_MODE" == "prefix-only" ]]; then
         echo -e "  ${BOLD}Title Fallback:${NC}      $SELECTED_TITLE_FALLBACK"
     fi
@@ -172,6 +173,14 @@ EOF
 # Options: "full" (TAVS owns all), "prefix-only" (preserve user titles), "skip-processing" (let Claude handle), "off" (no titles)
 TAVS_TITLE_MODE="$SELECTED_TITLE_MODE"
 EOF
+
+    if [[ -n "$SELECTED_TITLE_PRESET" ]]; then
+        cat >> "$USER_CONFIG" << EOF
+
+# Title Layout ("board": aligned columns; "none": your own TAVS_TITLE_FORMAT)
+TAVS_TITLE_PRESET="$SELECTED_TITLE_PRESET"
+EOF
+    fi
 
     if [[ "$SELECTED_TITLE_MODE" == "prefix-only" ]]; then
         cat >> "$USER_CONFIG" << EOF

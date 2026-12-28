@@ -8,10 +8,11 @@
 # This is the most complex step, handling:
 #   - Title mode selection (skip-processing, prefix-only, full, off)
 #   - Prefix-only mode fallback configuration
+#   - Title layout (the default, or the aligned columns of the preset "board")
 #   - Full mode spinner and Claude Code integration
 #
 # Requires: configure-utilities.sh must be sourced before this file.
-# Sets: SELECTED_TITLE_MODE, SELECTED_TITLE_FALLBACK, SELECTED_SPINNER_STYLE,
+# Sets: SELECTED_TITLE_MODE, SELECTED_TITLE_FALLBACK, SELECTED_TITLE_PRESET, SELECTED_SPINNER_STYLE,
 #       SELECTED_SPINNER_EYE_MODE, SELECTED_SESSION_IDENTITY
 # ==============================================================================
 
@@ -102,6 +103,37 @@ select_title_mode() {
     if [[ "$SELECTED_TITLE_MODE" == "prefix-only" ]]; then
         configure_prefix_only_mode
     fi
+
+    if [[ "$SELECTED_TITLE_MODE" != "off" ]]; then
+        select_title_layout
+    fi
+}
+
+select_title_layout() {
+    echo ""
+    echo "  How should the titles be laid out?"
+    echo ""
+    echo -e "  ${YELLOW}1)${NC} ${BOLD}Default${NC}"
+    print_info "🇩🇪 Ǝ[🟧 🟧]E «🧀50%» abc123de ~/proj"
+    echo ""
+    echo -e "  ${YELLOW}2)${NC} ${BOLD}Board${NC} ${DIM}(for many windows on macOS)${NC}"
+    print_info "Ǝ[🟥 💬]E 🔋55m web-shop ⎇ checkout-fix 🍟187k abc123de"
+    print_info "Columns that line up in the Window menu; the eyes show what a session waits for."
+    [[ "$SELECTED_TITLE_MODE" == "full" ]] || print_info "A working session has them only in title mode Full."
+    echo ""
+
+    local choice
+    while true; do
+        choice=$(read_choice "Select layout [1-2]" "1")
+        case "$choice" in
+            1) SELECTED_TITLE_PRESET=""; break ;;
+            2) SELECTED_TITLE_PRESET="board"; break ;;
+            *) echo -e "${RED}Invalid choice. Please enter 1 or 2.${NC}" ;;
+        esac
+    done
+
+    echo ""
+    echo -e "  ${GREEN}Title layout: ${BOLD}${SELECTED_TITLE_PRESET:-default}${NC}"
 }
 
 configure_prefix_only_mode() {

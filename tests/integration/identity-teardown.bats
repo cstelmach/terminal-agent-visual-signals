@@ -56,7 +56,7 @@ _dispatch() {
         TTY_DEVICE="$tty_dev" \
         TAVS_SESSION_ID="$session_id" \
         TAVS_IDENTITY_MODE="dual" \
-        bash "$REPO_ROOT/src/core/trigger.sh" "$state" "$@" 2>/dev/null || true
+        bash "$REPO_ROOT/src/core/trigger.sh" "$state" "$@" 2>/dev/null 3>&- || true
 }
 
 _tty_safe_for() {

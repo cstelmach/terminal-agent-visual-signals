@@ -246,3 +246,18 @@ _equals() {
     _until 60 _says waits checkpoint
     _says eyes '🟦 🔖'
 }
+
+@test "while the terminal takes nothing the record goes on: a checkpoint reported meanwhile is in it" {
+    # The worker tries for a minute and a half before it waits for the terminal: here its seconds are short
+    printf '%s\n' 'sleep() { command sleep 0.02; }' >> "$TEST_HOME/.tavs/user.conf"
+    export FIXTURE_PID="$TERMINAL_PID"
+    _fire UserPromptSubmit
+    _signal 700
+    touch "$RUNTIME_DIR/fixture-stuck"
+    _fire Stop '"background_tasks":[]'
+    _says state complete
+    _signal 700 waiting "$(( ($(date +%s) + 2) * 1000 ))"
+    _until 300 _says waits checkpoint
+    _says eyes '🟦 🔖'
+    _says state complete
+}

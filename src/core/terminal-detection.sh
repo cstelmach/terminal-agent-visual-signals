@@ -120,7 +120,7 @@ supports_osc11_query() {
 # the terminal's 16-color ANSI palette entirely.
 # Returns 0 (true) if TrueColor, 1 (false) if not
 is_truecolor_mode() {
-    [[ "$COLORTERM" == "truecolor" ]] || [[ "$COLORTERM" == "24bit" ]]
+    [[ "${COLORTERM:-}" == "truecolor" ]] || [[ "${COLORTERM:-}" == "24bit" ]]
 }
 
 # Check if palette theming should be enabled
@@ -146,7 +146,7 @@ should_enable_palette_theming() {
 get_color_mode() {
     if is_truecolor_mode; then
         echo "truecolor"
-    elif [[ -n "$COLORTERM" ]]; then
+    elif [[ -n "${COLORTERM:-}" ]]; then
         echo "$COLORTERM"
     elif [[ "$TERM" == *"256color"* ]]; then
         echo "256color"
