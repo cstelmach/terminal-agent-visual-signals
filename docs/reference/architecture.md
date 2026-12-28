@@ -594,10 +594,10 @@ delivery), and `{CACHE}` stays current in every state:
   title; it paints at the first change of a token, and once at its first tick (the hook's render
   may have failed)
 - a restart writes the row time the hook's `record_state` took (`write_session_state` keeps it in
-  `_TAVS_STATE_TIME_MS`), so it never lengthens a grace period; a hook refused by the grace period
-  (`should_change_state`) restarts it for the state the row holds, and a subagent's stop while
-  others run for an open dialog's state, else for `subagent`, the title it painted; both keep the
-  row's time (`_tavs_cache_restart_held`)
+  `_TAVS_STATE_TIME_MS`), so it never lengthens a grace period; a subagent's stop while others run
+  restarts it for an open dialog's state, else for `subagent`, the title it painted, and keeps the
+  row's time (`_tavs_cache_restart_held`). A hook refused by the grace period (`should_change_state`)
+  leaves before its observation: the shown state keeps the terminal, its timer and its repeat
 - from a new prompt on, the title never shows the minutes from before it: the processing hook of
   `new-prompt` writes the session's `prompt.<session id>` mark with the file's expiry at that
   moment, and while the file still has that expiry, for at most 5 minutes, the cache shows renewed

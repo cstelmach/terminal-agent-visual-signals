@@ -101,10 +101,10 @@ _tool_error_restore_retry() {
     local checks=2 renders=1 expected='#44AA66'
     case "$1" in
         restore-render-once) renders=2 ;;
-        restore-render-failed) renders=2 expected='#CC4455' ;;
+        restore-render-failed) checks=5 renders=5 expected='#CC4455' ;;
         restore-render-stale) checks=1 expected='#CC4455' ;;
         restore-check-stale) checks=1 renders=0 expected='#CC4455' ;;
-        restore-check-failed) renders=0 expected='#CC4455' ;;
+        restore-check-failed) checks=5 renders=0 expected='#CC4455' ;;
     esac
     printf 'THEME_MODE="static"\nFORCE_MODE="dark"\nCLAUDE_DARK_PROCESSING="#44AA66"\nCLAUDE_DARK_TOOL_ERROR="#CC4455"\nENABLE_TITLE_PREFIX=false\n' > "$HOME/.tavs/user.conf"
     run /bin/bash -p -c '
@@ -113,7 +113,7 @@ _tool_error_restore_retry() {
         source "$1/src/core/session-state.sh"
         /bin/bash -p "$1/src/core/trigger.sh" tool_error
         cp "$STATE_DB" "$2/state-before"
-        for ((attempt=0; attempt<100; attempt++)); do
+        for ((attempt=0; attempt<400; attempt++)); do
             count=$(grep -c '^--managed-check-context$' "$MANAGED_TEST_LOG" || :)
             paints=$(grep -c '^restore-render$' "$MANAGED_TEST_LOG" || :)
             if [[ "$count" -ge "$3" && "$paints" -ge "$5" && "$(cat "$TTY_DEVICE")" == $'"'"'\033]11;'"'"'"$4"$'"'"'\033\\'"'"' ]]; then break; fi
@@ -143,7 +143,7 @@ _tool_error_restore_retry() {
     _tool_error_restore_retry restore-check-stale
 }
 
-@test "tool-error restore stops after two unavailable context checks" {
+@test "tool-error restore stops after five unavailable context checks" {
     _tool_error_restore_retry restore-check-failed
 }
 
@@ -151,7 +151,7 @@ _tool_error_restore_retry() {
     _tool_error_restore_retry restore-render-stale
 }
 
-@test "tool-error restore stops after two unavailable synthetic renders" {
+@test "tool-error restore stops after five unavailable synthetic renders" {
     _tool_error_restore_retry restore-render-failed
 }
 

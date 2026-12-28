@@ -66,7 +66,7 @@ _tavs_organizer_intake() {
 
 _tavs_organizer_begin() {
     if [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]]; then return 0; fi
-    _tavs_hook_started "$1"
+    _tavs_hook_started "$1:${2:-}"
     _tavs_organizer_helper || return 0
     if [[ "${TAVS_ORGANIZER_INTAKE:-0}" != 1 ]]; then
         TAVS_ORGANIZER_CONTEXT=$(_tavs_organizer_call --organizer-context \
@@ -79,14 +79,18 @@ _tavs_organizer_begin() {
     _tavs_organizer_observe || printf 'tavs: organizer observation unavailable\n' >&2
 }
 
-# Every hook that may paint leaves its delivery time here, without a lock, before anything can hold it up. An observation
-# can pass its time limit like a render, and then nothing else would tell an older hook's repeat that a newer one is there.
+# Every hook that is going to paint a whole state leaves its delivery time here, without a lock, before the helper can hold
+# it up. An observation can pass its time limit like a render, and then nothing else would tell an older hook's repeat that
+# a newer one is there. A hook that paints nothing must not: the older one's lost colour would never come.
 _tavs_hook_started() {
     local file="${_TAVS_TMP_DIR:-}/hooks.${TTY_SAFE:-}"
-    [[ -d "${_TAVS_TMP_DIR:-}" && -n "${TTY_SAFE:-}" && "${TAVS_DELIVERED_MS:-}" =~ ^[0-9]+$ ]] || return 0
-    # A session's start and end begin the list anew
-    if [[ "$1" == reset ]]; then printf '%s\n' "$TAVS_DELIVERED_MS" > "$file"
-    else printf '%s\n' "$TAVS_DELIVERED_MS" >> "$file"; fi 2>/dev/null || return 0
+    [[ -O "${_TAVS_TMP_DIR:-}" && -n "${TTY_SAFE:-}" && ! -L "$file" && "${TAVS_DELIVERED_MS:-}" =~ ^[0-9]+$ ]] || return 0
+    # A prompt and a session's start and end begin the list anew, unless a newer hook is on it already
+    case "$1" in
+        reset:*|processing:new-prompt)
+            if ! _tavs_hook_overtaken; then printf '%s\n' "$TAVS_DELIVERED_MS" 2>/dev/null > "$file" || true; return 0; fi ;;
+    esac
+    printf '%s\n' "$TAVS_DELIVERED_MS" 2>/dev/null >> "$file" || true
 }
 
 _tavs_hook_overtaken() {
@@ -204,8 +208,11 @@ _tavs_render_flush() {
     fi
     if [[ "$result" == 0 ]]; then
         _tavs_organizer_observe || result=$?
-        # The hook itself may paint without its observation, a background process may not
-        [[ "$result" == 3 || "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]] || result=0
+        # The hook itself may paint without its observation, unless a newer one is known; a background process may not
+        if [[ "$result" != 0 && "$result" != 3 ]]; then
+            if _tavs_hook_overtaken; then result=3
+            elif [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" != 1 ]]; then result=0; fi
+        fi
     fi
     if [[ "$result" == 0 ]]; then
         outcome=$(_tavs_render_payload | _tavs_helper_call --managed-render \
@@ -213,7 +220,7 @@ _tavs_render_flush() {
             "$TTY_DEVICE" "$TAVS_ORGANIZER_CONTEXT" "$synthetic") || result=$?
         case "$result" in
             # Without its observation a hook is not overtaken, only not yet known as the newest
-            3) [[ -z "${_TAVS_OBSERVATION:-}" ]] || result=1 ;;
+            3) [[ -z "${_TAVS_OBSERVATION:-}" ]] || _tavs_hook_overtaken || result=1 ;;
             # A lock, a pause or a preview owns the terminal: refused, not lost
             4) result=1 lost=0 ;;
         esac

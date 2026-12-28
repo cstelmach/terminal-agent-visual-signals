@@ -120,14 +120,6 @@ if [[ "$1" == subagent-stop && "${_TAVS_DIALOG_CLOSED:-0}" != 1 ]] && (( $(get_s
     esac
 fi
 
-_observation_state="$1"
-case "$_observation_state" in
-    subagent-start|subagent-stop) _observation_state=subagent ;;
-    tool-error) _observation_state=tool_error ;;
-esac
-[[ "$_observation_state" != replay ]] && _tavs_organizer_begin "$_observation_state"
-unset _observation_state
-
 # Helper: Queue ordinary palette values in the current managed render.
 _apply_palette_if_enabled() {
     should_enable_palette_theming || return 0
@@ -201,6 +193,20 @@ _revalidate_identity() {
     [[ "$_id_mode" == "dual" ]] && assign_dir_icon
 }
 
+# A prompt's own work, also when its colour is refused
+_tavs_new_prompt() {
+    [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" != 1 ]] || return 0
+    # The request renews the prompt cache: {CACHE} shows it renewed from here (P.11)
+    tavs_cache_mark_prompt
+    reset_subagent_count
+    # Revalidate identity: re-check collision status + assign/update dir icon
+    _default_mode_p="dual"
+    if [[ "${IDENTITY_MODE:-${TAVS_IDENTITY_MODE:-$_default_mode_p}}" != "off" ]]; then
+        _load_identity_modules
+        _revalidate_identity
+    fi
+}
+
 # The legacy debug command reconciles current typed intent, never cached OSC.
 if [[ "${1:-}" == "replay" ]]; then
     local_tty_safe="${2:-}"
@@ -217,6 +223,26 @@ if [[ "${1:-}" == "replay" ]]; then
     exit 0
 fi
 
+# A state that the grace period refuses (a lower one right after a higher one) paints nothing. It leaves here, before the
+# observation, like a hook that an open dialog stops: the shown state keeps the terminal, its timer and the repeat of its
+# render. A hook that goes on from here paints the whole state. A dialog that just closed needs no protection.
+case "$1" in
+    processing) [[ "${_TAVS_DIALOG_CLOSED:-0}" == 1 ]] || should_change_state processing ;;
+    compacting) should_change_state compacting ;;
+    subagent|subagent-start) should_change_state subagent ;;
+esac || {
+    [[ "$1:${2:-}" != processing:new-prompt ]] || _tavs_new_prompt
+    exit 0
+}
+
+_observation_state="$1"
+case "$_observation_state" in
+    subagent-start|subagent-stop) _observation_state=subagent ;;
+    tool-error) _observation_state=tool_error ;;
+esac
+_tavs_organizer_begin "$_observation_state" "${2:-}"
+unset _observation_state
+
 # Main Logic
 STATE="${1:-}"
 _tavs_render_begin
@@ -224,19 +250,7 @@ _tavs_render_begin
 case "$STATE" in
     processing)
         # On new prompt (UserPromptSubmit): reset subagent counter + revalidate identity
-        if [[ "${2:-}" == "new-prompt" && "${TAVS_ORGANIZER_SYNTHETIC:-0}" != 1 ]]; then
-            # The request renews the prompt cache: {CACHE} shows it renewed from here (P.11)
-            tavs_cache_mark_prompt
-            reset_subagent_count
-            # Revalidate identity: re-check collision status + assign/update dir icon
-            _default_mode_p="dual"
-            if [[ "${IDENTITY_MODE:-${TAVS_IDENTITY_MODE:-$_default_mode_p}}" != "off" ]]; then
-                _load_identity_modules
-                _revalidate_identity
-            fi
-        fi
-        # The grace period protects a dialog from late hooks; one that just closed needs none
-        [[ "${_TAVS_DIALOG_CLOSED:-0}" == 1 ]] || should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
+        [[ "${2:-}" != "new-prompt" ]] || _tavs_new_prompt
         if [[ "$ENABLE_PROCESSING" == "true" ]]; then
             should_send_bg_color && send_osc_bg "$COLOR_PROCESSING"
             _apply_palette_if_enabled
@@ -353,7 +367,6 @@ case "$STATE" in
         ;;
 
     compacting)
-        should_change_state "$STATE" || { _tavs_cache_hold; exit 0; }
         if [[ "$ENABLE_COMPACTING" == "true" ]]; then
             should_send_bg_color && send_osc_bg "$COLOR_COMPACTING"
             _apply_palette_if_enabled
@@ -424,7 +437,6 @@ case "$STATE" in
     # ===========================================================================
     # Fires when Task tool spawns a subagent (Explore, Plan, Bash, custom)
     subagent|subagent-start)
-        should_change_state "subagent" || { _tavs_cache_hold; exit 0; }
         [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]] || increment_subagent_count
         if [[ "$ENABLE_SUBAGENT" == "true" ]]; then
             should_send_bg_color && send_osc_bg "$COLOR_SUBAGENT"
@@ -461,16 +473,22 @@ case "$STATE" in
             _tavs_cache_restart processing "${_TAVS_STATE_TIME_MS:-}"
         else
             [[ "$DEBUG_ALL" == "1" ]] && echo "[TAVS] Subagent complete, $remaining_count still active" >&2
-            if [[ "${_TAVS_DIALOG_CLOSED:-0}" == 1 ]]; then
-                # Its dialog went with it: the working state again, not only its title
-                if [[ "$ENABLE_SUBAGENT" == "true" ]]; then
-                    should_send_bg_color && send_osc_bg "$COLOR_SUBAGENT"
-                    _apply_palette_if_enabled
-                    set_state_background_image "subagent"
-                fi
-                record_state "subagent"
+            # Its dialog went with it: the working state again
+            [[ "${_TAVS_DIALOG_CLOSED:-0}" != 1 ]] || record_state "subagent"
+            # The state stays, and its title takes the new count. Its colour comes along: from here on this hook owns the
+            # terminal, so nobody else would bring back one that was lost, or end a tool error's flash.
+            read_session_state || SESSION_STATE=subagent
+            _tavs_stop_state="" _tavs_stop_bg=""
+            case "$SESSION_STATE" in
+                processing) [[ "$ENABLE_PROCESSING" != "true" ]] || _tavs_stop_state=processing _tavs_stop_bg="$COLOR_PROCESSING" ;;
+                compacting) [[ "$ENABLE_COMPACTING" != "true" ]] || _tavs_stop_state=compacting _tavs_stop_bg="$COLOR_COMPACTING" ;;
+                subagent|tool_error) [[ "$ENABLE_SUBAGENT" != "true" ]] || _tavs_stop_state=subagent _tavs_stop_bg="$COLOR_SUBAGENT" ;;
+            esac
+            if [[ -n "$_tavs_stop_state" ]]; then
+                should_send_bg_color && send_osc_bg "$_tavs_stop_bg"
+                _apply_palette_if_enabled
+                set_state_background_image "$_tavs_stop_state"
             fi
-            # Stay in subagent state, update title with new count
             should_send_title "subagent" && set_tavs_title "subagent"
             # The row stays as it is (subagents still run, or a dialog is open): the timer restarts
             # for the state it holds, with its time
@@ -507,7 +525,7 @@ case "$STATE" in
         # Use background process to avoid blocking the hook
         (
             sleep 1.5
-            for restore_attempt in 1 2; do
+            for restore_wait in .05 1 2 4 ""; do
                 restore_result=0
                 _tavs_managed_check_context || restore_result=$?
                 if [[ "$restore_result" == 0 ]]; then
@@ -523,7 +541,7 @@ case "$STATE" in
                     1) ;;
                     *) exit "$restore_result" ;;
                 esac
-                if [[ "$restore_attempt" == 1 ]]; then sleep .05; fi
+                [[ -z "$restore_wait" ]] || sleep "$restore_wait"
             done
             exit "$restore_result"
         ) </dev/null >/dev/null 2>&1 &

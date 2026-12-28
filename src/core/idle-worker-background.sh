@@ -563,8 +563,10 @@ _tavs_cache_start() {
     pid=$!
     disown "$pid" 2>/dev/null || true
     _tavs_timer_register "$pid"
-    if write_session_state "$base" "$pid" "${2:-}"; then _TAVS_RENDER_LOST=0  # the worker repeats it
-    else kill "$pid" 2>/dev/null || true; fi
+    # A worker that has the hook's lost render to repeat stays, listed, also without a row: ended while it paints and
+    # followed by another one, it would paint and ring twice
+    write_session_state "$base" "$pid" "${2:-}" || [[ "${_TAVS_RENDER_LOST:-0}" == 1 ]] || kill "$pid" 2>/dev/null || true
+    _TAVS_RENDER_LOST=0
 }
 
 # The timer of a finished turn with background work left (eye mode "waits"): the cache phase over that state's
@@ -603,8 +605,9 @@ _tavs_background_start() {
     pid=$!
     disown "$pid" 2>/dev/null || true
     _tavs_timer_register "$pid"
-    if write_session_state background "$pid" "$1"; then _TAVS_RENDER_LOST=0  # the worker repeats it
-    else kill "$pid" 2>/dev/null || true; fi
+    # As in _tavs_cache_start
+    write_session_state background "$pid" "$1" || [[ "${_TAVS_RENDER_LOST:-0}" == 1 ]] || kill "$pid" 2>/dev/null || true
+    _TAVS_RENDER_LOST=0
 }
 
 # Every hook restarts the session's cache timer for the state it leaves the terminal in
@@ -623,11 +626,9 @@ _tavs_cache_restart() {
     return 0
 }
 
-# A hook that leaves the state row as it is restarts the timer with the row's time: one the grace
-# period refuses (a lower state just after a higher one), or a subagent's stop while others still
-# run. Over an open dialog (permission, question) for the dialog's state; over a turn's row for
-# state $1, the title the hook painted ("": the row's own state, the hold); else for $1 with a new
-# time.
+# A hook that leaves the state row as it is (a subagent's stop while others still run) restarts the timer
+# with the row's time. Over an open dialog (permission, question) for the dialog's state; over a turn's
+# row for state $1, the title the hook painted; else for $1 with a new time.
 _tavs_cache_restart_held() {
     if read_session_state; then
         case "$SESSION_STATE" in
@@ -640,11 +641,4 @@ _tavs_cache_restart_held() {
         esac
     fi
     _tavs_cache_restart "${1:-}"
-}
-
-# A hook the grace period refuses still made the last timer unable to paint, unless a newer hook
-# superseded it already (then it ends nothing).
-_tavs_cache_hold() {
-    [[ "${TAVS_ORGANIZER_SYNTHETIC:-0}" == 1 ]] && return 0
-    _tavs_cache_restart_held
 }

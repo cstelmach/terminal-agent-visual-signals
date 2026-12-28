@@ -18,6 +18,10 @@ SESSION = "0a1b2c3d-0000-4000-8000-000000000001"
 HOOKS = {"prompt": ("UserPromptSubmit", ["processing", "new-prompt"], {}),
          "tool": ("PostToolUse", ["processing"], {"tool_name": "Read"}),
          "permission": ("PermissionRequest", ["permission", "batch"], {"tool_name": "Bash"}),
+         "answer": ("PostToolUse", ["processing"], {"tool_name": "Bash"}),
+         "agent": ("SubagentStart", ["subagent-start"], {"agent_id": "a1", "agent_type": "Explore"}),
+         "agent-end": ("SubagentStop", ["subagent-stop"], {"agent_id": "a1", "agent_type": "Explore"}),
+         "error": ("PostToolUseFailure", ["tool_error"], {"tool_name": "Bash"}),
          "stop": ("Stop", ["complete"], {"background_tasks": []}),
          "failed": ("StopFailure", ["complete", "failed"], {})}
 
@@ -43,12 +47,21 @@ def session():
         hook.stdin.close()
         return hook
 
-    def held(*names):
+    def pinned(seconds):
+        """The state row's time put ahead of now, so that a lower state meets its grace period of 0.4 s for certain."""
+        table = root / "state/state"
+        row = table.read_text().split()
+        row[3] = str(int((time.time() + seconds) * 1000))
+        table.write_text(" ".join(row) + "\n")
+
+    def held(*names, pin=False):
         """The hooks run while another writer keeps the terminal's lock, longer than any of them may wait."""
         with open(root / "run/organizer" / f"writer-{key(os.ttyname(0))}.lock", "a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             for name in names:
                 start(name).wait()
+                if pin:
+                    pinned(600)
 
     start("prompt").wait()
     if scenario == "parallel":
@@ -59,6 +72,24 @@ def session():
         held(sys.argv[4])
     elif scenario == "overtaken":
         held("stop", "permission")
+    elif scenario == "refused":
+        # The answer to a prompt, then a hook the grace period refuses: the answer's row is put ahead of now for that
+        start("permission").wait()
+        time.sleep(0.5)
+        held("answer", "agent", pin=True)
+    elif scenario == "title-only":
+        for name in ("agent", "agent", "permission"):
+            start(name).wait()
+            time.sleep(0.5)
+        held("answer", "agent-end")
+    elif scenario == "flash":
+        failed = start("error")
+        while " tool_error " not in (root / "state/state").read_text():
+            time.sleep(0.01)
+        pinned(0.7)  # over before the error's colour gives way after 1.5 s
+        start("tool").wait()
+        failed.wait()
+        time.sleep(3)
     elif scenario == "orphan":
         for target in (root / "run/organizer").rglob("target.json"):
             target.unlink()
@@ -123,6 +154,21 @@ _terminal() {
 @test "a lost end of a turn is never written once a newer hook has started, also when that one was lost too" {
     _terminal overtaken 🔴
     [[ "$output" =~ \ 11\;#[0-9A-F]+\ 🔴\ bell$ && "$output" != *🟢* ]]
+}
+
+@test "a hook that the grace period refuses leaves the lost colour of the hook before it to that one's repeat" {
+    _terminal refused 🟠
+    [[ "$output" =~ \ 🔴\ bell\ 11\;#473D2F\ 🟠$ ]]
+}
+
+@test "a subagent's end while others run brings back the working colour that was lost before it" {
+    _terminal title-only 🔀
+    [[ "${output##*🔴 bell}" == *"11;#"* && "${output##*🔴 bell}" == *🔀 ]]
+}
+
+@test "a failed tool's colour goes although another tool's result came right after it" {
+    _terminal flash 🟠
+    [[ "$output" =~ \ ❌\ 11\;#473D2F\ 🟠$ ]]
 }
 
 @test "a terminal whose target record is gone is painted by its next hook" {

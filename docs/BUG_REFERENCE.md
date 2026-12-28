@@ -29,6 +29,16 @@ repairs:
 Known limits: a hook that could not paint for a minute and a half gives up. After `/exit` a terminal can keep its last colour when
 `claude` is gone before its last hook paints. Prevention: `tests/integration/render-delivery.bats`, on a terminal of its own.
 
+## A failed tool's colour stays, or a lost colour never comes back
+
+A hook that the 400 ms grace period refused had already told the helper that it was the newest. It painted nothing, but the hook
+before it could no longer paint either: the colour of a failed tool stayed although the session went on (without any load,
+when two tools ran in parallel), and a lost colour was not repeated. Such a hook now leaves before it counts, like one that an
+open dialog stops. A subagent's end while others run painted only the title; it brings the working colour along now. Found by
+review on 2026-12-28. Known limits: a state that is switched off (`ENABLE_SUBAGENT="false"`) still counts and paints nothing; when
+the write arrives but its answer passes the time limit, a bell can ring twice. Prevention: the last tests of
+`tests/integration/render-delivery.bats`.
+
 ## A terminal is never painted again ("Unbound visual intent")
 
 macOS removes old files in `/tmp` one by one. When it took a terminal's `target.json` and left the `bound-intent.json` beside it,

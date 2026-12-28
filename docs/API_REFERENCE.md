@@ -64,8 +64,8 @@ signal file, warm or cold, and TAVS titles the state (`_tavs_turn_titled`: enabl
 processing under `skip-processing`; a tool error's state is the one its flash returns to), and
 keep only the title current, past cold too, painting it once at the first tick.
 `_tavs_cache_restart_held [state]` restarts it with the row's time: for an open dialog's state,
-else under a turn's row for `state` (none: the row's own, as `_tavs_cache_hold` after a hook the
-grace period refused; `subagent` at a subagent's stop while others run).
+else under a turn's row for `state` (`subagent` at a subagent's stop while others run). A hook the
+grace period refuses leaves before its observation and touches no timer.
 `tavs_cache_mark_prompt` (the processing hook of `new-prompt`) writes `<unix time> <the file's
 expiry then>` to the session's `prompt.<session id>` file; while the file still has that expiry,
 for at most 5 minutes, `tavs_cache_eval` counts from that time plus the ttl. A vanished signal's
@@ -921,7 +921,8 @@ Delayed tool-error processing/subagent restoration retains its original delivery
 same managed render. It skips timer cancellation, session-state publication, counter increments
 and new-prompt identity work. A newer hook after precheck therefore preserves its state and timer;
 final native validation still rejects the stale visual batch. Meaningful hooks retain those actions.
-Tool-error restore retries code 1 once after 50 ms, rechecking its original context each attempt.
+Tool-error restore tries up to five times in about seven seconds after code 1, rechecking its original
+context each attempt.
 Synthetic core returns final render status; ordinary render failures retain hook exit 0.
 A hook's lost render (code 1) is repeated by the one background process that goes on for the hook,
 before that process paints anything of its own (`_tavs_render_repeat`: 20 tries in about a minute and
