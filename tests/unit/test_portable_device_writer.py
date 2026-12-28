@@ -169,6 +169,24 @@ class PortableDeviceWriterTests(unittest.TestCase):
         self.assertEqual(failure.exception.errno, errno.ETIMEDOUT)
         self.assertFalse(select.select([self.master], [], [], 0.25)[0])
 
+    def test_a_longer_budget_is_for_the_preparation_and_not_for_a_terminal_that_takes_nothing(self):
+        def slow(fd, deadline):
+            time.sleep(0.2)
+            return b"late but current"
+        self.assertTrue(writer.write_managed(self.path, self.lock, None, slow, budget=2_000_000_000))
+        self.assertEqual(os.read(self.master, 1024), b"late but current")
+        os.set_blocking(self.slave, False)
+        try:
+            while True:
+                os.write(self.slave, b"x" * 1024)
+        except BlockingIOError:
+            pass
+        start = time.monotonic()
+        with self.assertRaises(OSError) as failure:
+            writer.write_managed(self.path, self.lock, None, lambda fd, deadline: b"blocked", budget=2_000_000_000)
+        self.assertEqual(failure.exception.errno, errno.ETIMEDOUT)
+        self.assertLess(time.monotonic() - start, 1)
+
     def test_stale_preopen_rejection_never_opens_or_creates_output_lock(self):
         def reject(deadline):
             raise OSError(errno.ESTALE, "Invalid context")

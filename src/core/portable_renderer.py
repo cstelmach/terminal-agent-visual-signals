@@ -5,7 +5,7 @@ import errno
 import os
 import stat
 
-from portable_device_writer import output_lock, write_managed
+from portable_device_writer import DEVICE_BUDGET, HOOK_BUDGET, output_lock, write_managed
 from portable_intent import Intents
 from portable_policy import check_deadline
 from portable_ownership import _binding
@@ -75,7 +75,8 @@ class Renderer:
             check_deadline(deadline)
             return None
 
-        return write_managed(tty, lock_path, before_open, prepare)
+        return write_managed(tty, lock_path, before_open, prepare,
+                             budget=HOOK_BUDGET if operation == "check" else DEVICE_BUDGET)
 
     def forced_reset(self, record, intake_at, title):
         try:
@@ -229,4 +230,4 @@ class Renderer:
         def after_write(fd, deadline):
             self._complete_effects(context["obsolete"], deadline)
 
-        return write_managed(tty, lock_path, before_open, prepare, after_write=after_write)
+        return write_managed(tty, lock_path, before_open, prepare, after_write=after_write, budget=HOOK_BUDGET)

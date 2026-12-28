@@ -1,4 +1,4 @@
-#!/usr/bin/env -S python3 -E
+#!/usr/bin/env -S python3 -E -S
 """Finite macOS/Linux ordinary helper entry; no native control or recovery capability."""
 
 import os
@@ -8,7 +8,7 @@ import stat
 import sys
 import time
 
-from portable_context import capture, decode_context, encode_context, nested
+from portable_context import capture, decode_context, delivered, encode_context, nested
 from portable_intent import Intents
 from portable_metadata import PROVIDERS, decode_intake, read_input
 from portable_observation import publish_observation
@@ -114,7 +114,8 @@ def run(args, environment=None):
             fields, event, response = (decode_intake(read_input(), provider) if verb == "--organizer-intake"
                                       else ({}, None, None))
             commands = [entry+"/"+provider for entry in environment.get("PATH", "").split(":") if entry.startswith("/")]
-            context = capture(provider, caller, event=event, response_id=response, commands=commands)
+            clock = (lambda: delivered(caller)) if verb == "--organizer-intake" else time.time
+            context = capture(provider, caller, event=event, response_id=response, commands=commands, clock=clock)
             token = encode_context(context, time.time())
             if verb == "--organizer-context":
                 return 0, (token+"\n").encode(), b""
