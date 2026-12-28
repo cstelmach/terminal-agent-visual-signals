@@ -11,7 +11,7 @@ author: Claude (Opus 5.6), decided with Christian Stelmach
 
 # Aligned titles: Specification
 
-Last Updated: 2026-12-28 | Version: 1.6 (D18: parallel calls of one tool)
+Last Updated: 2026-12-28 | Version: 1.7 (D18 built: the mark of a call)
 
 ## Read first
 
@@ -238,6 +238,7 @@ seconds unless noted.
 | `TAVS_SESSION_TITLE` | `session_title` | 256 bytes |
 | `TAVS_HOOK_AGENT_ID` | `agent_id`, empty for the main agent | 128 bytes |
 | `TAVS_HOOK_TOOL` | `tool_name` | 128 bytes |
+| `TAVS_HOOK_CALL` | checksum of `tool_input` (keys sorted) of a permission prompt and a tool's result; empty for `AskUserQuestion` and `ExitPlanMode` | 8 characters |
 | `TAVS_HOOK_SOURCE` | `source` of `SessionStart` | 32 bytes |
 | `TAVS_HOOK_BACKGROUND` | `background_tasks` of `Stop`: `none`, `shell` (only shells) or `work` (any other type) | one word |
 | `TAVS_AGENT_PID`, `TAVS_AGENT_STARTED`, `TAVS_DELIVERED_MS` | the context the helper already builds | numbers |
@@ -247,12 +248,15 @@ own intake print the same fields.
 
 ### 4.5 Open dialogs
 
-A terminal has a set of open dialogs, each a pair of `agent_id` and `tool_name`.
+A terminal has a set of open dialogs, each a pair of `agent_id` and `tool_name` with the mark of its call
+(`TAVS_HOOK_CALL`). Where a dialog or a result has no mark, the pair alone decides. A question comes back with its
+answers and a plan with an empty input, so these two never have one.
 
 | Event | Effect |
 |---|---|
 | `PermissionRequest` | adds its pair |
-| `PostToolUse`, `PostToolUseFailure` with the same pair | removes it |
+| `PostToolUse`, `PostToolUseFailure` with the same pair and mark | removes it |
+| `PostToolBatch` | removes that agent's pairs: it comes when all calls of a message are answered, also after a "No" |
 | `SubagentStop` | removes that agent's pairs |
 | `Stop`, `StopFailure`, `Interrupt` of the main agent | removes the main agent's pairs |
 | New prompt, session's end | removes all |
@@ -429,7 +433,7 @@ Attention spec); Codex and Gemini hooks beyond what
 exists; the default title of other users.
 
 **Known limits:** no hook reports that a permission was granted, so a long approved command stays red until
-it ends. Two parallel calls of the same tool by one agent count as one dialog until D18 is built. MCP forms show as
+it ends. A tool that changes its input before it runs closes its dialog only with `PostToolBatch`. MCP forms show as
 working. A usage limit after which Claude Code continues by itself still shows as an error that needs the
 person. Terminals over ssh or inside tmux get a title but no useful record.
 

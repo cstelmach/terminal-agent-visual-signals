@@ -1,7 +1,16 @@
 # Bug Reference
 
 Last Updated: 2026-12-28 (Europe/Vienna)
-Version: 2.10
+Version: 2.11
+
+## A permission prompt is hidden by the results of parallel calls
+
+A subagent started six `Read` at once and one of them needed a permission. TAVS told dialogs apart by agent and tool only, so the
+result of the next `Read` closed the prompt: the window showed "working" for 20 minutes while the session waited. A prompt and
+its result carry the same input (measured with Claude Code 2.1.358), so each dialog now keeps a checksum of it, and only the
+result with the same one closes it. `AskUserQuestion` and `ExitPlanMode` come back with another input and are compared by name.
+Whatever is left closes when the whole message's calls are done, so a prompt is at worst shown too long, never hidden.
+Prevention: "a parallel call's result" in `tests/integration/open-dialogs.bats`.
 
 ## The end of a turn is lost, and the tab stays orange
 

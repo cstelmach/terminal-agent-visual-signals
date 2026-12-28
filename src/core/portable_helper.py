@@ -128,7 +128,7 @@ def run(args, environment=None):
                           TAVS_AGENT_STARTED=str(producer.get("startSeconds", "")),
                           TAVS_DELIVERED_MS=str(int(context["observedAt"]*1000)))
             order = ("TAVS_PERMISSION_MODE", "TAVS_TRANSCRIPT_PATH", "TAVS_SESSION_ID", "TAVS_CWD",
-                     "TAVS_SESSION_TITLE", "TAVS_HOOK_AGENT_ID", "TAVS_HOOK_TOOL", "TAVS_HOOK_SOURCE",
+                     "TAVS_SESSION_TITLE", "TAVS_HOOK_AGENT_ID", "TAVS_HOOK_TOOL", "TAVS_HOOK_CALL", "TAVS_HOOK_SOURCE",
                      "TAVS_HOOK_BACKGROUND", "TAVS_HOOK_NESTED", "TAVS_AGENT_PID", "TAVS_AGENT_STARTED", "TAVS_DELIVERED_MS",
                      "TAVS_ORGANIZER_CONTEXT", "TAVS_ORGANIZER_INTAKE")
             return 0, "".join(name+"\0"+fields.get(name, "")+"\0" for name in order).encode(), b""

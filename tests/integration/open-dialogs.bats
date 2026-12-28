@@ -147,6 +147,23 @@ SUB='"agent_type":"Explore","agent_id":"a1"'
     _shows '🟧 🟧' "both answered"
 }
 
+@test "a parallel call's result leaves another call's prompt of the same tool open" {
+    local asked='"tool_name":"Edit","tool_input":{"file_path":"/b","old_string":"ä"}'
+    _fire UserPromptSubmit
+    _fire PermissionRequest "$asked,$SUB"
+    _leaves PostToolUse "\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"/a\",\"old_string\":\"ä\"},$SUB"
+    _leaves PostToolUseFailure "\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"/c\"},$SUB"
+    _fire PostToolUse "\"tool_name\":\"Edit\",\"tool_input\":{\"old_string\":\"ä\",\"file_path\":\"/b\"},$SUB"
+    _shows '🟧 🟧' "its own result"
+    # Measured: these two come back with another input than they asked with
+    _fire PermissionRequest '"tool_name":"ExitPlanMode","tool_input":{"plan":"x"}'
+    _fire PostToolUse '"tool_name":"ExitPlanMode","tool_input":{}'
+    _shows '🟧 🟧' "the plan"
+    _fire PermissionRequest '"tool_name":"AskUserQuestion","tool_input":{"questions":[]}'
+    _fire PostToolUse '"tool_name":"AskUserQuestion","tool_input":{"questions":[],"answers":{}}'
+    _shows '🟧 🟧' "the question"
+}
+
 @test "PostToolBatch of a session without a dialog reads nothing, also while another session has one open" {
     _fire UserPromptSubmit
     _fire PermissionRequest '"tool_name":"Bash"'

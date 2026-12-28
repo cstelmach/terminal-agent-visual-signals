@@ -162,6 +162,19 @@ class PortableContextTests(unittest.TestCase):
         self.assertEqual(fields(hook_event_name="SessionStart", source="compact")["TAVS_HOOK_SOURCE"], "compact")
         self.assertEqual(fields(hook_event_name="Interrupt", source="user")["TAVS_HOOK_SOURCE"], "")
 
+    def test_a_call_has_the_same_mark_in_its_prompt_and_its_result(self):
+        def mark(event, tool, value):
+            data = json.dumps({"hook_event_name": event, "tool_name": tool, "tool_input": value}).encode()
+            return metadata.decode_intake(data, "claude")[0]["TAVS_HOOK_CALL"]
+        asked = mark("PermissionRequest", "Read", {"file_path": "/ä", "limit": 1})
+        self.assertRegex(asked, "^[0-9a-f]{8}$")
+        for event in ("PostToolUse", "PostToolUseFailure"):
+            self.assertEqual(mark(event, "Read", {"limit": 1, "file_path": "/ä"}), asked)
+        self.assertNotEqual(mark("PostToolUse", "Read", {"file_path": "/b", "limit": 1}), asked)
+        for event, tool in (("PermissionRequest", "AskUserQuestion"), ("PostToolUse", "ExitPlanMode"), ("PreToolUse", "Read")):
+            self.assertEqual(mark(event, tool, {"plan": "x"}), "")
+        self.assertEqual(metadata.decode_intake(b'{"hook_event_name": "PostToolUse"}', "claude")[0]["TAVS_HOOK_CALL"], "")
+
     def test_a_prompt_about_ended_background_work_names_it(self):
         for prompt, source in (("<task-notification>\n<task-id>a7</task-id>\n<status>", "task:a7"), ("<agent-message from=\"a\">x", ""),
                                ("Go on with <task-notification>\n<task-id>a7</task-id>", ""), (7, "")):
