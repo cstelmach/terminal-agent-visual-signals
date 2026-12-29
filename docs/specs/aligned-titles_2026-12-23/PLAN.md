@@ -49,8 +49,8 @@
 - `tests/integration/hook-observations.bats`: the fields reach the core through the real adapter; both new events.
 
 ### Definition of Done
-- [ ] The facts of SPEC Phase 1 stand in PROGRESS.md with numbers or payload shapes
-- [ ] Each field of 4.4 reaches the core; missing, oversized and control-character values end as empty
+- [x] The facts of SPEC Phase 1 stand in PROGRESS.md with numbers or payload shapes
+- [x] Each field of 4.4 reaches the core; missing, oversized and control-character values end as empty
 
 ## Phase 2: Dialogs and true eyes
 
@@ -107,8 +107,8 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
   before the first change.
 
 ### Definition of Done
-- [ ] The seven acceptance criteria of SPEC Phase 2
-- [ ] A subagent's API error during a turn leaves the title, the colour and the other subagents' count alone
+- [x] The seven acceptance criteria of SPEC Phase 2
+- [x] A subagent's API error during a turn leaves the title, the colour and the other subagents' count alone
 
 ## Phase 3: Session facts
 
@@ -125,7 +125,7 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 - `tests/test_title_state_persistence.py`: ten rounds with a quote and a backslash.
 
 ### Definition of Done
-- [ ] The four acceptance criteria of SPEC Phase 3
+- [x] The four acceptance criteria of SPEC Phase 3
 
 ## Phase 4: The record and the check
 
@@ -146,8 +146,8 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 - `tests/bench/hook-cost.sh` (new): G6, median of 50 hooks, against `main`.
 
 ### Definition of Done
-- [ ] The five acceptance criteria of SPEC Phase 4, G6 with numbers
-- [ ] **Interim landing:** two reviews, merge, `tavs sync`, titles unchanged
+- [x] The five acceptance criteria of SPEC Phase 4, G6 with numbers
+- [x] **Interim landing:** two reviews, merge, `tavs sync`, titles unchanged
 
 ## Phase 5: Columns
 
@@ -165,7 +165,7 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 - `tests/unit/title-columns.bats` (new), `tests/integration/aligned-titles.bats` (new, with the Swift check)
 
 ### Definition of Done
-- [ ] The four acceptance criteria of SPEC Phase 5; the 721 real names measured locally
+- [x] The four acceptance criteria of SPEC Phase 5; the 721 real names measured locally
 
 ## Phase 6: Reliable delivery
 
@@ -183,8 +183,8 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 - `tests/integration/render-delivery.bats` (new): 12 parallel hooks; an orphaned record.
 
 ### Definition of Done
-- [ ] The three acceptance criteria of SPEC Phase 6
-- [ ] **Second interim landing** (the person's yes of 2026-12-28): Phases 5 and 6 with the layout still off. Full run good, the last repair
+- [x] The three acceptance criteria of SPEC Phase 6
+- [x] **Second interim landing** (the person's yes of 2026-12-28): Phases 5 and 6 with the layout still off. Full run good, the last repair
       commit reviewed, merge `--no-ff`, `tavs sync` from the main checkout, `tavs board check` after some minutes and after an hour
 
 ## Phase 7: Preset, tools and docs
@@ -207,7 +207,7 @@ resolved): it removes that agent's pairs. It costs one more hook per batch, so t
 - `tests/test_config.py`: the preset sets both, `none` brings the own format back.
 
 ### Definition of Done
-- [ ] Both acceptance criteria of SPEC Phase 7
+- [x] Both acceptance criteria of SPEC Phase 7
 
 ## Phase 8: Landing
 
@@ -226,7 +226,7 @@ The repairs of Phase 6 after `295b4a0` go live here too: no third interim landin
 - Titles from the real Window menu meet G1; `tavs board check` names no difference after an hour; the way back was tried.
 
 ### Definition of Done
-- [ ] The three acceptance criteria of SPEC Phase 8
+- [x] The three acceptance criteria of SPEC Phase 8
 
 ## Phase 9: The overtaken prompt
 

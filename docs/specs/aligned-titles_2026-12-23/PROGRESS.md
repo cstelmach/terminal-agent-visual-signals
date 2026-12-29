@@ -2,10 +2,10 @@
 
 **Spec:** /Volumes/external/agent-data/worktrees/git/terminal-agent-visual-signals/aligned-titles/docs/specs/aligned-titles_2026-12-23/SPEC.md
 **Plan:** /Volumes/external/agent-data/worktrees/git/terminal-agent-visual-signals/aligned-titles/docs/specs/aligned-titles_2026-12-23/PLAN.md
-**Status:** In Progress
+**Status:** Complete
 **Mode:** Manual (the lead session goes from phase to phase, as the person asked on 2026-12-27)
 **Started:** 2026-12-27 16:36
-**Last Updated:** 2026-12-28 22:20
+**Last Updated:** 2026-12-29 17:28
 
 ---
 
@@ -14,7 +14,7 @@
 | Field | Value |
 |-------|-------|
 | Agent Model | claude-opus-5-6 |
-| Lead session | the one of 2026-12-28 21:24 (Phase 9); before it a7b63d7b (2026-12-28 15:58); before it 5953f26a, 6ddcca3b, f702f308, a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
+| Lead session | f9c84885 (2026-12-29 16:55, completion); before it the one of 2026-12-28 21:24 (Phase 9); before it a7b63d7b (2026-12-28 15:58); before it 5953f26a, 6ddcca3b, f702f308, a427ae4b, 0d324610, 773962ee, 73d06435, ae62e64f |
 
 ---
 
@@ -39,6 +39,38 @@
 ## Log
 
 _(Most recent first)_
+
+### All phases complete: the final check of the whole spec, 2026-12-29 17:28
+
+**The prompt again named the spec "Attention".** Its start condition does not hold (the installed app is still the build of 3 October, without a board). This file
+and git named the completion as the next step, so the work went on here.
+
+**Every goal, measured or tested again on `3bae8d6`** (its code equals `main` and all 12 plugin copies, 103 files each)
+
+| Goal | Result today |
+|---|---|
+| G1, G3, G4 | 3,605 titles from the 721 real names: project 0.79 pt apart (limit 1), id 1.03 (5.5), usage 1.21 (5); in a tab the project ends at 218.6 pt (220), the mark at 233.0 (235); longest title 142 bytes (255). Live: 15 titles, project 0.47 pt apart |
+| G2, G5, G8 | their tests pass (`true-eyes`, `open-dialogs`, `eye-modes-unchanged`, `title-order`); each criterion of Phases 1 to 9 has a test or a measurement by name |
+| G6 | against the code from before the chain (`2dbb2c3`), 42 rounds in pairs, load 11 to 14: each hook 193 to 311 ms faster, 129 to 200 ms less processor time. 42 instead of 50 rounds: the bench ended at its time limit, and the middle half of the differences lies far from the limit |
+| G7 | `tavs board check`, 19 hours after the sync: 15 of 16 sessions agree, the other one "perhaps a background command" |
+
+**Full run of `3bae8d6`** (`verify/summary-3bae8d6.txt`, 6 minutes): 1770 good in the first pass, 6 more pass alone. One fails alone too:
+`test_states_return_immediately[reset]` (limit 0.5 s). **No regression:** on the code from before the chain it takes 0.85 to 1.58 s, here 0.74 to 1.15 s, and there the other
+states miss the limit too. The runner's "failed on main too" says nothing any more, because `main` has the same code: compare with the worktree `faster-hooks`.
+
+**Task notes** (4 looked at): two done; "gate focus restriction hardening" open; "stop TAVSApp rewriting mute.state" **due**, it is Phase 2 of the board chain.
+
+**What did not work**
+- The first run stopped itself: 3.4 GB were free on the internal drive, with 15 swap files. The person allowed the deletion of the 2,485 old `tavs-isolated.*`
+  folders (1.2 GB; first reported as 2.4 GB, because `du` counts in blocks of 512 bytes).
+- Test folders on the external drive: 85 of 313 tests failed, because TAVS refuses its files below `/Volumes/external`, which a group may write. So the tests run on the
+  internal drive, and `verify_lanes.py` moves each finished folder to `/Volumes/external/agent-data/scratch/tavs/t/`. It runs four parts at once below a load of 20.
+
+**Open for the person:** the push of `main` and the title branch.
+
+**Next:** the board chain. Merge `main` into `feat/session-board` (worktree `session-board`), then its SPEC.
+
+**To clean up later** (nothing deleted): `/Volumes/external/agent-data/scratch/tavs/t/`, the scratch folder's `completion/`, and the lists below.
 
 ### Phase 9 COMPLETE: the overtaken prompt, 2026-12-28 22:20
 
