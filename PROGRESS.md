@@ -820,3 +820,16 @@ Phases 1 to 4 of the aligned titles are merged (`28ff33e`) and synced to all acc
 - **"Attention" cannot start yet:** its spec wants the finished titles and the installed board app.
 
 **Next:** Phase 5 of the titles. Nothing was pushed.
+
+
+## Lead session of 2026-12-29, 16:55 to 18:03: the titles are complete, the board chain has begun
+
+- **Aligned titles:** the final check of the whole spec is good, every goal measured again; its status is `complete`. Log:
+  `docs/specs/aligned-titles_2026-12-23/PROGRESS.md`.
+- **Session board:** planned (6 phases, order 2, 3, 1, 4, 5, 6), Phase 2 built and measured. Its review asks for five repairs, which are the next step. Nothing of it is
+  merged or installed. Its log is on `feat/session-board`, in the worktree `session-board`: `docs/specs/session-board_2026-12-23/PROGRESS.md`.
+- **"Attention" still cannot start:** it needs the installed board app (the board chain's Phase 6).
+- **Disk:** the internal drive had 3.4 GB left at 16:57. 2,485 old test folders were deleted with the person's yes (1.2 GB); new ones move to the external drive.
+- **Not pushed:** `main` and the title branch, the question is open.
+
+**Next:** the "Next steps" of the newest entry in the board chain's log.
