@@ -2,10 +2,10 @@
 type: spec
 spec-id: aligned-titles_2026-12-23
 title: Aligned titles
-status: in-progress
-phase: 9
+status: complete
+phase:
 created: 2026-12-23
-updated: 2026-12-28
+updated: 2026-12-29
 author: Claude (Opus 5.6), decided with Christian Stelmach
 ---
 
