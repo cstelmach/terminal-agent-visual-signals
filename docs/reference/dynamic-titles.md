@@ -271,8 +271,9 @@ cleanup handles empty tokens: `«|🦊»` → `«🦊»`, `«🇩🇪|»` → `�
 
 Project, worktree and the names of worktree and session are taken at the session's start and at each prompt. A `cd` during a turn
 does not change them, and a `/rename` shows at the next prompt. The spec and its progress come from claude-statusband's
-[signal file](../API_REFERENCE.md#prompt-cache-signal), so they follow the status line at each hook, and between hooks while the prompt
-cache is warm once a minute. Without claude-statusband `{NAME}` never shows a spec and `{PROGRESS}` stays empty. For a column of their
+[signal file](../API_REFERENCE.md#prompt-cache-signal), so they follow the status line, also between hooks while the prompt cache is warm.
+A finished spec shows only while its final checkpoint 🌟 stands: a session that goes on works on something else and shows its own name.
+In a worktree a spec without phases does not replace the folder. Without claude-statusband `{NAME}` never shows a spec and `{PROGRESS}` stays empty. For a column of their
 own: `{NAME:200} {PROGRESS:62}`.
 
 ### Columns

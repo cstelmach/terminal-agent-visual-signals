@@ -132,14 +132,22 @@ _at() { FIXTURE_CWD="$TEST_HOME/$1" _fire "${@:2}"; }
     # A spec without a status table, and one whose folder and file only say "spec"
     _signal 600 "" "" nightly-import ""
     [ "$(_spec)" = "web-shop||nightly-import|" ]
-    _signal 600 "" "" "" fin
-    [ "$(_spec)" = "web-shop||phase 4b|[fin]" ]
+    _signal 600 "" "" "" 3/6
+    [ "$(_spec)" = "web-shop||phase 4b|[3/6]" ]
+    # A finished one only while its final checkpoint stands: afterwards the session works on something else
+    _signal 600 final "" nightly-import fin
+    [ "$(_spec)" = "web-shop||nightly-import|[fin]" ]
+    _signal 600 "" "" nightly-import fin
+    [ "$(_spec)" = "web-shop||phase 4b|" ]
     # A control character ends up in no title
     _signal 600 "" "" $'nightly\033]0;x' $'3\0076'
     [ "$(_spec)" = "web-shop||phase 4b|" ]
     _at trees/checkout-fix UserPromptSubmit
     _signal 600 "" "" nightly-import 3/6
     [ "$(_spec)" = "web-shop|checkout-fix|nightly-import|[3/6]" ]
+    # Without phases the worktree's folder says more
+    _signal 600 "" "" nightly-import ""
+    [ "$(_spec)" = "web-shop|checkout-fix|checkout-fix|" ]
 }
 
 @test "the usage: tokens in thousands behind the food icon, from the signal file or the transcript, empty without data" {

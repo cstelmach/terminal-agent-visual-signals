@@ -205,7 +205,7 @@ unified_timer_worker() {
                 _tavs_cache_phase "$tty_device" reset
                 return 0
             fi
-            fade_token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN|$_TAVS_CHECKPOINT_SITUATION"
+            fade_token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN|$_TAVS_CHECKPOINT_SITUATION|$_TAVS_CACHE_SPEC|$_TAVS_CACHE_PROGRESS"
         fi
 
         # Safety Timeout
@@ -451,7 +451,7 @@ _tavs_cache_phase() {
         # changed between the two.
         [[ "$titles" == 1 ]] && tavs_cache_load || return 0
         tavs_cache_eval "$(date +%s)"
-        last_token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN|$_TAVS_CHECKPOINT_SITUATION" last_title="(hook)" reconcile=1
+        last_token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN|$_TAVS_CHECKPOINT_SITUATION|$_TAVS_CACHE_SPEC|$_TAVS_CACHE_PROGRESS" last_title="(hook)" reconcile=1
     fi
     while true; do
         [[ -w "$tty_device" ]] || return 0
@@ -483,7 +483,7 @@ _tavs_cache_phase() {
         elif [[ -n "$_TAVS_CHECKPOINT_TINT" ]]; then
             stage="checkpoint-$_TAVS_CHECKPOINT_TINT"
         fi
-        token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN|$_TAVS_CHECKPOINT_SITUATION"
+        token="$_TAVS_CACHE_TOKEN|$_TAVS_CHECKPOINT_TOKEN|$_TAVS_CHECKPOINT_SITUATION|$_TAVS_CACHE_SPEC|$_TAVS_CACHE_PROGRESS"
         title="$last_title"
         if [[ "$titles" == 1 ]] && [[ "$token" != "$last_token" || -z "$last_title" ]]; then
             _TAVS_CONTEXT_LOADED=""

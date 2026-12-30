@@ -122,3 +122,20 @@ PYTHON
     _fire UserPromptSubmit
     [[ "$(_title)" == 'my {NAME} {PROJECT}' ]]
 }
+
+@test "between hooks the title follows the spec's progress, also while a keep-alive's text stands still" {
+    _conf waits 'TAVS_TITLE_FORMAT="{CACHE} {NAME} {PROGRESS}"' 'TAVS_CACHE_TICK=1' 'IDLE_CHECK_INTERVAL=1'
+    _armed() {
+        _signal 3000 "" "" fast-search "$1"
+        sed -i '' 's/^keep=.*/keep=1/; s/^keep_text=.*/keep_text=🫖2/' "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"
+    }
+    _follows() { _armed "$1"; _until 80 eval '[[ "$(_title)" == "🫖2 fast-search ['"$1"']" ]]' || { _title; return 1; }; }
+    _armed 3/6
+    _fire UserPromptSubmit
+    # The worker of a turn paints once at its first tick, whatever has changed
+    sleep 3
+    _follows 4/6
+    _fire Stop '"background_tasks":[]'
+    sleep 3
+    _follows 5/6
+}
