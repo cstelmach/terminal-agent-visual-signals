@@ -135,9 +135,9 @@ EOF
         if [[ "$title_fmt" =~ \{[A-Z0-9_]+:[1-9][0-9]*\} ]]; then
             source "$TAVS_ROOT/src/core/title-columns.sh"
             printf "    %-20s %s\n" "Example" "(the columns line up in the font of the macOS menus, not here)"
-            _show_title "$title_fmt" '🟥 💬' 🔋55m web-shop "" "phase 4b" 🍫381k "" 2a1b2c3d
-            _show_title "$title_fmt" '🟧 🟧' 🔋60m api-server ⎇ checkout-fix 🥗42k +2 3a1b2c3d
-            _show_title "$title_fmt" '🟪 🟪' ❄️ notes "" "" 💧8k "" 4a1b2c3d
+            _show_title "$title_fmt" '🟥 💬' 🔋55m web-shop "" "phase 4b" "" 🍫381k "" 2a1b2c3d
+            _show_title "$title_fmt" '🟧 🟧' 🔋60m api-server ⎇ checkout-fix "[3/6]" 🥗42k +2 3a1b2c3d
+            _show_title "$title_fmt" '🟪 🟪' ❄️ notes "" "" "" 💧8k "" 4a1b2c3d
         fi
 
         if [[ "${TAVS_TITLE_MODE:-skip-processing}" == "full" ]]; then
@@ -218,12 +218,12 @@ EOF
     echo ""
 }
 
-# A title of the format $1 with made-up values: eyes, cache, project, worktree mark, name, usage, subagents, id
+# A title of the format $1 with made-up values: eyes, cache, project, worktree mark, name, progress, usage, subagents, id
 _show_title() {
     local values=("Ǝ[$2]E" "${@:3}") token i=0
     [[ "${TAVS_COMPACT_CONTEXT_EYE:-}" == waits || "${2%% *}" == "${2##* }" ]] || values[0]="Ǝ[${2%% *} ${2%% *}]E"
     tavs_columns_mark "$1"
-    for token in FACE CACHE PROJECT WORKTREE NAME USAGE AGENTS SESSION_ID; do
+    for token in FACE CACHE PROJECT WORKTREE NAME PROGRESS USAGE AGENTS SESSION_ID; do
         _TAVS_COLUMNS="${_TAVS_COLUMNS//\{$token\}/${values[$i]}}"
         i=$(( i + 1 ))
     done

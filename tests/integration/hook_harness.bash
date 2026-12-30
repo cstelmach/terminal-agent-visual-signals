@@ -96,10 +96,15 @@ _conf() {
         "${@:2}" > "$TEST_HOME/.tavs/user.conf"
 }
 
-# _signal <seconds left> [checkpoint] [written, ms]: claude-statusband's file for this session, a small context
+# _signal <seconds left> [checkpoint] [written, ms] [spec] [progress]: claude-statusband's file for this session, a small
+# context; without the last two as an older version writes it
 _signal() {
-    printf 'v=1\nsession=%s\nexpires=%s\nttl=1h\ntokens=1000\nkeep=0\nkeep_text=\nrest=0\ncheckpoint=%s\nwritten=%s\n' \
-        "$SESSION" "$(( $1 > 0 ? $(date +%s) + $1 : 0 ))" "${2:-}" "${3:-$(( $(date +%s) * 1000 ))}" > "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"
+    {
+        printf 'v=1\nsession=%s\nexpires=%s\nttl=1h\ntokens=1000\nkeep=0\nkeep_text=\nrest=0\ncheckpoint=%s\n' \
+            "$SESSION" "$(( $1 > 0 ? $(date +%s) + $1 : 0 ))" "${2:-}"
+        (( $# < 5 )) || printf 'spec=%s\nprogress=%s\n' "$4" "$5"
+        printf 'written=%s\n' "${3:-$(( $(date +%s) * 1000 ))}"
+    } > "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"
 }
 
 # The commands hooks.json routes for an event and its matcher value, without the path, one per line

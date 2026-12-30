@@ -1,7 +1,7 @@
 # Architecture
 
-Last Updated: 2026-12-28 (Europe/Vienna)
-Version: 1.26
+Last Updated: 2026-12-30 (Europe/Vienna)
+Version: 1.27
 
 ## Lock definition transactions
 
@@ -433,7 +433,7 @@ session that `/clear` or `/branch` has replaced on the terminal changes nothing.
 A session without a terminal inside another session's tool call (`claude -p`) is not that terminal's session: the intake
 says so with `TAVS_HOOK_NESTED=1`, and the adapter ends the hook.
 
-### session-facts.sh (Project, Worktree, Name and Usage)
+### session-facts.sh (Project, Worktree, Name, Progress and Usage)
 
 What a session works on, for titles and for the board: the project (the repository's folder, in a linked worktree the main
 repository's), the worktree's folder, a name (the worktree, else the session's own name after its last ` · `) and the size
@@ -444,10 +444,14 @@ macOS has cleaned `/tmp`) takes them once from its next hook's folder. So a `cd`
 from outside any repository keeps the last one. A linked worktree is one whose git folder differs from the common one:
 submodules and bare repositories do not count as worktrees.
 
+A session that works on a spec shows the spec's name in place of that one, and its phases (`[3/6]`): `tavs_spec_load` reads both
+from claude-statusband's signal file, which already finds them for the status line. They are not stored with the other facts, because a
+phase can end during a turn. So title and board say what the status line says.
+
 ### board-record.sh (The Terminal's Record)
 
 `$HOME/.cache/tavs/board/ttysNNN.env` says what a terminal's session does: state, what it waits for and since when, the eyes,
-cache, usage, project, worktree, name, and the agent's process. The keys and a sample of every situation stand in
+cache, usage, project, worktree, name, progress, and the agent's process. The keys and a sample of every situation stand in
 `tests/fixtures/board-records/`. It does not depend on the title settings. A hook writes it after the helper has answered
 that no newer hook owns the terminal; the idle worker writes it when a state, an eye or the cache's minutes change; the
 session's end removes it if it is still that session's. At `/exit` the agent is often gone before its last hook looks for the

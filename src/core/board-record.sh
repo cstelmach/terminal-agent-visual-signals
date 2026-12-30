@@ -107,7 +107,8 @@ _tavs_record_compose() {
     for field in "tty=$TTY_DEVICE" "agent=$TAVS_AGENT" "session=$_TAVS_RECORD_SESSION" "pid=$TAVS_AGENT_PID" \
         "started=$TAVS_AGENT_STARTED" "state=$state" "waits=$_TAVS_WAITS" "since=$since" "eyes=$_TAVS_EYE_LEFT $_TAVS_EYE_RIGHT" \
         "cache=$_TAVS_CACHE_TOKEN" "usage=$shown" "project=$_TAVS_FACT_PROJECT" "worktree=$_TAVS_FACT_WORKTREE" \
-        "name=$_TAVS_FACT_NAME" "cwd=${TAVS_CWD:-$PWD}" "agents=$agents" "prompted=$_TAVS_TURN_PROMPTED"; do
+        "name=$_TAVS_FACT_NAME" "progress=$_TAVS_FACT_PROGRESS" "cwd=${TAVS_CWD:-$PWD}" "agents=$agents" \
+        "prompted=$_TAVS_TURN_PROMPTED"; do
         body+="${field//[[:cntrl:]]/ }"$'\n'
     done
     _TAVS_RECORD_TEXT="v=1"$'\n'"at=$TAVS_DELIVERED_MS"$'\n'"${body}written=$now"$'\n'
@@ -155,11 +156,11 @@ tavs_record_write() {
     local state="$1" title="$1" now moment agents=0 usage="" result=0
     # The checks below set the cache's and the eyes' variables, which a worker goes on using: here they are local
     local _TAVS_CACHE_EXPIRES _TAVS_CACHE_TTL _TAVS_CACHE_TOKENS _TAVS_CACHE_KEEP _TAVS_CACHE_KEEP_TEXT _TAVS_CACHE_REST \
-        _TAVS_CACHE_CHECKPOINT _TAVS_CACHE_WRITTEN _TAVS_CACHE_MARK_AT _TAVS_CACHE_MARK_EXPIRES _TAVS_CACHE_NOW_EXPIRES \
-        _TAVS_CACHE_COLD _TAVS_CACHE_MIN _TAVS_CACHE_STAGE _TAVS_CACHE_WAIT _TAVS_CACHE_TOKEN="" _TAVS_CHECKPOINT_WAIT \
-        _TAVS_CHECKPOINT_TOKEN _TAVS_CHECKPOINT_TINT _TAVS_CHECKPOINT_HOLDS _TAVS_CHECKPOINT_ICON _TAVS_CHECKPOINT_SITUATION="" \
-        _TAVS_EYE_LEFT _TAVS_EYE_RIGHT _TAVS_WAITS _TAVS_DIALOG=0 _TAVS_RESET_FINAL="" _TAVS_USAGE \
-        _TAVS_RECORD_SESSION="${TAVS_SESSION_ID:-}" _TAVS_RECORD_TEXT
+        _TAVS_CACHE_CHECKPOINT _TAVS_CACHE_SPEC _TAVS_CACHE_PROGRESS _TAVS_CACHE_WRITTEN _TAVS_CACHE_MARK_AT \
+        _TAVS_CACHE_MARK_EXPIRES _TAVS_CACHE_NOW_EXPIRES _TAVS_CACHE_COLD _TAVS_CACHE_MIN _TAVS_CACHE_STAGE _TAVS_CACHE_WAIT \
+        _TAVS_CACHE_TOKEN="" _TAVS_CHECKPOINT_WAIT _TAVS_CHECKPOINT_TOKEN _TAVS_CHECKPOINT_TINT _TAVS_CHECKPOINT_HOLDS \
+        _TAVS_CHECKPOINT_ICON _TAVS_CHECKPOINT_SITUATION="" _TAVS_EYE_LEFT _TAVS_EYE_RIGHT _TAVS_WAITS _TAVS_DIALOG=0 \
+        _TAVS_RESET_FINAL="" _TAVS_USAGE _TAVS_RECORD_SESSION="${TAVS_SESSION_ID:-}" _TAVS_RECORD_TEXT
     _tavs_record_begin || return 0
     # Bash 3.2 has no clock without a process: the delivery's time and the seconds this script runs since then
     now=$(( TAVS_DELIVERED_MS / 1000 + SECONDS )) moment=$(( TAVS_DELIVERED_MS / 1000 ))
@@ -172,6 +173,7 @@ tavs_record_write() {
     { read -r agents < "$SUBAGENT_COUNT_FILE"; } 2>/dev/null || true
     [[ "$agents" =~ $_TAVS_RECORD_NUMBER_RE ]] || agents=0
     tavs_facts_load
+    tavs_spec_load
 
     # Only the eye mode "waits" paints work that goes on after the turn, and a turn that goes on after a compaction; here
     # they always count. Shells alone do not: without that mode no worker would ever end them.

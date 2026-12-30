@@ -155,7 +155,8 @@
 #                  carries it on, the final one's icon) or an open question dialog's icon
 #   {PROJECT}      The repository's folder (web-shop), also from inside a linked worktree
 #   {WORKTREE}     ⎇ in a linked worktree
-#   {NAME}         The worktree's folder, else the session's own name (phase 4b)
+#   {NAME}         The spec the session works on, else the worktree's folder or the session's own name (phase 4b)
+#   {PROGRESS}     That spec's phases, [3/6]; like the spec only with claude-statusband's signal file
 #   {USAGE}        Context as food icon and thousands of tokens (🍫381k); from the signal file, the bridge or the transcript
 #   {BASE}         Base title (your tab name or fallback)
 #   {TOKEN:N}      Any token in a column of N points of the macOS menu font, e.g. {PROJECT:132}

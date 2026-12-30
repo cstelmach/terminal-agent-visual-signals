@@ -114,6 +114,34 @@ _at() { FIXTURE_CWD="$TEST_HOME/$1" _fire "${@:2}"; }
     _is api-server '' checkout
 }
 
+@test "a spec takes the name's place, also in a worktree, with its progress; without one the name stays" {
+    _repository web-shop
+    git -C "$TEST_HOME/web-shop" worktree add -q "$TEST_HOME/trees/checkout-fix"
+    _spec() {
+        _core 'tavs_facts_load; tavs_spec_load; printf "%s|%s|%s|%s" "$_TAVS_FACT_PROJECT" "$_TAVS_FACT_WORKTREE" "$_TAVS_FACT_NAME" "$_TAVS_FACT_PROGRESS"'
+    }
+    _at web-shop UserPromptSubmit '"session_title":"web-shop · phase 4b"'
+    [ "$(_spec)" = "web-shop||phase 4b|" ]
+    # A file from before claude-statusband knew the spec, then one without a spec
+    _signal 600
+    [ "$(_spec)" = "web-shop||phase 4b|" ]
+    _signal 600 "" "" "" ""
+    [ "$(_spec)" = "web-shop||phase 4b|" ]
+    _signal 600 "" "" nightly-import 5b.M/11
+    [ "$(_spec)" = "web-shop||nightly-import|[5b.M/11]" ]
+    # A spec without a status table, and one whose folder and file only say "spec"
+    _signal 600 "" "" nightly-import ""
+    [ "$(_spec)" = "web-shop||nightly-import|" ]
+    _signal 600 "" "" "" fin
+    [ "$(_spec)" = "web-shop||phase 4b|[fin]" ]
+    # A control character ends up in no title
+    _signal 600 "" "" $'nightly\033]0;x' $'3\0076'
+    [ "$(_spec)" = "web-shop||phase 4b|" ]
+    _at trees/checkout-fix UserPromptSubmit
+    _signal 600 "" "" nightly-import 3/6
+    [ "$(_spec)" = "web-shop|checkout-fix|nightly-import|[3/6]" ]
+}
+
 @test "the usage: tokens in thousands behind the food icon, from the signal file or the transcript, empty without data" {
     local text='tavs_usage_load; printf "%s" "$_TAVS_USAGE"'
     [ "$(_core "$text")" = "" ]

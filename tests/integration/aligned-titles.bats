@@ -1,10 +1,10 @@
 #!/usr/bin/env bats
 # The layout of aligned titles (SPEC 4.2) as the hooks and the idle worker paint it: {TOKEN:N} in the format, and the
-# tokens {PROJECT}, {WORKTREE}, {NAME} and {USAGE}. The columns themselves are tested in tests/unit/title-columns.bats.
+# tokens {PROJECT}, {WORKTREE}, {NAME}, {PROGRESS} and {USAGE}. The columns themselves are tested in tests/unit/title-columns.bats.
 
 load hook_harness
 
-LAYOUT='{FACE:67} {CACHE:47} {PROJECT:132} {WORKTREE:13} {NAME:84} {USAGE:51} {AGENTS:17} {SESSION_ID}'
+LAYOUT='{FACE:67} {CACHE:47} {PROJECT:132} {WORKTREE:13} {NAME:84} {PROGRESS:62} {USAGE:51} {AGENTS:17} {SESSION_ID}'
 
 setup() {
     harness_setup
@@ -13,11 +13,12 @@ setup() {
 }
 teardown() { harness_teardown; }
 
-# _session <first digit of its id> <folder under the test's home> [tokens]: the next session on the terminal
+# _session <first digit of its id> <folder under the test's home> [tokens] [seconds left] [checkpoint] [spec] [progress]: the
+# next session on the terminal
 _session() {
     SESSION="${1}a1b2c3d-0000-4000-8000-000000000001" FIXTURE_CWD="$TEST_HOME/$2"
     mkdir -p "$FIXTURE_CWD"
-    [[ -z "${3:-}" ]] || { _signal "${4:-0}" "${5:-}"; sed -i '' "s/^tokens=.*/tokens=$3/" "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"; }
+    [[ -z "${3:-}" ]] || { _signal "${4:-0}" "${5:-}" "" "${6:-}" "${7:-}"; sed -i '' "s/^tokens=.*/tokens=$3/" "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"; }
     _fire SessionStart '"source":"startup"'
 }
 # _row <the parts wanted, divided by |>: keeps them beside the title that stands now
@@ -31,26 +32,26 @@ _row() { printf '%s\t%s\n' "$1" "$(_title)" >> "$TEST_HOME/rows"; }
     git -C "$TEST_HOME/web-shop" worktree add -q "$TEST_HOME/trees/checkout-fix"
 
     _session 1 tools
-    _row 'Ǝ[🟫 🟫]E||tools|||||1a1b2c3d'
+    _row 'Ǝ[🟫 🟫]E||tools||||||1a1b2c3d'
     _session 2 api-server 381000
     _fire UserPromptSubmit '"session_title":"api-server · phase 4b"'
     _fire PermissionRequest '"tool_name":"AskUserQuestion"'
-    _row 'Ǝ[🟥 💬]E|🔋60m|api-server||phase 4b|🍫381k||2a1b2c3d'
-    _session 3 trees/checkout-fix 187000 3000 waiting
+    _row 'Ǝ[🟥 💬]E|🔋60m|api-server||phase 4b||🍫381k||2a1b2c3d'
+    _session 3 trees/checkout-fix 187000 3000 waiting fast-search 3/6
     FIXTURE_MS=$(( ($(date +%s) - 21) * 1000 )) _fire UserPromptSubmit
     FIXTURE_MS=$(( ($(date +%s) - 20) * 1000 )) _fire Stop '"background_tasks":[]'
-    _row 'Ǝ[🟦 🔖]E|🔋60m|web-shop|⎇|checkout-fix|🍟187k||3a1b2c3d'
-    _session 4 data_7_pipeline_1_for_all_the_fruit 42000
+    _row 'Ǝ[🟦 🔖]E|🔋60m|web-shop|⎇|fast-search|[3/6]|🍟187k||3a1b2c3d'
+    _session 4 data_7_pipeline_1_for_all_the_fruit 42000 0 '' '' 5b.M/11
     _fire UserPromptSubmit '"session_title":"a name far too long for the column"'
     _fire SubagentStart '"agent_type":"Explore","agent_id":"a1"'
     _fire SubagentStart '"agent_type":"Explore","agent_id":"a2"'
-    _row 'Ǝ[🟨 🟨]E|🔋60m|data_7_pipeline_1_for_all_the_fruit||a name far too long for the column|🥗42k|+2|4a1b2c3d'
+    _row 'Ǝ[🟨 🟨]E|🔋60m|data_7_pipeline_1_for_all_the_fruit||a name far too long for the column|[5b.M/11]|🥗42k|+2|4a1b2c3d'
     _session 5 "$long"
     _fire UserPromptSubmit
     _fire StopFailure '"error":"rate_limit"'
-    _row "Ǝ[🟥 ⚠️]E||$long|||||5a1b2c3d"
+    _row "Ǝ[🟥 ⚠️]E||$long||||||5a1b2c3d"
     _fire SessionEnd '"reason":"other"'
-    _row "Ǝ[🟫 —]E||$long|||||5a1b2c3d"
+    _row "Ǝ[🟫 —]E||$long||||||5a1b2c3d"
 
     cat "$TEST_HOME/rows"
     python3 -I - "$TEST_HOME" <<'PYTHON'
@@ -72,7 +73,7 @@ with open(home + "/parts", "w") as out:
             found.append(match[1])
             at = match.end()
         assert at == len(title), title
-        out.write("\t".join([title, found[2], found[3], found[5], found[7]]) + "\n")
+        out.write("\t".join([title, found[2], found[3], found[5], found[6], found[8]]) + "\n")
 PYTHON
     swift "$REPO_ROOT/scripts/measure-title-widths.swift" --offsets "$TEST_HOME/parts" > "$TEST_HOME/offsets"
     cat "$TEST_HOME/offsets"
@@ -80,7 +81,7 @@ PYTHON
 import sys
 rows = [line.rstrip("\n").split("\t") for line in open(sys.argv[1])]
 assert len(rows) == 6
-for column, name, apart, tab in ((0, "project", 1, 220), (1, "worktree", 5, 235), (2, "usage", 5, None), (3, "id", 5.5, None)):
+for column, name, apart, tab in ((0, "project", 1, 220), (1, "worktree", 5, 235), (2, "progress", 1, None), (3, "usage", 5, None), (4, "id", 5.5, None)):
     starts = [float(row[2 * column]) for row in rows if row[2 * column] != "-"]
     ends = [float(row[2 * column + 1]) for row in rows if row[2 * column + 1] != "-"]
     assert starts and max(starts) - min(starts) <= apart, (name, starts)
@@ -111,6 +112,11 @@ PYTHON
     _fire Stop '"background_tasks":[]'
     echo "$(_title)"
     [[ "$(_title)" == 'api-server/R&D {BASE} \1 at 10:30 (🥗42k) {NO:0}{face:9}' ]]
+    # The progress alone
+    _conf mirror 'TAVS_TITLE_FORMAT="{PROGRESS} {SESSION_ID}"'
+    _signal 600 "" "" fast-search 3/6
+    _fire UserPromptSubmit
+    [[ "$(_title)" == '[3/6] 1a1b2c3d' ]]
     # In a format without them they are plain letters of the person's own title
     _conf mirror 'TAVS_TITLE_FORMAT="{BASE}"' 'TAVS_TITLE_BASE="my {NAME} {PROJECT}"'
     _fire UserPromptSubmit

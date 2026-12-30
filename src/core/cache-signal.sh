@@ -14,7 +14,9 @@
 #   keep (1: a keep-alive promises to keep the cache warm), keep_text (its item's text),
 #   rest (1: the session rests at a workflow checkpoint that waits for the person),
 #   checkpoint (the situation of that checkpoint: waiting, questions (open questions wait for the
-#   person), auto (automation carries it on), final (the work is complete), or empty), written
+#   person), auto (automation carries it on), final (the work is complete), or empty), spec (the
+#   name of the spec the session works on) and progress (its phases, 3/6 or fin), both empty
+#   without one and missing in a file of before 2026-12-30, written
 #
 # Public functions (no other TAVS module needed; Bash 3.2, builtins only):
 #   tavs_cache_load        - read the current session's file and its prompt mark into _TAVS_CACHE_*
@@ -116,7 +118,7 @@ _tavs_cache_mark_expiry() {
 tavs_cache_load() {
     _TAVS_CACHE_EXPIRES="" _TAVS_CACHE_TTL="" _TAVS_CACHE_TOKENS=0
     _TAVS_CACHE_KEEP=0 _TAVS_CACHE_KEEP_TEXT="" _TAVS_CACHE_REST=0 _TAVS_CACHE_CHECKPOINT=""
-    _TAVS_CHECKPOINT_SITUATION="" _TAVS_CACHE_WRITTEN=0
+    _TAVS_CHECKPOINT_SITUATION="" _TAVS_CACHE_SPEC="" _TAVS_CACHE_PROGRESS="" _TAVS_CACHE_WRITTEN=0
     _TAVS_CACHE_MARK_AT="" _TAVS_CACHE_MARK_EXPIRES=""
     local sid="${TAVS_SESSION_ID:-}"
     [[ "$sid" =~ $_TAVS_CACHE_SESSION_RE ]] || return 1
@@ -135,6 +137,8 @@ tavs_cache_load() {
             keep_text) _tavs_cache_text_safe "$value" && _TAVS_CACHE_KEEP_TEXT="${value:0:64}" ;;
             rest) [[ "$value" == 1 ]] && _TAVS_CACHE_REST=1 ;;
             checkpoint) case "$value" in waiting|questions|auto|final) _TAVS_CACHE_CHECKPOINT="$value" ;; esac ;;
+            spec) _tavs_cache_text_safe "$value" && _TAVS_CACHE_SPEC="$value" ;;
+            progress) _tavs_cache_text_safe "$value" && _TAVS_CACHE_PROGRESS="$value" ;;
             written) [[ "$value" =~ ^[0-9]{1,16}$ ]] && _TAVS_CACHE_WRITTEN=$((10#$value)) ;;
         esac
     done < "$file"

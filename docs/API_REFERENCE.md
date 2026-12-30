@@ -1,7 +1,7 @@
 # Recovery and managed output API
 
-Last Updated: 2026-12-28 (Europe/Vienna)
-Version: 1.95
+Last Updated: 2026-12-30 (Europe/Vienna)
+Version: 1.96
 
 ## Prompt cache signal
 
@@ -21,6 +21,8 @@ out of the compare); any other writer must keep this format. One `key=value` per
 | `keep_text` | the keep-alive's own short text | refused with a control character; 64 chars |
 | `rest` | `1` while the session rests at a workflow checkpoint that waits for the person | no tint |
 | `checkpoint` | that checkpoint's situation: `waiting`, `questions`, `auto`, `final`, or empty | see below |
+| `spec` | the name of the spec the session works on, at most 64 characters, or empty | refused with a control character |
+| `progress` | that spec's phases as the status line shows them, `3/6` or `fin`, or empty | refused with a control character |
 | `written` | epoch milliseconds | not read |
 
 The session id must match `^[A-Za-z0-9][A-Za-z0-9-]{0,63}$` before a path is built. A symlink is
@@ -138,7 +140,7 @@ The `PermissionRequest` hook fires for `AskUserQuestion` in the `default`, `acce
 `src/core/board-record.sh` writes `$HOME/.cache/tavs/board/ttysNNN.env`, one file per terminal, for
 the menu bar board and the check below. Folder 0700, file 0600, `key=value` lines, replaced whole
 by a rename; only a newer delivery time is written in place. The value is everything after the
-first `=`. Every key is always there, empty when unknown; readers ignore keys they do not know.
+first `=`. Every key but `progress` is always there, empty when unknown; readers ignore keys they do not know.
 A sample of every situation, and of files a reader must refuse, stands in
 [`tests/fixtures/board-records/`](../tests/fixtures/board-records/README.md).
 
@@ -153,7 +155,8 @@ A sample of every situation, and of files a reader must refuse, stands in
 | `waits` | what the session waits for: `question`, `permission`, `error`, `checkpoint`, `questions`, `auto`, `final`, or empty |
 | `since` | start of `waits`, or without one of `state`, unix seconds. `complete`, `idle` and `reset` count as one state, and the flash of a tool error does not start it again |
 | `eyes`, `cache`, `usage` | texts as a title shows them: `🟥 💬`, `🔋56m`, `🍫381k`. `cache` and `usage` need claude-statusband's file |
-| `project`, `worktree`, `name` | the repository's folder, the linked worktree's folder, the worktree or session name; at most 256 bytes each |
+| `project`, `worktree`, `name` | the repository's folder, the linked worktree's folder, the name of the spec, else of the worktree, else of the session; at most 256 bytes each |
+| `progress` | the spec's phases as a title shows them, `[3/6]`; missing in a record of before 2026-12-30 |
 | `cwd` | the hook's folder |
 | `agents` | number of running subagents |
 | `prompted` | `1` once the session had a prompt since its start or resume, else `0` |
