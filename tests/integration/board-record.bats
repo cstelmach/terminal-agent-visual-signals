@@ -21,16 +21,19 @@ teardown() { harness_teardown; }
 _value() { sed -n "s/^$2=//p" "$1"; }
 _says() { [[ "$(_value "$RECORD" "$1")" == "$2" ]] || { echo "$1 is '$(_value "$RECORD" "$1")', wanted '$2'"; cat "$RECORD"; return 1; }; }
 
-# _session <sample>: a session of its own with the folder, name, cache and usage of the sample, and its first prompt
+# _session <sample>: a session of its own with the folder, name, cache and usage of the sample, and its first prompt. A sample
+# with a progress is one of a spec, which gives it the name
 _session() {
-    local file="$REPO_ROOT/tests/fixtures/board-records/valid/ttys$1.env" project name cache tokens left=0 keep=0
+    local file="$REPO_ROOT/tests/fixtures/board-records/valid/ttys$1.env" project name cache tokens left=0 keep=0 tree
     SESSION="0a1b2c3d-0000-4000-8000-000000000$1"
     project=$(_value "$file" project) name=$(_value "$file" name) cache=$(_value "$file" cache) tokens=$(_value "$file" usage)
     export FIXTURE_CWD="$TEST_HOME/$project"
     [[ -d "$FIXTURE_CWD/.git" ]] || { git init -q "$FIXTURE_CWD"; git -C "$FIXTURE_CWD" commit -q --allow-empty -m start; }
-    if [[ -n "$(_value "$file" worktree)" ]]; then
-        git -C "$FIXTURE_CWD" worktree add -q "$TEST_HOME/worktrees/$name"
-        FIXTURE_CWD="$TEST_HOME/worktrees/$name"
+    tree=$(_value "$file" worktree) PROGRESS=$(_value "$file" progress) SPEC=""
+    [[ -z "$PROGRESS" ]] || SPEC="$name"
+    if [[ -n "$tree" ]]; then
+        git -C "$FIXTURE_CWD" worktree add -q "$TEST_HOME/worktrees/$tree"
+        FIXTURE_CWD="$TEST_HOME/worktrees/$tree"
     fi
     case "$cache" in
         *m) left="${cache//[!0-9]/}"; left=$(( left * 60 - 8 )) ;;
@@ -43,14 +46,15 @@ _session() {
 _status() {
     local left tokens keep text
     read -r left tokens keep text <<< "$SIGNAL"
-    _signal "$left" "${1:-}" "$(( ($(date +%s) + 2) * 1000 ))"
+    _signal "$left" "${1:-}" "$(( ($(date +%s) + 2) * 1000 ))" "$SPEC" "${PROGRESS//[][]/}"
     sed -i '' "s/^tokens=.*/tokens=$tokens/; s/^keep=.*/keep=$keep/; s|^keep_text=.*|keep_text=$text|" "$TAVS_CACHE_SIGNAL_DIR/$SESSION.env"
 }
-# _equals <sample>: every key in the sample's order; those of this run (terminal, process, session, times) by their form
+# _equals <sample>: every key in the sample's order; those of this run (terminal, process, session, times) by their form. Only
+# the sample of a spec has a progress: the others are as older records
 _equals() {
     local file="$REPO_ROOT/tests/fixtures/board-records/valid/ttys$1.env" rest='s/^state=(complete|idle|reset)$/state=resting/'
     local same='s/^(at|written|since|pid|started)=[0-9]+$/\1=N/; s/^session=.+/session=S/; s|^tty=/dev/ttys[0-9]+$|tty=T|; s|^cwd=.*/|cwd=|'
-    diff <(sed -E "$same; $rest" "$file") <(sed -E "$same; $rest" "$RECORD") || { echo "sample $1 differs (its line first)"; return 1; }
+    diff <(sed -E "$same; $rest" "$file") <(sed -E "$same; $rest; /^progress=\$/d" "$RECORD") || { echo "sample $1 differs (its line first)"; return 1; }
     [[ "$(_value "$RECORD" tty)" == "$TTY_FILE" && "$(_value "$RECORD" pid)" == 4242 ]]
 }
 
@@ -60,6 +64,8 @@ _equals() {
     _equals 114; _says state reset; _says session "$SESSION"
     _session 107; _status; _fire PostToolUse '"tool_name":"Read"'
     _equals 107
+    _session 117; _status; _fire PostToolUse '"tool_name":"Read"'
+    _equals 117
     _session 108; _status; _fire PreCompact '"trigger":"auto"'
     _equals 108
     _session 109; _status; _fire PostToolUseFailure '"tool_name":"Bash"'

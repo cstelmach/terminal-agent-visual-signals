@@ -26,6 +26,9 @@ menu bar app reads it. Both sides test against these files; change them only tog
 | `ttys114.env` | New: no prompt yet, no cache and no usage | Resting |
 | `ttys115.env` | Another agent without a session id | Resting |
 | `ttys116.env` | Turn over, background work still runs | Working |
+| `ttys117.env` | Working on a spec in a worktree: the spec's name, and its progress | Working |
+
+Only `ttys117.env` has the key `progress`. The others stand for records written before 2026-12-30 too: a reader takes both.
 
 ## refused
 

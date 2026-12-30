@@ -8,7 +8,7 @@
 #   worktree  the folder name of a linked worktree, else empty
 #   name      in a worktree its folder name; else the session's own name, of "web-shop · phase 4b" only "phase 4b"
 #
-# They are taken when a session starts and at each prompt, and stand in the terminal's turn file (turn-state.sh) until
+# These are taken when a session starts and at each prompt, and stand in the terminal's turn file (turn-state.sh) until
 # the next one: a cd during a turn changes none of them. The turn file and not the record of the board, because a prompt
 # that a newer hook has overtaken writes no record, and its facts would be lost for the whole turn.
 #
@@ -16,6 +16,10 @@
 #   tavs_facts_take <start|prompt>  takes them from the hook's folder and session name, into _TAVS_FACTS_TAKEN. Starts one
 #                                   git, and no process at a prompt from the same folder
 #   tavs_facts_load                 the terminal's facts, into _TAVS_FACT_PROJECT, _TAVS_FACT_WORKTREE, _TAVS_FACT_NAME
+#   tavs_spec_load                  after tavs_facts_load: the name of the spec the session works on into _TAVS_FACT_NAME, in
+#                                   place of the one there, and its phases into _TAVS_FACT_PROGRESS: [3/6]. Without a spec
+#                                   the name stays and the progress is empty, also with a finished spec once the session goes
+#                                   on, and in a worktree with one that has no phases
 #   tavs_usage_load                 the size of the session's context, into _TAVS_USAGE: 🍫381k, or empty without data
 # ==============================================================================
 
@@ -92,6 +96,18 @@ tavs_facts_load() {
         _TAVS_TURN_FACTS="$_TAVS_FACTS_TAKEN"
     fi
     _tavs_facts_split
+}
+
+# From claude-statusband's file, so it is as new as the status line
+tavs_spec_load() {
+    _TAVS_FACT_PROGRESS=""
+    [[ "${_TAVS_CACHE_PINNED:-0}" == 1 ]] || tavs_cache_load || return 0
+    # The status line keeps the last spec: a finished one counts only while its final checkpoint stands, because after that the
+    # session works on something else. And in a worktree a spec without phases says less than the folder
+    [[ "$_TAVS_CACHE_PROGRESS" != fin || "$_TAVS_CACHE_CHECKPOINT" == final ]] || return 0
+    [[ -n "$_TAVS_CACHE_PROGRESS" || -z "$_TAVS_FACT_WORKTREE" ]] || return 0
+    _TAVS_FACT_NAME="${_TAVS_CACHE_SPEC:-$_TAVS_FACT_NAME}"
+    _TAVS_FACT_PROGRESS="${_TAVS_CACHE_PROGRESS:+[$_TAVS_CACHE_PROGRESS]}"
 }
 
 # The usage's text for a number of tokens and, when known, the share of the window they fill in percent

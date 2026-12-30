@@ -7,11 +7,12 @@ setup() {
     # One title per line of standard input: face|cache|project|worktree|name|usage|agents|id
     cat > "$WORK/titles.sh" <<'SCRIPT'
 source "$1/src/core/title-columns.sh"
-tavs_columns_mark '{FACE:67} {CACHE:47} {PROJECT:132} {WORKTREE:13} {NAME:84} {USAGE:51} {AGENTS:17} {SESSION_ID}'
+tavs_columns_mark "{FACE:67} {CACHE:47} {PROJECT:132} {WORKTREE:13} {NAME:84} ${2:-}{USAGE:51} {AGENTS:17} {SESSION_ID}"
 marked="$_TAVS_COLUMNS"
 while IFS='|' read -r face cache project worktree name usage agents id; do
     title="${marked//\{FACE\}/$face}" title="${title//\{CACHE\}/$cache}" title="${title//\{PROJECT\}/$project}"
     title="${title//\{WORKTREE\}/$worktree}" title="${title//\{NAME\}/$name}" title="${title//\{USAGE\}/$usage}"
+    title="${title//\{PROGRESS\}/[3/6]}"
     title="${title//\{AGENTS\}/$agents}" title="${title//\{SESSION_ID\}/$id}"
     tavs_columns_place "$title"
     printf '%s\n' "$_TAVS_COLUMNS"
@@ -95,13 +96,13 @@ PYTHON
         [[ "$_TAVS_COLUMNS" == "🍫381k {SESSION_ID}" ]] || { printf "%s\n" "$_TAVS_COLUMNS"; exit 1; }' _ "$REPO_ROOT/src/core/title-columns.sh"
 }
 
-@test "a title over 255 bytes loses agents, usage and name in this order, and keeps the id" {
+@test "a title over 255 bytes loses agents, usage, progress and name in this order, and keeps the id" {
     local family='👨‍👩‍👧‍👦' length
     # One family takes 25 bytes and 19 points. The id grows until nothing else is left to lose
     for length in $(seq 8 4 92) 300; do
         printf 'Ǝ[🟧 🟧]E|🔋56m|%s||web-shop|🍩196k|+2|%s\n' "$family$family$family$family" "$(printf "%${length}s" | tr ' ' x)"
     done > "$WORK/rows"
-    /bin/bash "$WORK/titles.sh" "$REPO_ROOT" < "$WORK/rows" > "$WORK/titles"
+    /bin/bash "$WORK/titles.sh" "$REPO_ROOT" "{PROGRESS:62} " < "$WORK/rows" > "$WORK/titles"
     python3 -I - "$WORK" <<'PYTHON'
 import sys
 stages = []
@@ -112,8 +113,8 @@ for row, title in zip(open(sys.argv[1] + "/rows"), open(sys.argv[1] + "/titles")
         assert title.endswith("xxx…"), title
         continue
     assert title.endswith(" " + session), title
-    stages.append(tuple(part in title for part in ("+2", "196k", "web-shop")))
-order = [(True, True, True), (False, True, True), (False, False, True), (False, False, False)]
+    stages.append(tuple(part in title for part in ("+2", "196k", "[3/6]", "web-shop")))
+order = [(True,) * 4, (False, True, True, True), (False, False, True, True), (False, False, False, True), (False,) * 4]
 assert list(dict.fromkeys(stages)) == order, stages
 PYTHON
 }

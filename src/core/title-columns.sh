@@ -213,7 +213,7 @@ tavs_columns_place() {
     local LC_ALL=C without
     # Too long, it loses its columns from the right; the session's id stays, unless a text that is never dropped (a path in
     # {BASE}) fills the title alone
-    for without in " " " AGENTS " " AGENTS USAGE " " AGENTS USAGE NAME "; do
+    for without in " " " AGENTS " " AGENTS USAGE " " AGENTS USAGE PROGRESS " " AGENTS USAGE PROGRESS NAME "; do
         _tavs_columns_lay_out "$1" "$without"
         (( ${#_TAVS_COLUMNS} > _TAVS_TITLE_BYTES )) || return 0
     done

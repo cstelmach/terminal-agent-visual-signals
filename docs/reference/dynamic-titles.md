@@ -27,7 +27,7 @@ preset that list reads like a table: sessions that need you stand on top, and ea
 │          │      │                   │   │             │       │    └─ session ID
 │          │      │                   │   │             │       └─ running subagents
 │          │      │                   │   │             └─ context: food and thousands of tokens
-│          │      │                   │   └─ worktree's folder, else the session's own name
+│          │      │                   │   └─ the spec, else the worktree's folder or the session's own name
 │          │      │                   └─ ⎇ in a linked worktree
 │          │      └─ the repository's folder (outside of one, the folder)
 │          └─ prompt cache minutes
@@ -265,11 +265,16 @@ cleanup handles empty tokens: `«|🦊»` → `«🦊»`, `«🇩🇪|»` → `�
 |-------|-------|---------|------------|
 | `{PROJECT}` | The repository's folder; in a linked worktree the main repository's; outside a repository the folder's own name; `~` at home | `web-shop` | never |
 | `{WORKTREE}` | A mark for a linked worktree | `⎇` | in an ordinary checkout or a submodule |
-| `{NAME}` | In a worktree its folder; else the session's own name (`--name`, `/rename`), of `web-shop · phase 4b` the part after the last ` · ` | `phase 4b` | the session has no name of its own |
+| `{NAME}` | The spec the session works on; without one in a worktree its folder; else the session's own name (`--name`, `/rename`), of `web-shop · phase 4b` the part after the last ` · ` | `phase 4b` | the session has no name of its own |
+| `{PROGRESS}` | How far that spec is, as claude-statusband shows it | `[3/6]`, `[fin]` | there is no spec, or none with a status table |
 | `{USAGE}` | Context as food icon and thousands of tokens | `🍫381k` | there is no claude-statusband signal file |
 
-The first three are taken at the session's start and at each prompt. A `cd` during a turn does not change them, and a `/rename`
-shows at the next prompt.
+Project, worktree and the names of worktree and session are taken at the session's start and at each prompt. A `cd` during a turn
+does not change them, and a `/rename` shows at the next prompt. The spec and its progress come from claude-statusband's
+[signal file](../API_REFERENCE.md#prompt-cache-signal), so they follow the status line, also between hooks while the prompt cache is warm.
+A finished spec shows only while its final checkpoint 🌟 stands: a session that goes on works on something else and shows its own name.
+In a worktree a spec without phases does not replace the folder. Without claude-statusband `{NAME}` never shows a spec and `{PROGRESS}` stays empty. For a column of their
+own: `{NAME:200} {PROGRESS:62}`.
 
 ### Columns
 
@@ -278,7 +283,7 @@ a list. Shorter text is padded with narrow spaces; a longer name is cut in its m
 cannot be cut, such as an emoji, moves the rest of its row and breaks nothing. The widths fit only that font: in tabs and
 title bars the order stays, but the columns do not line up exactly.
 
-A title over 255 bytes, which Ghostty would ignore, first loses `{AGENTS}`, then `{USAGE}`, then `{NAME}`; the session ID stays.
+A title over 255 bytes, which Ghostty would ignore, first loses `{AGENTS}`, then `{USAGE}`, `{PROGRESS}` and `{NAME}`; the session ID stays.
 The widths are measured by `scripts/measure-title-widths.swift`; `--check` tells whether they still fit the installed macOS.
 
 ### Prompt Cache Token
@@ -678,7 +683,7 @@ TAVS_TITLE_FORMAT_PERMISSION="{FACE} {STATUS_ICON} {CONTEXT_FOOD}{CONTEXT_PCT} {
 | `src/core/context-data.sh` | Context data resolution, token resolvers, fallback chain |
 | `src/agents/claude/statusline-bridge.sh` | Silent StatusLine bridge (reads JSON, writes state) |
 | `src/core/title-columns.sh` | `{TOKEN:N}`: width table, cut and padding |
-| `src/core/session-facts.sh` | `{PROJECT}`, `{WORKTREE}`, `{NAME}`, `{USAGE}` |
+| `src/core/session-facts.sh` | `{PROJECT}`, `{WORKTREE}`, `{NAME}`, `{PROGRESS}`, `{USAGE}` |
 | `src/core/title-management.sh` | `compose_title()` — per-state format selection, token substitution, guillemet injection, context eye suppression |
 | `src/core/idle-worker-background.sh` | Background idle timer — uses `compose_title()` for idle/complete titles |
 | `src/core/theme-config-loader.sh` | `_resolve_agent_variables()` — agent-prefixed TITLE_FORMAT_*, IDENTITY_MODE, DIR_ICON_TYPE resolution |

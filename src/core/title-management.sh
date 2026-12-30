@@ -382,7 +382,7 @@ compose_title() {
     fi
     # Asked before a path or a title of the user's own is filled in, which can hold the same letters
     local _facts=false
-    case "$title" in *"{PROJECT}"*|*"{WORKTREE}"*|*"{NAME}"*|*"{USAGE}"*) _facts=true ;; esac
+    case "$title" in *"{PROJECT}"*|*"{WORKTREE}"*|*"{NAME}"*|*"{PROGRESS}"*|*"{USAGE}"*) _facts=true ;; esac
 
     # When compact context eye is active, the right eye already shows the
     # context visual (food/circle/block/etc.). Suppress the matching
@@ -471,12 +471,13 @@ compose_title() {
     # What the session works on (session-facts.sh). The session's name last, and quoted: it is taken as it is, also with
     # a token's name or an "&" in it
     if [[ "$_facts" == true ]]; then
-        local _TAVS_FACT_PROJECT="" _TAVS_FACT_WORKTREE="" _TAVS_FACT_NAME="" _TAVS_USAGE=""
-        type tavs_facts_load &>/dev/null && tavs_facts_load
+        local _TAVS_FACT_PROJECT="" _TAVS_FACT_WORKTREE="" _TAVS_FACT_NAME="" _TAVS_FACT_PROGRESS="" _TAVS_USAGE=""
+        type tavs_facts_load &>/dev/null && { tavs_facts_load; tavs_spec_load; }
         [[ "$title" == *"{USAGE}"* ]] && type tavs_usage_load &>/dev/null && tavs_usage_load
         title=${title//\{USAGE\}/"$_TAVS_USAGE"}
         title=${title//\{WORKTREE\}/${_TAVS_FACT_WORKTREE:+⎇}}
         title=${title//\{PROJECT\}/"$_TAVS_FACT_PROJECT"}
+        title=${title//\{PROGRESS\}/"$_TAVS_FACT_PROGRESS"}
         title=${title//\{NAME\}/"$_TAVS_FACT_NAME"}
     fi
 
